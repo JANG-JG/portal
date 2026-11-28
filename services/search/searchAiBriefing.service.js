@@ -345,9 +345,8 @@ async function streamLocalOllamaSummary(query, contextText, signal, onToken) {
                     { role: 'user', content: userPrompt }
                 ],
                 stream: true,
-                think: false,
                 keep_alive: '24h',
-                options: { temperature: 0.3, num_ctx: 2048, num_predict: 320 }
+                options: { temperature: 0.3, num_ctx: 4096, num_predict: 320 }
             })
         });
         clearTimeout(timeoutId);
