@@ -208,15 +208,16 @@ function getDynamicDbMap() {
                 const key = `auto_${baseName}`.replace(/[^a-zA-Z0-9_]/g, '_');
                 const dbConn = getDbConnection(filePath);
                 const isSecondaryFile = /wiki|secondary/i.test(filePath);
+                const isWebBotFile = path.basename(filePath).toLowerCase() === 'webbot.db';
 
                 map[key] = {
                     key: key,
-                    name: `📦 자동 감지 DB (${path.basename(filePath)})`,
+                    name: isWebBotFile ? '🕸️ 웹봇 캐시·수집 DB (webbot.db)' : `📦 자동 감지 DB (${path.basename(filePath)})`,
                     db: dbConn,
                     path: filePath,
                     isPrimaryForPath: true,
                     isRemote: isSecondaryFile,
-                    serverName: isSecondaryFile ? '💻 HP 보조 서버 (192.168.50.75)' : '📱 메인 서버 (로컬 자동 감지)',
+                    serverName: isSecondaryFile ? '💻 HP 보조 서버 (192.168.50.75)' : (isWebBotFile ? '📱 메인 서버 (독립 분리 DB)' : '📱 메인 서버 (로컬 자동 감지)'),
                     remoteHost: isSecondaryFile ? (process.env.SECONDARY_HOST || '192.168.50.75') : null,
                     isAutoDiscovered: true
                 };

@@ -7,9 +7,28 @@
  */
 
 const crypto = require('crypto');
-const { portalDb } = require('../db');
+const {
+    PORTAL_DB_PATH,
+    WEBBOT_DB_PATH,
+    portalRun,
+    portalGet,
+    portalAll,
+    botRun,
+    botGet,
+    botAll,
+    getDbFileSizeKb,
+    migrateLegacyWebBotDataToSplitDb
+} = require('./webBotDb.service');
 const { normalizeCanonicalUrl } = require('./daumSearch.service');
 const { extractChosung } = require('./chosung.util');
+const {
+    ensureUserClipSchema,
+    saveUserClipRecord,
+    removeUserClipRecord,
+    getUserClippedUrlHashSet,
+    listUserClipRecords,
+    searchSavedClipsOnly
+} = require('./userClipStore.service');
 
 const MAX_META_ROWS = 5000;
 const MAX_BOT_DOCS = 3000;
@@ -23,36 +42,12 @@ function hashUrl(rawUrl) {
     return crypto.createHash('sha1').update(canon).digest('hex');
 }
 
-function dbRun(sql, params = []) {
-    if (!portalDb) return Promise.resolve({ changes: 0, lastID: 0 });
-    return new Promise((resolve, reject) => {
-        portalDb.run(sql, params, function onRun(err) {
-            if (err) return reject(err);
-            resolve({ changes: this.changes || 0, lastID: this.lastID || 0 });
-        });
-    });
-}
-
-function dbGet(sql, params = []) {
-    if (!portalDb) return Promise.resolve(null);
-    return new Promise((resolve) => {
-        portalDb.get(sql, params, (err, row) => resolve(err ? null : row || null));
-    });
-}
-
-function dbAll(sql, params = []) {
-    if (!portalDb) return Promise.resolve([]);
-    return new Promise((resolve) => {
-        portalDb.all(sql, params, (err, rows) => resolve(err || !rows ? [] : rows));
-    });
-}
-
 function ensureWebBotSchema() {
     if (storeReadyPromise) return storeReadyPromise;
-    if (!portalDb) return Promise.resolve();
 
     storeReadyPromise = (async () => {
-        await dbRun(`CREATE TABLE IF NOT EXISTS webbot_page_meta (
+        // 1) 휘발성·회전 테이블 (webbot.db)
+        await botRun(`CREATE TABLE IF NOT EXISTS webbot_page_meta (
             url_hash TEXT PRIMARY KEY,
             url TEXT NOT NULL,
             title TEXT DEFAULT '',
@@ -61,9 +56,9 @@ function ensureWebBotSchema() {
             site_name TEXT DEFAULT '',
             fetched_at INTEGER NOT NULL
         )`);
-        await dbRun(`CREATE INDEX IF NOT EXISTS idx_webbot_meta_fetched ON webbot_page_meta(fetched_at)`);
+        await botRun(`CREATE INDEX IF NOT EXISTS idx_webbot_meta_fetched ON webbot_page_meta(fetched_at)`);
 
-        await dbRun(`CREATE TABLE IF NOT EXISTS webbot_documents (
+        await botRun(`CREATE TABLE IF NOT EXISTS webbot_documents (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             url_hash TEXT NOT NULL UNIQUE,
             url TEXT NOT NULL,
@@ -76,40 +71,10 @@ function ensureWebBotSchema() {
             published_at TEXT DEFAULT '',
             crawled_at INTEGER NOT NULL
         )`);
-        await dbRun(`CREATE INDEX IF NOT EXISTS idx_webbot_docs_crawled ON webbot_documents(crawled_at DESC)`);
-
-        await dbRun(`CREATE TABLE IF NOT EXISTS user_saved_clips (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id TEXT NOT NULL,
-            url_hash TEXT NOT NULL,
-            url TEXT NOT NULL,
-            title TEXT NOT NULL,
-            snippet TEXT DEFAULT '',
-            body_text TEXT DEFAULT '',
-            thumbnail_url TEXT,
-            site_name TEXT DEFAULT '',
-            category TEXT DEFAULT 'web',
-            created_at INTEGER NOT NULL,
-            UNIQUE(user_id, url_hash)
-        )`);
-        await dbRun(`CREATE INDEX IF NOT EXISTS idx_saved_clips_user ON user_saved_clips(user_id, created_at DESC)`);
-
-        await dbRun(`CREATE TABLE IF NOT EXISTS webbot_seeds (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            label TEXT NOT NULL,
-            url TEXT NOT NULL UNIQUE,
-            seed_type TEXT DEFAULT 'rss',
-            category TEXT DEFAULT '정보',
-            enabled INTEGER NOT NULL DEFAULT 1,
-            interval_min INTEGER NOT NULL DEFAULT 240,
-            last_crawled_at INTEGER NOT NULL DEFAULT 0,
-            last_status TEXT DEFAULT '대기 중',
-            items_collected INTEGER NOT NULL DEFAULT 0,
-            created_at INTEGER NOT NULL
-        )`);
+        await botRun(`CREATE INDEX IF NOT EXISTS idx_webbot_docs_crawled ON webbot_documents(crawled_at DESC)`);
 
         try {
-            await dbRun(`CREATE VIRTUAL TABLE IF NOT EXISTS webbot_fts USING fts5(
+            await botRun(`CREATE VIRTUAL TABLE IF NOT EXISTS webbot_fts USING fts5(
                 doc_key UNINDEXED,
                 owner_scope UNINDEXED,
                 title,
@@ -123,7 +88,26 @@ function ensureWebBotSchema() {
             ftsAvailable = false;
         }
 
-        const seededRow = await dbGet("SELECT value FROM system_configs WHERE key = 'webbot_default_seeds_v1'");
+        // 2) 영구 보존 개인 테이블 & 시드 설정 (portal.db - 새벽 백업 보호)
+        const clipFtsOk = await ensureUserClipSchema();
+
+        await portalRun(`CREATE TABLE IF NOT EXISTS webbot_seeds (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            label TEXT NOT NULL,
+            url TEXT NOT NULL UNIQUE,
+            seed_type TEXT DEFAULT 'rss',
+            category TEXT DEFAULT '정보',
+            enabled INTEGER NOT NULL DEFAULT 1,
+            interval_min INTEGER NOT NULL DEFAULT 240,
+            last_crawled_at INTEGER NOT NULL DEFAULT 0,
+            last_status TEXT DEFAULT '대기 중',
+            items_collected INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL
+        )`);
+
+        await migrateLegacyWebBotDataToSplitDb(ftsAvailable, clipFtsOk);
+
+        const seededRow = await portalGet("SELECT value FROM system_configs WHERE key = 'webbot_default_seeds_v1'");
         if (!seededRow) {
             const now = Date.now();
             const defaults = [
@@ -131,45 +115,45 @@ function ensureWebBotSchema() {
                 ['전자신문 IT·과학 속보 (RSS)', 'https://rss.etnews.com/Section901.xml', 'rss', 'IT·과학', 1, 240, now]
             ];
             for (const d of defaults) {
-                await dbRun(
+                await portalRun(
                     `INSERT OR IGNORE INTO webbot_seeds (label, url, seed_type, category, enabled, interval_min, created_at)
                      VALUES (?, ?, ?, ?, ?, ?, ?)`,
                     d
                 ).catch(() => {});
             }
-            await dbRun(
+            await portalRun(
                 `INSERT INTO system_configs (key, value) VALUES ('webbot_default_seeds_v1', '1')
                  ON CONFLICT(key) DO UPDATE SET value = '1'`
             ).catch(() => {});
         }
-        const v2SeedRow = await dbGet("SELECT value FROM system_configs WHERE key = 'webbot_default_seeds_v2'");
+        const v2SeedRow = await portalGet("SELECT value FROM system_configs WHERE key = 'webbot_default_seeds_v2'");
         if (!v2SeedRow) {
-            await dbRun(
+            await portalRun(
                 `INSERT OR IGNORE INTO webbot_seeds (label, url, seed_type, category, enabled, interval_min, created_at)
                  VALUES (?, ?, 'rss', '종합뉴스', 1, 180, ?)`,
                 ['SBS 뉴스 주요속보 (RSS)', 'https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=01&plink=RSSREADER', Date.now()]
             ).catch(() => {});
-            await dbRun(`INSERT INTO system_configs (key, value) VALUES ('webbot_default_seeds_v2', '1') ON CONFLICT(key) DO UPDATE SET value = '1'`).catch(() => {});
+            await portalRun(`INSERT INTO system_configs (key, value) VALUES ('webbot_default_seeds_v2', '1') ON CONFLICT(key) DO UPDATE SET value = '1'`).catch(() => {});
         }
     })();
 
     return storeReadyPromise;
 }
 
-async function upsertFtsEntry(docKey, ownerScope, { title = '', snippet = '', bodyText = '', siteName = '' }) {
+async function upsertBotFtsEntry(docKey, { title = '', snippet = '', bodyText = '', siteName = '' }) {
     if (!ftsAvailable) return;
     try {
-        await dbRun(`DELETE FROM webbot_fts WHERE doc_key = ?`, [docKey]);
-        await dbRun(
-            `INSERT INTO webbot_fts (doc_key, owner_scope, title, snippet, body_text, site_name) VALUES (?, ?, ?, ?, ?, ?)`,
-            [docKey, ownerScope, title, snippet, bodyText, siteName]
+        await botRun(`DELETE FROM webbot_fts WHERE doc_key = ?`, [docKey]);
+        await botRun(
+            `INSERT INTO webbot_fts (doc_key, owner_scope, title, snippet, body_text, site_name) VALUES (?, 'public', ?, ?, ?, ?)`,
+            [docKey, title, snippet, bodyText, siteName]
         );
     } catch (_) {}
 }
 
-async function deleteFtsEntry(docKey) {
+async function deleteBotFtsEntry(docKey) {
     if (!ftsAvailable) return;
-    await dbRun(`DELETE FROM webbot_fts WHERE doc_key = ?`, [docKey]).catch(() => {});
+    await botRun(`DELETE FROM webbot_fts WHERE doc_key = ?`, [docKey]).catch(() => {});
 }
 
 async function savePageMeta({ url, title = '', description = '', ogImage = null, siteName = '' }) {
@@ -177,7 +161,7 @@ async function savePageMeta({ url, title = '', description = '', ogImage = null,
     if (!url) return;
     const urlHash = hashUrl(url);
     const now = Date.now();
-    await dbRun(
+    await botRun(
         `INSERT INTO webbot_page_meta (url_hash, url, title, description, og_image, site_name, fetched_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(url_hash) DO UPDATE SET
@@ -189,10 +173,10 @@ async function savePageMeta({ url, title = '', description = '', ogImage = null,
         [urlHash, url, title.slice(0, 200), description.slice(0, 400), ogImage, siteName.slice(0, 60), now]
     ).catch(() => {});
 
-    const cntRow = await dbGet(`SELECT COUNT(*) AS cnt FROM webbot_page_meta`);
+    const cntRow = await botGet(`SELECT COUNT(*) AS cnt FROM webbot_page_meta`);
     if (cntRow && cntRow.cnt > MAX_META_ROWS) {
         const overflow = cntRow.cnt - MAX_META_ROWS + 250;
-        await dbRun(
+        await botRun(
             `DELETE FROM webbot_page_meta WHERE url_hash IN (
                 SELECT url_hash FROM webbot_page_meta ORDER BY fetched_at ASC LIMIT ?
             )`,
@@ -218,7 +202,7 @@ async function getCachedMetaMap(urls = []) {
 
     const placeholders = hashes.map(() => '?').join(',');
     const minTs = Date.now() - META_TTL_MS;
-    const rows = await dbAll(
+    const rows = await botAll(
         `SELECT url_hash, title, description, og_image, site_name FROM webbot_page_meta
          WHERE url_hash IN (${placeholders}) AND fetched_at >= ?`,
         [...hashes, minTs]
@@ -243,7 +227,7 @@ async function saveBotDocument({ url, title, snippet = '', bodyText = '', ogImag
     const urlHash = hashUrl(url);
     const now = Date.now();
 
-    await dbRun(
+    await botRun(
         `INSERT INTO webbot_documents (url_hash, url, title, snippet, body_text, og_image, site_name, seed_id, published_at, crawled_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(url_hash) DO UPDATE SET
@@ -255,87 +239,41 @@ async function saveBotDocument({ url, title, snippet = '', bodyText = '', ogImag
         [urlHash, url, title.slice(0, 200), snippet.slice(0, 360), bodyText.slice(0, 4000), ogImage, siteName.slice(0, 60), seedId, publishedAt.slice(0, 25), now]
     );
 
-    await upsertFtsEntry(`bot:${urlHash}`, 'public', { title, snippet, bodyText, siteName });
+    await upsertBotFtsEntry(`bot:${urlHash}`, { title, snippet, bodyText, siteName });
 
-    const cntRow = await dbGet(`SELECT COUNT(*) AS cnt FROM webbot_documents`);
+    const cntRow = await botGet(`SELECT COUNT(*) AS cnt FROM webbot_documents`);
     if (cntRow && cntRow.cnt > MAX_BOT_DOCS) {
-        const oldRows = await dbAll(`SELECT url_hash FROM webbot_documents ORDER BY crawled_at ASC LIMIT 200`);
+        const oldRows = await botAll(`SELECT url_hash FROM webbot_documents ORDER BY crawled_at ASC LIMIT 200`);
         for (const r of oldRows) {
-            await dbRun(`DELETE FROM webbot_documents WHERE url_hash = ?`, [r.url_hash]).catch(() => {});
-            await deleteFtsEntry(`bot:${r.url_hash}`);
+            await botRun(`DELETE FROM webbot_documents WHERE url_hash = ?`, [r.url_hash]).catch(() => {});
+            await deleteBotFtsEntry(`bot:${r.url_hash}`);
         }
+        await botRun(`PRAGMA incremental_vacuum(100);`).catch(() => {});
     }
     return true;
 }
 
-async function saveUserClip(userId, { url, title, snippet = '', bodyText = '', thumbnailUrl = null, siteName = '', category = 'web' }) {
+async function saveUserClip(userId, payload) {
     await ensureWebBotSchema();
-    if (!userId || !url || !title) return null;
-    const urlHash = hashUrl(url);
-    const now = Date.now();
-
-    await dbRun(
-        `INSERT INTO user_saved_clips (user_id, url_hash, url, title, snippet, body_text, thumbnail_url, site_name, category, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(user_id, url_hash) DO UPDATE SET
-            title = excluded.title,
-            snippet = CASE WHEN excluded.snippet != '' THEN excluded.snippet ELSE user_saved_clips.snippet END,
-            body_text = CASE WHEN excluded.body_text != '' THEN excluded.body_text ELSE user_saved_clips.body_text END,
-            thumbnail_url = COALESCE(excluded.thumbnail_url, user_saved_clips.thumbnail_url),
-            site_name = CASE WHEN excluded.site_name != '' THEN excluded.site_name ELSE user_saved_clips.site_name END`,
-        [userId, urlHash, url, title.slice(0, 200), snippet.slice(0, 360), bodyText.slice(0, 4000), thumbnailUrl, siteName.slice(0, 60), category.slice(0, 24), now]
-    );
-
-    await upsertFtsEntry(`clip:${userId}:${urlHash}`, `clip:${userId}`, { title, snippet, bodyText, siteName });
-    return dbGet(`SELECT id, url_hash, url, title, snippet, thumbnail_url, site_name, category, created_at FROM user_saved_clips WHERE user_id = ? AND url_hash = ?`, [userId, urlHash]);
+    if (!userId || !payload?.url || !payload?.title) return null;
+    return saveUserClipRecord(userId, hashUrl(payload.url), payload);
 }
 
-async function removeUserClip(userId, { id = null, url = '' } = {}) {
+async function removeUserClip(userId, opts = {}) {
     await ensureWebBotSchema();
-    if (!userId) return false;
-    let target = null;
-    if (id) {
-        target = await dbGet(`SELECT id, url_hash FROM user_saved_clips WHERE id = ? AND user_id = ?`, [Number(id), userId]);
-    } else if (url) {
-        target = await dbGet(`SELECT id, url_hash FROM user_saved_clips WHERE user_id = ? AND url_hash = ?`, [userId, hashUrl(url)]);
-    }
-    if (!target) return false;
-
-    const r = await dbRun(`DELETE FROM user_saved_clips WHERE id = ? AND user_id = ?`, [target.id, userId]);
-    await deleteFtsEntry(`clip:${userId}:${target.url_hash}`);
-    return r.changes > 0;
+    return removeUserClipRecord(userId, hashUrl, opts);
 }
 
 async function getUserClippedUrlSet(userId, urls = []) {
     await ensureWebBotSchema();
-    const out = new Set();
-    if (!userId || !Array.isArray(urls) || !urls.length) return out;
-    const hashMap = new Map();
-    for (const u of urls) {
-        if (u) hashMap.set(hashUrl(u), u);
-    }
-    const hashes = Array.from(hashMap.keys()).slice(0, 60);
-    if (!hashes.length) return out;
-
-    const ph = hashes.map(() => '?').join(',');
-    const rows = await dbAll(
-        `SELECT url_hash FROM user_saved_clips WHERE user_id = ? AND url_hash IN (${ph})`,
-        [userId, ...hashes]
-    );
-    for (const row of rows) {
-        out.add(row.url_hash);
-    }
-    return out;
+    if (!userId || !Array.isArray(urls) || !urls.length) return new Set();
+    const hashes = Array.from(new Set(urls.filter(Boolean).map((u) => hashUrl(u)))).slice(0, 60);
+    return getUserClippedUrlHashSet(userId, hashes);
 }
 
 async function listUserClips(userId, limit = 20, offset = 0) {
     await ensureWebBotSchema();
-    if (!userId) return [];
-    return dbAll(
-        `SELECT id, url_hash, url, title, snippet, thumbnail_url, site_name, category, created_at
-         FROM user_saved_clips WHERE user_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?`,
-        [userId, Math.min(50, limit), Math.max(0, offset)]
-    );
+    return listUserClipRecords(userId, limit, offset);
 }
 
 function buildFtsMatchQuery(rawQuery) {
@@ -349,94 +287,86 @@ function buildFtsMatchQuery(rawQuery) {
     return tokens.map((t) => `"${t}"*`).join(' AND ');
 }
 
+async function searchBotDocsOnly(q, matchExpr, limit) {
+    if (ftsAvailable && matchExpr) {
+        try {
+            const ftsRows = await botAll(
+                `SELECT doc_key, bm25(webbot_fts, 0.0, 0.0, 8.0, 3.0, 1.0, 2.0) AS rank
+                 FROM webbot_fts
+                 WHERE webbot_fts MATCH ? AND owner_scope = 'public'
+                 ORDER BY rank ASC LIMIT ?`,
+                [matchExpr, limit * 2]
+            );
+            if (ftsRows.length > 0) {
+                const botHashes = ftsRows
+                    .filter((r) => r.doc_key.startsWith('bot:'))
+                    .map((r) => r.doc_key.slice(4));
+                if (botHashes.length) {
+                    return botAll(
+                        `SELECT id, url, title, snippet, og_image, site_name, published_at, crawled_at FROM webbot_documents
+                         WHERE url_hash IN (${botHashes.map(() => '?').join(',')}) LIMIT ?`,
+                        [...botHashes, limit]
+                    );
+                }
+            }
+        } catch (_) {}
+    }
+    const term = `%${q}%`;
+    return botAll(
+        `SELECT id, url, title, snippet, og_image, site_name, published_at, crawled_at FROM webbot_documents
+         WHERE (title LIKE ? OR snippet LIKE ? OR body_text LIKE ?)
+         ORDER BY crawled_at DESC LIMIT ?`,
+        [term, term, term, limit]
+    );
+}
+
 async function searchClipsAndBotDocs(rawQuery, userId, isChosung = false, cleanChosung = '', limit = 8) {
     await ensureWebBotSchema();
     const q = String(rawQuery || '').trim();
     if (!q) return { savedClips: [], botDocs: [] };
 
     if (isChosung) {
-        const rawClips = userId ? await dbAll(`SELECT id, url, title, snippet, thumbnail_url, site_name, created_at FROM user_saved_clips WHERE user_id = ? ORDER BY created_at DESC LIMIT 80`, [userId]) : [];
+        const [rawClips, rawBots] = await Promise.all([
+            userId ? portalAll(`SELECT id, url, title, snippet, thumbnail_url, site_name, created_at FROM user_saved_clips WHERE user_id = ? ORDER BY created_at DESC LIMIT 80`, [userId]) : [],
+            botAll(`SELECT id, url, title, snippet, og_image, site_name, published_at, crawled_at FROM webbot_documents ORDER BY crawled_at DESC LIMIT 120`)
+        ]);
         const savedClips = rawClips.filter((r) => extractChosung(r.title).toLowerCase().includes(cleanChosung)).slice(0, limit);
-
-        const rawBots = await dbAll(`SELECT id, url, title, snippet, og_image, site_name, published_at, crawled_at FROM webbot_documents ORDER BY crawled_at DESC LIMIT 120`);
         const botDocs = rawBots.filter((r) => extractChosung(r.title).toLowerCase().includes(cleanChosung)).slice(0, limit);
         return { savedClips, botDocs };
     }
 
-    const matchExpr = ftsAvailable ? buildFtsMatchQuery(q) : '';
-    if (ftsAvailable && matchExpr) {
-        try {
-            const clipScope = `clip:${userId || '__none__'}`;
-            const ftsRows = await dbAll(
-                `SELECT doc_key, owner_scope, bm25(webbot_fts, 0.0, 0.0, 8.0, 3.0, 1.0, 2.0) AS rank
-                 FROM webbot_fts
-                 WHERE webbot_fts MATCH ? AND owner_scope IN ('public', ?)
-                 ORDER BY rank ASC LIMIT ?`,
-                [matchExpr, clipScope, limit * 3]
-            );
-
-            if (ftsRows.length > 0) {
-                const clipHashes = [];
-                const botHashes = [];
-                for (const r of ftsRows) {
-                    if (r.doc_key.startsWith(`clip:${userId}:`)) {
-                        clipHashes.push(r.doc_key.slice(`clip:${userId}:`.length));
-                    } else if (r.doc_key.startsWith('bot:')) {
-                        botHashes.push(r.doc_key.slice(4));
-                    }
-                }
-
-                const savedClips = clipHashes.length && userId
-                    ? await dbAll(
-                        `SELECT id, url, title, snippet, thumbnail_url, site_name, created_at FROM user_saved_clips
-                         WHERE user_id = ? AND url_hash IN (${clipHashes.map(() => '?').join(',')}) LIMIT ?`,
-                        [userId, ...clipHashes, limit]
-                    )
-                    : [];
-
-                const botDocs = botHashes.length
-                    ? await dbAll(
-                        `SELECT id, url, title, snippet, og_image, site_name, published_at, crawled_at FROM webbot_documents
-                         WHERE url_hash IN (${botHashes.map(() => '?').join(',')}) LIMIT ?`,
-                        [...botHashes, limit]
-                    )
-                    : [];
-
-                return { savedClips, botDocs };
-            }
-        } catch (_) {}
-    }
-
-    const term = `%${q}%`;
-    const savedClips = userId
-        ? await dbAll(
-            `SELECT id, url, title, snippet, thumbnail_url, site_name, created_at FROM user_saved_clips
-             WHERE user_id = ? AND (title LIKE ? OR snippet LIKE ? OR body_text LIKE ?)
-             ORDER BY created_at DESC LIMIT ?`,
-            [userId, term, term, term, limit]
-        )
-        : [];
-
-    const botDocs = await dbAll(
-        `SELECT id, url, title, snippet, og_image, site_name, published_at, crawled_at FROM webbot_documents
-         WHERE (title LIKE ? OR snippet LIKE ? OR body_text LIKE ?)
-         ORDER BY crawled_at DESC LIMIT ?`,
-        [term, term, term, limit]
-    );
+    const matchExpr = buildFtsMatchQuery(q);
+    const [savedClips, botDocs] = await Promise.all([
+        searchSavedClipsOnly(q, userId, matchExpr, limit),
+        searchBotDocsOnly(q, matchExpr, limit)
+    ]);
     return { savedClips, botDocs };
+}
+
+async function listRecentBotDocs(limit = 15) {
+    await ensureWebBotSchema();
+    return botAll(
+        `SELECT id, url, title, snippet, site_name, og_image, published_at, crawled_at FROM webbot_documents ORDER BY crawled_at DESC LIMIT ?`,
+        [Math.min(50, Math.max(1, Number(limit) || 15))]
+    );
 }
 
 async function getWebBotStorageStats() {
     await ensureWebBotSchema();
     const [metaRow, docRow, clipRow, seedRow] = await Promise.all([
-        dbGet(`SELECT COUNT(*) AS cnt, COALESCE(SUM(LENGTH(title)+LENGTH(description)),0) AS bytes FROM webbot_page_meta`),
-        dbGet(`SELECT COUNT(*) AS cnt, COALESCE(SUM(LENGTH(title)+LENGTH(snippet)+LENGTH(body_text)),0) AS bytes FROM webbot_documents`),
-        dbGet(`SELECT COUNT(*) AS cnt, COALESCE(SUM(LENGTH(title)+LENGTH(snippet)+LENGTH(body_text)),0) AS bytes FROM user_saved_clips`),
-        dbGet(`SELECT COUNT(*) AS total, SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) AS active FROM webbot_seeds`)
+        botGet(`SELECT COUNT(*) AS cnt, COALESCE(SUM(LENGTH(title)+LENGTH(description)),0) AS bytes FROM webbot_page_meta`),
+        botGet(`SELECT COUNT(*) AS cnt, COALESCE(SUM(LENGTH(title)+LENGTH(snippet)+LENGTH(body_text)),0) AS bytes FROM webbot_documents`),
+        portalGet(`SELECT COUNT(*) AS cnt, COALESCE(SUM(LENGTH(title)+LENGTH(snippet)+LENGTH(body_text)),0) AS bytes FROM user_saved_clips`),
+        portalGet(`SELECT COUNT(*) AS total, SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) AS active FROM webbot_seeds`)
     ]);
     const rawBytes = (metaRow?.bytes || 0) + (docRow?.bytes || 0) + (clipRow?.bytes || 0);
+    const webbotDbSizeKb = getDbFileSizeKb(WEBBOT_DB_PATH);
+    const portalDbSizeKb = getDbFileSizeKb(PORTAL_DB_PATH);
     return {
         ftsEnabled: ftsAvailable,
+        splitDbEnabled: true,
+        webbotDbSizeKb,
+        portalDbSizeKb,
         metaCachedCount: metaRow?.cnt || 0,
         maxMetaLimit: MAX_META_ROWS,
         indexedDocsCount: docRow?.cnt || 0,
@@ -444,44 +374,49 @@ async function getWebBotStorageStats() {
         savedClipsCount: clipRow?.cnt || 0,
         totalSeeds: seedRow?.total || 0,
         activeSeeds: seedRow?.active || 0,
-        estimatedSizeKb: Math.max(1, Math.round((rawBytes * 1.8) / 1024))
+        estimatedSizeKb: webbotDbSizeKb > 0 ? webbotDbSizeKb : Math.max(1, Math.round((rawBytes * 1.8) / 1024))
     };
 }
 
 async function clearMetaCacheTable() {
     await ensureWebBotSchema();
-    const r = await dbRun(`DELETE FROM webbot_page_meta`);
+    const r = await botRun(`DELETE FROM webbot_page_meta`);
+    await botRun(`PRAGMA incremental_vacuum(200);`).catch(() => {});
     return r.changes || 0;
 }
 
 async function purgeBotDocuments(mode = 'expired') {
     await ensureWebBotSchema();
     if (mode === 'all') {
-        const r = await dbRun(`DELETE FROM webbot_documents`);
-        if (ftsAvailable) await dbRun(`DELETE FROM webbot_fts WHERE owner_scope = 'public'`).catch(() => {});
+        const r = await botRun(`DELETE FROM webbot_documents`);
+        if (ftsAvailable) await botRun(`DELETE FROM webbot_fts WHERE owner_scope = 'public'`).catch(() => {});
+        await botRun(`PRAGMA incremental_vacuum(400);`).catch(() => {});
         return r.changes || 0;
     }
     const cutoff = Date.now() - META_TTL_MS;
-    const oldRows = await dbAll(`SELECT url_hash FROM webbot_documents WHERE crawled_at < ?`, [cutoff]);
+    const oldRows = await botAll(`SELECT url_hash FROM webbot_documents WHERE crawled_at < ?`, [cutoff]);
     for (const row of oldRows) {
-        await dbRun(`DELETE FROM webbot_documents WHERE url_hash = ?`, [row.url_hash]).catch(() => {});
-        await deleteFtsEntry(`bot:${row.url_hash}`);
+        await botRun(`DELETE FROM webbot_documents WHERE url_hash = ?`, [row.url_hash]).catch(() => {});
+        await deleteBotFtsEntry(`bot:${row.url_hash}`);
+    }
+    if (oldRows.length > 0) {
+        await botRun(`PRAGMA incremental_vacuum(200);`).catch(() => {});
     }
     return oldRows.length;
 }
 
 async function deleteBotDocumentById(docId) {
     await ensureWebBotSchema();
-    const row = await dbGet(`SELECT id, url_hash FROM webbot_documents WHERE id = ?`, [Number(docId)]);
+    const row = await botGet(`SELECT id, url_hash FROM webbot_documents WHERE id = ?`, [Number(docId)]);
     if (!row) return false;
-    await dbRun(`DELETE FROM webbot_documents WHERE id = ?`, [row.id]);
-    await deleteFtsEntry(`bot:${row.url_hash}`);
+    await botRun(`DELETE FROM webbot_documents WHERE id = ?`, [row.id]);
+    await deleteBotFtsEntry(`bot:${row.url_hash}`);
     return true;
 }
 
 module.exports = {
-    hashUrl, dbRun, dbGet, dbAll, ensureWebBotSchema,
-    savePageMeta, getCachedMetaMap, saveBotDocument,
+    hashUrl, dbRun: portalRun, dbGet: portalGet, dbAll: portalAll, ensureWebBotSchema,
+    savePageMeta, getCachedMetaMap, saveBotDocument, listRecentBotDocs,
     saveUserClip, removeUserClip, getUserClippedUrlSet, listUserClips,
     searchClipsAndBotDocs, getWebBotStorageStats, clearMetaCacheTable,
     purgeBotDocuments, deleteBotDocumentById

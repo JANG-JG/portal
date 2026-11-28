@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 
 const PORT = process.env.PORT || 3004;
-const STATIC_ASSET_VERSION = process.env.STATIC_ASSET_VERSION || '20261129_013340';
+const STATIC_ASSET_VERSION = process.env.STATIC_ASSET_VERSION || '20261129_021437';
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
     console.error('🚨 [보안 오류] JWT_SECRET 환경변수가 누락되었습니다. .env 설정을 확인하세요.');
@@ -29,6 +29,7 @@ const NEWS_DB_PATH = process.env.NEWS_DB_PATH || path.join(NEWS_DIR, 'briefing.d
 const ALBUM_DB_PATH = process.env.ALBUM_DB_PATH || path.join(ALBUM_DIR, 'album.db');
 const WIKI_DB_PATH = process.env.WIKI_DB_PATH || path.join(WIKI_DIR, 'wiki.db');
 const PORTAL_DB_PATH = process.env.PORTAL_DB_PATH || path.join(PORTAL_DIR, 'portal.db');
+const WEBBOT_DB_PATH = process.env.WEBBOT_DB_PATH || path.join(PORTAL_DIR, 'webbot.db');
 
 
 const ADMIN_USERS = new Set([
@@ -104,6 +105,7 @@ module.exports = {
     ALBUM_DB_PATH,
     WIKI_DB_PATH,
     PORTAL_DB_PATH,
+    WEBBOT_DB_PATH,
     SECONDARY_HOST,
     WIKI_HOST,
     WIKI_PORT,

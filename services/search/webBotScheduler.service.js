@@ -22,6 +22,7 @@ const {
     savePageMeta,
     getCachedMetaMap,
     saveBotDocument,
+    listRecentBotDocs,
     saveUserClip,
     getWebBotStorageStats,
     clearMetaCacheTable,
@@ -337,7 +338,7 @@ async function getWebBotAdminSnapshot() {
         isEngineEnabled('webBot'),
         getWebBotStorageStats(),
         listSeeds(),
-        dbAll(`SELECT id, url, title, snippet, site_name, og_image, published_at, crawled_at FROM webbot_documents ORDER BY crawled_at DESC LIMIT 15`)
+        listRecentBotDocs(15)
     ]);
     return {
         enabled,
