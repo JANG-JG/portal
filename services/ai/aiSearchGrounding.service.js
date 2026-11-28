@@ -11,7 +11,8 @@ const { searchExternal } = require('../search/externalSearch.service');
 const SMALLTALK_RE = /^(안녕|하이|헬로|반가워|고마워|감사|수고|잘\s*자|굿모닝|굿나잇|응|네|아니|오케이|ok|ㅋㅋ+|ㅎㅎ+)[!?.~\s]*$/i;
 const PURE_GEN_RE = /(파이썬|자바스크립트|typescript|html|css|sql|코드\s*(짜|작성|수정|리팩토링)|번역해|영어로\s*바꿔|문장\s*다듬|시\s*써|소설\s*써)/i;
 const PRIVATE_QUERY_RE = /(혈압|수축기|이완기|맥박|복약|약\s*먹|투약|처방|병원\s*진료|자산|계좌|잔액|수익률|배당|보유\s*종목|포트폴리오|내\s*메모|메모장|개인\s*일정|가족\s*일정|제사|비밀번호|패스워드|pin|주민번호|계좌번호|카드번호|앨범|사진첩)/i;
-const LOOKUP_INTENT_RE = /(\?|알려|검색|찾아|조회|확인|뭐야|무엇|뭔가|어디|언제|누구|왜|어떻게|방법|가격|요금|시간|위치|맛집|추천|비교|차이|최근|오늘|요즘|뉴스|이슈|소식|후기|정보|뜻|정의|원인|해결|가이드|매뉴얼|위키)/i;
+const LOCAL_INTENT_RE = /(지역|맛집|카페|식당|병원|약국|주차|명소|관광|근처|주변|동네|주소|전화번호|영업시간|가볼|어디\s*가)/i;
+const LOOKUP_INTENT_RE = /(\?|알려|검색|찾아|조회|확인|뭐야|무엇|뭔가|어디|언제|누구|왜|어떻게|방법|가격|요금|시간|위치|맛집|추천|비교|차이|최근|오늘|요즘|뉴스|이슈|소식|후기|정보|뜻|정의|원인|해결|가이드|매뉴얼|위키|지역|카페|식당|병원|약국|주소|근처|주변)/i;
 
 function stripHtmlTags(str) {
     return String(str || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -79,12 +80,12 @@ function collectInternalItems(internalRes) {
     return items.slice(0, 4);
 }
 
-function collectExternalItems(extRes) {
+function collectExternalItems(extRes, preferLocal = false) {
     if (!extRes) return [];
     const items = [];
-    const pushWeb = (arr, label) => {
+    const pushWeb = (arr, label, maxCount = 2) => {
         if (!Array.isArray(arr)) return;
-        for (const it of arr.slice(0, 2)) {
+        for (const it of arr.slice(0, maxCount)) {
             const title = stripHtmlTags(it.title || '').slice(0, 65);
             const snippet = stripHtmlTags(it.description || it.snippet || '').slice(0, 130);
             const url = it.link || it.url || '';
@@ -93,6 +94,26 @@ function collectExternalItems(extRes) {
             }
         }
     };
+    const pushLocal = (arr, maxCount = 3) => {
+        if (!Array.isArray(arr)) return;
+        for (const it of arr.slice(0, maxCount)) {
+            const title = stripHtmlTags(it.title || '').slice(0, 65);
+            if (!title) continue;
+            const metaParts = [
+                stripHtmlTags(it.source || ''),
+                stripHtmlTags(it.address || it.description || ''),
+                it.telephone ? `전화 ${stripHtmlTags(it.telephone)}` : ''
+            ].filter(Boolean);
+            const snippet = metaParts.join(' · ').slice(0, 140);
+            const fallbackUrl = `/search?q=${encodeURIComponent(title)}`;
+            const url = isSafeSourceUrl(it.link) ? it.link : fallbackUrl;
+            items.push({ kind: 'web', source: '지역정보', title, snippet, url });
+        }
+    };
+
+    if (preferLocal) {
+        pushLocal(extRes.naver?.local, 3);
+    }
     if (extRes.wikipedia?.extract) {
         items.push({
             kind: 'web',
@@ -102,12 +123,15 @@ function collectExternalItems(extRes) {
             url: isSafeSourceUrl(extRes.wikipedia.url) ? extRes.wikipedia.url : 'https://ko.wikipedia.org'
         });
     }
+    if (!preferLocal) {
+        pushLocal(extRes.naver?.local, 2);
+    }
     pushWeb(extRes.naver?.encyc, '백과사전');
     pushWeb(extRes.naver?.web, '웹문서');
     pushWeb(extRes.naver?.news, '웹뉴스');
     pushWeb(extRes.naver?.blog, '블로그');
     pushWeb(extRes.google?.items, '구글검색');
-    return items.slice(0, 4);
+    return items.slice(0, 5);
 }
 
 function withTimeout(promise, ms) {
@@ -123,13 +147,14 @@ async function gatherSearchGrounding({ prompt, user, neededTools = [] }) {
         return { contextText: '', sources: [] };
     }
 
+    const preferLocal = LOCAL_INTENT_RE.test(String(prompt || ''));
     const [internalRes, externalRes] = await Promise.all([
         plan.runInternal ? withTimeout(searchAllInternal(plan.query, user).catch(() => null), 2500) : Promise.resolve(null),
-        plan.runWeb ? withTimeout(searchExternal(plan.query, { mode: 'web' }).catch(() => null), 3500) : Promise.resolve(null)
+        plan.runWeb ? withTimeout(searchExternal(plan.query, { mode: 'all' }).catch(() => null), 3500) : Promise.resolve(null)
     ]);
 
     const portalItems = collectInternalItems(internalRes);
-    const webItems = collectExternalItems(externalRes);
+    const webItems = collectExternalItems(externalRes, preferLocal);
 
     const seenUrls = new Set();
     const merged = [];
