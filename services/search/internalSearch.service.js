@@ -12,6 +12,7 @@ const { searchWikiContent } = require('../wikiSummary.service');
 const kindergartenService = require('../kindergarten.service');
 const { isChosungOnly, matchesQuery } = require('./chosung.util');
 const { searchClipsAndBotDocs } = require('./webBotStore.service');
+const meiliClient = require('./meiliClient.service');
 
 const SITE_SHORTCUTS = [
     { id: 'home', title: 'JG 포털 홈', desc: '통합 대시보드 및 데일리 브리핑', url: '/', icon: '🏠', keywords: '포털 홈 메인 대시보드 브리핑' },
@@ -368,20 +369,39 @@ async function searchAllInternal(rawQuery, user) {
     const isChosung = isChosungOnly(rawQuery);
     const cleanChosung = rawQuery.replace(/\s+/g, '').toLowerCase();
 
-    const [memos, calendar, news, wiki, album, hospitals, medications, assets, clipAndBot] = await Promise.all([
+    const meiliPromise = !isChosung ? meiliClient.searchMeiliUnified(rawQuery, perm).catch(() => null) : Promise.resolve(null);
+
+    const [memos, calendar, album, hospitals, medications, assets, meiliHits] = await Promise.all([
         searchMemos(perm.userId, rawQuery, isChosung, cleanChosung),
         searchCalendar(perm.userId, rawQuery, isChosung, cleanChosung),
-        searchNews(perm.hasNews, rawQuery, isChosung, cleanChosung),
-        searchWiki(perm.hasWiki, rawQuery, isChosung, cleanChosung),
         searchAlbum(perm.hasAlbum, rawQuery, isChosung, cleanChosung),
         searchHospitals(perm.hasBlood, perm.userId, perm.isAdmin, rawQuery, isChosung, cleanChosung),
         searchMedications(perm.hasBlood, perm.userId, perm.isAdmin, rawQuery, isChosung, cleanChosung),
         searchAssets(perm.isAdmin, rawQuery, isChosung, cleanChosung),
-        searchClipsAndBotDocs(rawQuery, perm.userId, isChosung, cleanChosung, 8)
+        meiliPromise
     ]);
 
-    const savedClips = clipAndBot?.savedClips || [];
-    const botDocs = clipAndBot?.botDocs || [];
+    let news = meiliHits?.news || [];
+    let wiki = meiliHits?.wiki || [];
+    let savedClips = meiliHits?.savedClips || [];
+    let botDocs = meiliHits?.botDocs || [];
+
+    if (!meiliHits) {
+        const [fbNews, fbWiki, fbClipAndBot] = await Promise.all([
+            searchNews(perm.hasNews, rawQuery, isChosung, cleanChosung),
+            searchWiki(perm.hasWiki, rawQuery, isChosung, cleanChosung),
+            searchClipsAndBotDocs(rawQuery, perm.userId, isChosung, cleanChosung, 8)
+        ]);
+        news = fbNews;
+        wiki = fbWiki;
+        savedClips = fbClipAndBot?.savedClips || [];
+        botDocs = fbClipAndBot?.botDocs || [];
+    } else if (savedClips.length === 0 && botDocs.length === 0) {
+        const fbClipAndBot = await searchClipsAndBotDocs(rawQuery, perm.userId, isChosung, cleanChosung, 8);
+        savedClips = fbClipAndBot?.savedClips || [];
+        botDocs = fbClipAndBot?.botDocs || [];
+    }
+
     const shortcuts = searchShortcuts(perm, rawQuery, isChosung, cleanChosung);
     const kindergarten = searchKindergarten(perm.isAdmin, rawQuery, isChosung, cleanChosung);
 
@@ -391,6 +411,7 @@ async function searchAllInternal(rawQuery, user) {
 
     return {
         isChosung,
+        searchEngine: meiliHits ? 'meilisearch' : 'sqlite',
         total,
         permissions: {
             isAdmin: perm.isAdmin,

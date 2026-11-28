@@ -16,6 +16,7 @@ const webbotDb = new sqlite3.Database(WEBBOT_DB_PATH, (err) => {
         return;
     }
     console.log('✅ 웹봇 DB 로드 완료:', WEBBOT_DB_PATH);
+    try { fs.chmodSync(WEBBOT_DB_PATH, 0o600); } catch (_) {}
     webbotDb.serialize(() => {
         webbotDb.run('PRAGMA auto_vacuum = INCREMENTAL;');
         webbotDb.run('PRAGMA journal_mode = WAL;');

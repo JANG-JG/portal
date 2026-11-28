@@ -22,6 +22,13 @@ const {
 const { normalizeCanonicalUrl } = require('./daumSearch.service');
 const { extractChosung } = require('./chosung.util');
 const {
+    syncBotDoc,
+    syncSavedClip,
+    deleteBotDocFromMeili,
+    deleteSavedClipFromMeili,
+    purgeBotDocsFromMeili
+} = require('./meiliSync.service');
+const {
     ensureUserClipSchema,
     saveUserClipRecord,
     removeUserClipRecord,
@@ -241,12 +248,20 @@ async function saveBotDocument({ url, title, snippet = '', bodyText = '', ogImag
 
     await upsertBotFtsEntry(`bot:${urlHash}`, { title, snippet, bodyText, siteName });
 
+    const savedRow = await botGet(
+        `SELECT id, url, title, snippet, body_text, og_image, site_name, seed_id, published_at, crawled_at
+         FROM webbot_documents WHERE url_hash = ?`,
+        [urlHash]
+    );
+    if (savedRow) syncBotDoc(savedRow);
+
     const cntRow = await botGet(`SELECT COUNT(*) AS cnt FROM webbot_documents`);
     if (cntRow && cntRow.cnt > MAX_BOT_DOCS) {
-        const oldRows = await botAll(`SELECT url_hash FROM webbot_documents ORDER BY crawled_at ASC LIMIT 200`);
+        const oldRows = await botAll(`SELECT id, url_hash FROM webbot_documents ORDER BY crawled_at ASC LIMIT 200`);
         for (const r of oldRows) {
             await botRun(`DELETE FROM webbot_documents WHERE url_hash = ?`, [r.url_hash]).catch(() => {});
             await deleteBotFtsEntry(`bot:${r.url_hash}`);
+            deleteBotDocFromMeili(r.id);
         }
         await botRun(`PRAGMA incremental_vacuum(100);`).catch(() => {});
     }
@@ -256,12 +271,24 @@ async function saveBotDocument({ url, title, snippet = '', bodyText = '', ogImag
 async function saveUserClip(userId, payload) {
     await ensureWebBotSchema();
     if (!userId || !payload?.url || !payload?.title) return null;
-    return saveUserClipRecord(userId, hashUrl(payload.url), payload);
+    const saved = await saveUserClipRecord(userId, hashUrl(payload.url), payload);
+    if (saved && saved.id) syncSavedClip({ ...saved, user_id: userId, body_text: payload.bodyText || '' });
+    return saved;
 }
 
 async function removeUserClip(userId, opts = {}) {
     await ensureWebBotSchema();
-    return removeUserClipRecord(userId, hashUrl, opts);
+    let clipId = opts.id ? Number(opts.id) : null;
+    if (!clipId && opts.url) {
+        const row = await portalGet(
+            `SELECT id FROM user_saved_clips WHERE user_id = ? AND url_hash = ?`,
+            [userId, hashUrl(opts.url)]
+        );
+        if (row) clipId = row.id;
+    }
+    const removed = await removeUserClipRecord(userId, hashUrl, opts);
+    if (removed && clipId) deleteSavedClipFromMeili(clipId);
+    return removed;
 }
 
 async function getUserClippedUrlSet(userId, urls = []) {
@@ -391,13 +418,15 @@ async function purgeBotDocuments(mode = 'expired') {
         const r = await botRun(`DELETE FROM webbot_documents`);
         if (ftsAvailable) await botRun(`DELETE FROM webbot_fts WHERE owner_scope = 'public'`).catch(() => {});
         await botRun(`PRAGMA incremental_vacuum(400);`).catch(() => {});
+        purgeBotDocsFromMeili('all').catch(() => {});
         return r.changes || 0;
     }
     const cutoff = Date.now() - META_TTL_MS;
-    const oldRows = await botAll(`SELECT url_hash FROM webbot_documents WHERE crawled_at < ?`, [cutoff]);
+    const oldRows = await botAll(`SELECT id, url_hash FROM webbot_documents WHERE crawled_at < ?`, [cutoff]);
     for (const row of oldRows) {
         await botRun(`DELETE FROM webbot_documents WHERE url_hash = ?`, [row.url_hash]).catch(() => {});
         await deleteBotFtsEntry(`bot:${row.url_hash}`);
+        deleteBotDocFromMeili(row.id);
     }
     if (oldRows.length > 0) {
         await botRun(`PRAGMA incremental_vacuum(200);`).catch(() => {});
@@ -411,6 +440,7 @@ async function deleteBotDocumentById(docId) {
     if (!row) return false;
     await botRun(`DELETE FROM webbot_documents WHERE id = ?`, [row.id]);
     await deleteBotFtsEntry(`bot:${row.url_hash}`);
+    deleteBotDocFromMeili(row.id);
     return true;
 }
 

@@ -94,6 +94,11 @@
                     <strong class="jg-webbot-kpi-val" id="wbKpiQueue">시드 0개 · 대기 0건</strong>
                     <span class="jg-webbot-kpi-sub" id="wbKpiWorkers">동시 작업 0 / 2 · robots 준수</span>
                 </div>
+                <div class="jg-webbot-kpi-card">
+                    <span class="jg-webbot-kpi-label">🚀 보조서버 검색엔진 (Meilisearch)</span>
+                    <strong class="jg-webbot-kpi-val" id="wbKpiMeiliState">상태 확인 중...</strong>
+                    <span class="jg-webbot-kpi-sub" id="wbKpiMeiliDetail">문서 수 · 미동기화 큐 집계 중</span>
+                </div>
             </div>
 
             <div class="jg-webbot-toolbar">
@@ -102,6 +107,12 @@
                 </button>
                 <button type="button" id="btnWebBotToggleEngine" class="btn-admin btn-admin-outline btn-admin-sm">
                     🔄 웹봇 ON/OFF 전환
+                </button>
+                <button type="button" id="btnMeiliReindex" class="btn-admin btn-admin-outline btn-admin-sm">
+                    🔄 보조서버 전체 재색인
+                </button>
+                <button type="button" id="btnMeiliCleanup" class="btn-admin btn-admin-outline btn-admin-sm">
+                    🧽 10만건 상한 · 만료 정리
                 </button>
                 <button type="button" id="btnWebBotPurgeExpired" class="btn-admin btn-admin-outline btn-admin-sm">
                     🧹 30일 경과 문서 정리

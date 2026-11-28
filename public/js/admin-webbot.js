@@ -79,9 +79,29 @@
         setTxt('wbKpiFtsMode', stats.ftsEnabled ? 'SQLite FTS5 초고속 역색인 활성' : '일반 키워드 검색 폴백');
         setTxt('wbKpiClips', `${(stats.savedClipsCount || 0).toLocaleString()}건`);
         setTxt('wbKpiMeta', `${(stats.metaCachedCount || 0).toLocaleString()} / ${(stats.maxMetaLimit || 5000).toLocaleString()}건`);
-        setTxt('wbKpiSize', `예상 텍스트 저장량 약 ${(stats.estimatedSizeKb || 1).toLocaleString()} KB`);
+        const sizeLabel = stats.webbotDbSizeKb
+            ? `webbot.db ${stats.webbotDbSizeKb.toLocaleString()} KB · portal.db ${(stats.portalDbSizeKb || 0).toLocaleString()} KB`
+            : `예상 텍스트 저장량 약 ${(stats.estimatedSizeKb || 1).toLocaleString()} KB`;
+        setTxt('wbKpiSize', sizeLabel);
         setTxt('wbKpiQueue', `활성 시드 ${stats.activeSeeds || 0}/${stats.totalSeeds || 0}개 · 대기 ${wb.queueDepth || 0}건`);
         setTxt('wbKpiWorkers', `동시 작업 ${wb.activeWorkers || 0} / 2 · robots 캐시 ${wb.robotsCachedHosts || 0}곳`);
+
+        const meili = wb.meili || {};
+        const sync = meili.sync || {};
+        const byType = meili.byType || {};
+        if (!meili.configured) {
+            setTxt('wbKpiMeiliState', '미설정 (로컬 FTS5 모드)');
+            setTxt('wbKpiMeiliDetail', 'MEILI_MASTER_KEY 미등록 상태');
+        } else if (meili.online) {
+            setTxt('wbKpiMeiliState', `🟢 연결됨 (${(meili.totalDocuments || 0).toLocaleString()}건)`);
+            setTxt(
+                'wbKpiMeiliDetail',
+                `웹 ${byType.bot_doc || 0} · 뉴스 ${byType.news_article || 0} · 위키 ${byType.wiki_page || 0} · 클립 ${byType.saved_clip || 0} · 대기 ${sync.unsyncedQueueCount || 0}`
+            );
+        } else {
+            setTxt('wbKpiMeiliState', '🟡 오프라인 (로컬 자동 폴백)');
+            setTxt('wbKpiMeiliDetail', `미동기화 대기 큐 ${sync.unsyncedQueueCount || 0}건`);
+        }
 
         renderSeedsTable(wb.seeds || []);
         renderRecentDocsTable(wb.recentDocs || []);
@@ -335,6 +355,29 @@
             });
             refreshAll();
         });
+
+        const bindMeiliActionBtn = (btnId, url, pendingMsg) => {
+            document.getElementById(btnId)?.addEventListener('click', async function () {
+                this.disabled = true;
+                if (pendingMsg) setLiveStatus(pendingMsg);
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'include'
+                    });
+                    const data = await res.json();
+                    setLiveStatus(data.message || '작업을 완료했습니다.', !data.success);
+                    refreshAll();
+                } catch (_) {
+                    setLiveStatus('보조서버 요청 중 통신 오류가 발생했습니다.', true);
+                } finally {
+                    this.disabled = false;
+                }
+            });
+        };
+        bindMeiliActionBtn('btnMeiliReindex', '/api/admin/search/webbot/meili/reindex', '보조서버(Meilisearch) 전체 재색인을 진행하고 있습니다...');
+        bindMeiliActionBtn('btnMeiliCleanup', '/api/admin/search/webbot/meili/cleanup', '');
 
         document.getElementById('btnWebBotPurgeExpired')?.addEventListener('click', async () => {
             const res = await fetch('/api/admin/search/webbot/purge', {

@@ -182,6 +182,7 @@ const { searchExternal } = require('../services/search/externalSearch.service');
 const { streamSearchAiSummary, cacheSearchContext } = require('../services/search/searchAiBriefing.service');
 const { getUserClippedUrlSet, hashUrl } = require('../services/search/webBotStore.service');
 const { initWebBotScheduler } = require('../services/search/webBotScheduler.service');
+const { initMeiliSyncScheduler } = require('../services/search/meiliSync.service');
 const {
     getHistory,
     addHistory,
@@ -193,6 +194,7 @@ const {
 } = require('../services/search/searchHistory.service');
 
 initWebBotScheduler();
+initMeiliSyncScheduler();
 
 router.get('/home', authenticateToken, async (req, res) => {
     const userId = req.user.username || 'admin';

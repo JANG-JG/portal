@@ -20,12 +20,28 @@ const {
     deleteBotDocumentById,
     pushCrawlLog
 } = require('../../services/search/webBotScheduler.service');
+const { getStats: getMeiliStats, enforceAutoDocCap } = require('../../services/search/meiliClient.service');
+const { syncAllSources, getSyncStatus } = require('../../services/search/meiliSync.service');
+
+async function getWebBotWithMeili() {
+    const [webBot, meiliStats] = await Promise.all([
+        getWebBotAdminSnapshot(),
+        getMeiliStats().catch(() => ({ configured: false, online: false, totalDocuments: 0, byType: {} }))
+    ]);
+    return {
+        ...webBot,
+        meili: {
+            ...meiliStats,
+            sync: getSyncStatus()
+        }
+    };
+}
 
 router.get('/status', async (req, res) => {
     try {
         const [status, webBot] = await Promise.all([
             getSearchEngineStatus(),
-            getWebBotAdminSnapshot()
+            getWebBotWithMeili()
         ]);
         res.json({ success: true, ...status, webBot });
     } catch (e) {
@@ -36,7 +52,7 @@ router.get('/status', async (req, res) => {
 
 router.get('/webbot', async (req, res) => {
     try {
-        const snapshot = await getWebBotAdminSnapshot();
+        const snapshot = await getWebBotWithMeili();
         res.json({ success: true, webBot: snapshot });
     } catch (_) {
         res.status(500).json({ success: false, message: '웹봇 상태 조회에 실패했습니다.' });
@@ -123,6 +139,46 @@ router.delete('/webbot/documents/:id', async (req, res) => {
         res.json({ success: true, message: '수집 문서를 삭제했습니다.' });
     } catch (_) {
         res.status(500).json({ success: false, message: '문서 삭제 중 오류가 발생했습니다.' });
+    }
+});
+
+router.post('/webbot/meili/reindex', async (req, res) => {
+    try {
+        const result = await syncAllSources({ fullReindex: true });
+        if (!result.ok) {
+            return res.status(503).json({
+                success: false,
+                message: `보조서버 재색인을 시작할 수 없습니다 (${result.reason || result.error || '오프라인'})`
+            });
+        }
+        const total = (result.botDocs || 0) + (result.newsArticles || 0) + (result.wikiPages || 0) + (result.savedClips || 0);
+        pushCrawlLog('Meilisearch', 'ok', `전체 재색인 완료 (총 ${total}건 동기화)`, total);
+        res.json({
+            success: true,
+            ...result,
+            message: `보조서버 전체 재색인 완료 (웹 ${result.botDocs} · 뉴스 ${result.newsArticles} · 위키 ${result.wikiPages} · 보관함 ${result.savedClips})`
+        });
+    } catch (_) {
+        res.status(500).json({ success: false, message: '보조서버 재색인 중 오류가 발생했습니다.' });
+    }
+});
+
+router.post('/webbot/meili/cleanup', async (req, res) => {
+    try {
+        const [capRes, expiredDeleted] = await Promise.all([
+            enforceAutoDocCap().catch(() => ({ deleted: 0 })),
+            purgeBotDocuments('expired').catch(() => 0)
+        ]);
+        const capDeleted = Number(capRes?.deleted || 0);
+        pushCrawlLog('스토리지 정리', 'ok', `10만건 상한·만료 정리 (보조 ${capDeleted}건 · 로컬 ${expiredDeleted}건)`, capDeleted + expiredDeleted);
+        res.json({
+            success: true,
+            capDeleted,
+            expiredDeleted,
+            message: `정리 완료 (보조서버 상한 회전 ${capDeleted}건 · 로컬 만료 ${expiredDeleted}건 삭제)`
+        });
+    } catch (_) {
+        res.status(500).json({ success: false, message: '인덱스 정리 중 오류가 발생했습니다.' });
     }
 });
 
