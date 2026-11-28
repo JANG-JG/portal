@@ -455,8 +455,10 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
 
     const controller = new AbortController();
     controller.signal._abortCtrl = controller;
-    req.on('close', () => {
-        try { controller.abort(); } catch (_) {}
+    res.on('close', () => {
+        if (!res.writableFinished) {
+            try { controller.abort(); } catch (_) {}
+        }
     });
 
     try {
