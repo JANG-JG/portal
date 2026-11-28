@@ -330,7 +330,7 @@ async function streamLocalOllamaSummary(query, contextText, signal, onToken) {
     const localCtrl = new AbortController();
     const onParentAbort = () => localCtrl.abort();
     if (signal) signal.addEventListener('abort', onParentAbort, { once: true });
-    let timeoutId = setTimeout(() => localCtrl.abort(), 4500);
+    let timeoutId = setTimeout(() => localCtrl.abort(), 12000);
 
     let fullText = '';
     try {
@@ -494,7 +494,7 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
         const localContext = (isPrivateTab || isPrivateQuery
             ? [internalContext, publicContext]
             : [publicContext, internalContext]
-        ).filter(Boolean).join('\n\n').slice(0, 1600);
+        ).filter(Boolean).join('\n\n').slice(0, 1000);
 
         if (localContext) {
             let sentMeta = false;
