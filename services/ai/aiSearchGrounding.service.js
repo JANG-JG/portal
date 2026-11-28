@@ -150,7 +150,7 @@ async function gatherSearchGrounding({ prompt, user, neededTools = [] }) {
     const preferLocal = LOCAL_INTENT_RE.test(String(prompt || ''));
     const [internalRes, externalRes] = await Promise.all([
         plan.runInternal ? withTimeout(searchAllInternal(plan.query, user).catch(() => null), 2500) : Promise.resolve(null),
-        plan.runWeb ? withTimeout(searchExternal(plan.query, { mode: 'all' }).catch(() => null), 3500) : Promise.resolve(null)
+        plan.runWeb ? withTimeout(searchExternal(plan.query, 'all').catch(() => null), 3500) : Promise.resolve(null)
     ]);
 
     const portalItems = collectInternalItems(internalRes);
