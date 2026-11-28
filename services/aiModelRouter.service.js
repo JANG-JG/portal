@@ -113,12 +113,11 @@ function selectChatModel(prompt = '', preference = 'auto') {
     if (preference === 'chat') return chat;
     if (preference === 'balanced') return balanced;
     if (preference === 'reasoning') return reasoning;
-    if (!text || SMALLTALK_REGEX.test(text)) return chat;
 
     if (REASONING_REGEX.test(text) || text.length >= LONG_PROMPT_THRESHOLD) {
         return reasoning;
     }
-    // 스마트 자동 모드에서 일반 질문/대화는 균형 잡힌 4B 모델로 풍부하고 정확하게 응답
+    // 스마트 자동 모드에서는 상주 모델(qwen2.5:3b) 중심으로 통일해 모델 전환 지연(30~50초) 방지
     return balanced;
 }
 

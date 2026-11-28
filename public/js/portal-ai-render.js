@@ -560,7 +560,21 @@
                 renderThinking(false, { durationSec, endedAt: thinkingEndedAt });
                 row.dataset.rawText = accumulatedText;
                 if (contentEl) {
-                    contentEl.innerHTML = renderAiMarkdown(accumulatedText);
+                    let sourcesHtml = '';
+                    const sources = Array.isArray(doneData?.sources) ? doneData.sources : [];
+                    if (sources.length > 0) {
+                        const safeLinks = sources.map((src) => {
+                            const url = String(src?.url || '').trim();
+                            const isSafe = url.startsWith('https://') || url.startsWith('http://') || (url.startsWith('/') && !url.startsWith('//'));
+                            if (!isSafe) return '';
+                            const targetAttr = url.startsWith('/') ? '' : ' target="_blank" rel="noopener noreferrer"';
+                            return `<a class="ai-source-link" href="${escapeHtml(url)}"${targetAttr}><span class="ai-source-badge">${escapeHtml(src.source || '참고')}</span><span class="ai-source-text">${escapeHtml(src.title || url)}</span></a>`;
+                        }).filter(Boolean).join('');
+                        if (safeLinks) {
+                            sourcesHtml = `<div class="ai-sources-box"><div class="ai-sources-title"><span>📚</span><span>참고한 포털·웹 문서</span></div><div class="ai-sources-list">${safeLinks}</div></div>`;
+                        }
+                    }
+                    contentEl.innerHTML = renderAiMarkdown(accumulatedText) + sourcesHtml;
                 }
                 refreshActions();
             },

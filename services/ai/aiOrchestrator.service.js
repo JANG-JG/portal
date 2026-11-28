@@ -20,6 +20,7 @@ const { getChatModel, selectChatModel, ensureModelSlot } = require('../aiModelRo
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 const { detectPromptInjection, scrubPromptPii } = require('./aiGuardrails.service');
 const { handleActionIntent } = require('../aiActionAgent.service');
+const { gatherSearchGrounding, buildOfflineChatFallback } = require('./aiSearchGrounding.service');
 
 function resolveActionUserName(user) {
     const raw = (user?.nickname || user?.username || '').trim();
@@ -143,7 +144,8 @@ async function prepareOrchestrationContext({ prompt, history = [], user, prefere
 
     const neededTools = resolveNeededTools(prompt, user);
     const toolResults = [];
-    if (neededTools.length > 0) {
+    const toolsTask = (async () => {
+        if (neededTools.length === 0) return;
         const fetchPromises = neededTools.map(async (toolName) => {
             const params = resolveToolParams(toolName, prompt);
             const execResult = await executeTool(toolName, params, user);
@@ -156,10 +158,15 @@ async function prepareOrchestrationContext({ prompt, history = [], user, prefere
         settled.forEach((s) => {
             if (s.status === 'fulfilled' && s.value) toolResults.push(s.value);
         });
-    }
+    })();
+
+    const [_, grounding] = await Promise.all([
+        toolsTask,
+        gatherSearchGrounding({ prompt, user, neededTools }).catch(() => ({ contextText: '', sources: [] }))
+    ]);
 
     const picked = selectChatModel(prompt, preference);
-    const activeModel = picked.model || getChatModel() || 'exaone4:opt';
+    const activeModel = picked.model || getChatModel() || 'qwen2.5:3b';
     const isReasoning = (picked.mode === 'reasoning' || activeModel.toLowerCase().includes('exaone'));
     const systemPrompt = buildSystemPrompt(user, activeModel);
 
@@ -186,8 +193,16 @@ async function prepareOrchestrationContext({ prompt, history = [], user, prefere
 
     const { text: safePrompt, scrubbed: piiScrubbed } = scrubPromptPii(prompt, 2000);
     let finalUserMessage = safePrompt;
+    const contextBlocks = [];
     if (toolResults.length > 0) {
-        finalUserMessage = `[참고용 실시간 포털 데이터]\n${toolResults.join('\n\n')}\n\n[사용자 질문]\n위 [참고용 실시간 포털 데이터]를 바탕으로 사용자에게 친절하고 다정한 한국어로 답변해 주세요. 제공된 데이터에 없는 날짜·수치·약품 용량·전화번호는 절대 추측해서 지어내지 마시고, 대화 길이를 요약하거나 축소하지 말고 필요한 세부 사항을 충실히 설명해 주세요. (시스템 함수명이나 영단어를 섞지 마시고, 100% 매끄럽고 친근한 순수 우리말 한국어로 설명해 주세요):\n"${safePrompt}"`;
+        contextBlocks.push(`[참고용 실시간 포털 데이터]\n${toolResults.join('\n\n')}`);
+    }
+    if (grounding && grounding.contextText) {
+        contextBlocks.push(`[참고용 포털·웹 검색 문서]\n${grounding.contextText}`);
+    }
+
+    if (contextBlocks.length > 0) {
+        finalUserMessage = `${contextBlocks.join('\n\n')}\n\n[사용자 질문]\n위 참고 자료를 바탕으로 사용자에게 친절하고 다정한 한국어로 답변해 주세요. 제공된 데이터에 없는 날짜·수치·약품 용량·전화번호는 절대 추측해서 지어내지 마시고, 필요한 세부 사항을 충실히 설명해 주세요. (시스템 함수명이나 영단어를 섞지 마시고, 100% 매끄러운 한국어로 설명해 주세요):\n"${safePrompt}"`;
     } else if (neededTools.length > 0) {
         finalUserMessage = `[포털 데이터 조회 결과]\n관련된 실시간 등록 데이터를 찾지 못했습니다. 없는 일정·위키·메모 정보를 임의로 지어내지 말고, 확인된 등록 정보가 없음을 솔직히 안내해 주세요.\n\n[사용자 질문]\n"${safePrompt}"`;
     }
@@ -203,6 +218,7 @@ async function prepareOrchestrationContext({ prompt, history = [], user, prefere
         blocked: false,
         neededTools,
         toolResults,
+        grounding,
         picked,
         activeModel,
         isReasoning,
@@ -282,7 +298,9 @@ async function orchestrateChatRequest({ req, res, prompt, history = [], user, pr
     }
 
     const ctx = await prepareOrchestrationContext({ prompt, history, user, preference });
-    const { neededTools, picked, activeModel, isReasoning, messages, streamOptions } = ctx;
+    const { neededTools, toolResults, grounding, picked, activeModel, isReasoning, messages, streamOptions } = ctx;
+    const sources = Array.isArray(grounding?.sources) ? grounding.sources : [];
+    const extraDoneData = sources.length > 0 ? { sources } : {};
 
     // ⚡ 주기적 하트비트 (: keepalive) 가동 (Ollama 모델 로딩/생성 중 네트워크 타임아웃 원천 차단)
     const heartbeatTimer = setInterval(() => {
@@ -295,7 +313,7 @@ async function orchestrateChatRequest({ req, res, prompt, history = [], user, pr
     try {
         const slotResult = await ensureModelSlot(activeModel);
         if (slotResult && slotResult.isAlreadyLoaded === false) {
-            const friendlyName = (activeModel.includes('4b') ? '⚖️ 균형 대화 (4B)' : activeModel.includes('1b') ? '⚡ 빠른 대화 (1B)' : '🧠 깊은 생각 (EXAONE)');
+            const friendlyName = (activeModel.includes('qwen') || activeModel.includes('3b') || activeModel.includes('4b') ? '⚖️ 균형 대화 (Qwen)' : activeModel.includes('1b') ? '⚡ 빠른 대화 (1B)' : '🧠 깊은 생각 (EXAONE)');
             res.write(`data: ${JSON.stringify({
                 type: 'thinking',
                 delta: `[안내] ${friendlyName} 모델을 메모리에 새로 불러오는 중입니다... ⏳\n(모델 전환 시 약 30~50초 소요됩니다. 잠시만 기다려 주세요 😊)\n\n`,
@@ -312,7 +330,19 @@ async function orchestrateChatRequest({ req, res, prompt, history = [], user, pr
             messages,
             options: streamOptions,
             keepAlive: picked.keepAlive || '24h',
-            isReasoningMode: isReasoning
+            isReasoningMode: isReasoning,
+            extraDoneData,
+            onFallback: async (_err, sendEvent) => {
+                const fallbackText = buildOfflineChatFallback({ toolResults, grounding });
+                sendEvent({ type: 'content', delta: fallbackText, token: fallbackText });
+                sendEvent({
+                    ...extraDoneData,
+                    type: 'done',
+                    fullText: fallbackText,
+                    fallback: true
+                });
+                return true;
+            }
         });
         writeAudit(user, reqStartMs, {
             requestType: 'stream_chat', routedMode: picked.mode || 'balanced',

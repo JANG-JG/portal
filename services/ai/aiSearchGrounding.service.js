@@ -1,0 +1,177 @@
+/**
+ * 🌐 JG 포털 AI 비서 - 포털 통합검색 & 웹문서 참고 그라운딩 (aiSearchGrounding.service.js)
+ * - [핵심 역할] 질문 의도 자동 감지 -> 포털 통합검색(RBAC) + 외부 웹문서(공개 질의 한정) 병렬 수집
+ * - [보안 원칙] 개인·민감·관리자 질의는 외부 웹검색 절대 차단 / 외부 LLM(Gemini) 미사용
+ * - [규칙 2] 100% 한국어 인터페이스 | [규칙 3] 500줄 이하 모듈화
+ */
+
+const { searchAllInternal } = require('../search/internalSearch.service');
+const { searchExternal } = require('../search/externalSearch.service');
+
+const SMALLTALK_RE = /^(안녕|하이|헬로|반가워|고마워|감사|수고|잘\s*자|굿모닝|굿나잇|응|네|아니|오케이|ok|ㅋㅋ+|ㅎㅎ+)[!?.~\s]*$/i;
+const PURE_GEN_RE = /(파이썬|자바스크립트|typescript|html|css|sql|코드\s*(짜|작성|수정|리팩토링)|번역해|영어로\s*바꿔|문장\s*다듬|시\s*써|소설\s*써)/i;
+const PRIVATE_QUERY_RE = /(혈압|수축기|이완기|맥박|복약|약\s*먹|투약|처방|병원\s*진료|자산|계좌|잔액|수익률|배당|보유\s*종목|포트폴리오|내\s*메모|메모장|개인\s*일정|가족\s*일정|제사|비밀번호|패스워드|pin|주민번호|계좌번호|카드번호|앨범|사진첩)/i;
+const LOOKUP_INTENT_RE = /(\?|알려|검색|찾아|조회|확인|뭐야|무엇|뭔가|어디|언제|누구|왜|어떻게|방법|가격|요금|시간|위치|맛집|추천|비교|차이|최근|오늘|요즘|뉴스|이슈|소식|후기|정보|뜻|정의|원인|해결|가이드|매뉴얼|위키)/i;
+
+function stripHtmlTags(str) {
+    return String(str || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function isSafeSourceUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    const trimmed = url.trim();
+    return trimmed.startsWith('https://') || trimmed.startsWith('http://') || (trimmed.startsWith('/') && !trimmed.startsWith('//'));
+}
+
+function extractSearchQuery(prompt) {
+    const cleaned = String(prompt || '')
+        .replace(/[?!.~]+/g, ' ')
+        .replace(/(에\s*대해|에\s*관해|에\s*대한|관련해서|관련된)\s*/g, ' ')
+        .replace(/(알려\s*줘|알려주세요|검색해\s*줘|검색해\s*주세요|찾아\s*줘|찾아주세요|정리해\s*줘|요약해\s*줘|설명해\s*줘|뭐야|무엇인가요|어때요|어때|있나요|있어)\s*$/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    return (cleaned || String(prompt || '').trim()).slice(0, 60);
+}
+
+function shouldRunSearchGrounding(prompt, neededTools = []) {
+    const text = String(prompt || '').trim();
+    if (text.length < 3 || SMALLTALK_RE.test(text)) {
+        return { runInternal: false, runWeb: false, query: '' };
+    }
+    const isPrivate = PRIVATE_QUERY_RE.test(text);
+    const hasLookupIntent = LOOKUP_INTENT_RE.test(text);
+    const isPureGen = PURE_GEN_RE.test(text) && !hasLookupIntent;
+    if (isPureGen) {
+        return { runInternal: false, runWeb: false, query: '' };
+    }
+
+    const onlyInternalTools = neededTools.length > 0 && neededTools.every((t) =>
+        ['get_blood_records', 'get_asset_summary', 'get_system_status', 'get_weather', 'get_personal_calendar', 'get_family_calendar', 'get_personal_memos'].includes(t)
+    );
+    const runInternal = hasLookupIntent || text.length >= 6;
+    const runWeb = !isPrivate && !onlyInternalTools && hasLookupIntent;
+
+    return {
+        runInternal,
+        runWeb,
+        query: extractSearchQuery(text)
+    };
+}
+
+function collectInternalItems(internalRes) {
+    const r = internalRes?.results || {};
+    const items = [];
+    const pushList = (arr, label, defaultUrl) => {
+        if (!Array.isArray(arr)) return;
+        for (const it of arr.slice(0, 2)) {
+            const title = stripHtmlTags(it.title || it.name || it.summary || it.content || '').slice(0, 60);
+            const snippet = stripHtmlTags(it.snippet || it.summary || it.content || it.description || '').slice(0, 120);
+            const url = isSafeSourceUrl(it.url) ? it.url : defaultUrl;
+            if (title) items.push({ kind: 'portal', source: label, title, snippet, url });
+        }
+    };
+    pushList(r.wiki, '가족 위키', '/wiki/');
+    pushList(r.botDocs, '수집 문서', '/search');
+    pushList(r.savedClips, '저장 클립', '/search');
+    pushList(r.news, '포털 뉴스', '/news/');
+    pushList(r.memos, '내 메모', '/');
+    pushList(r.calendar, '일정', '/');
+    return items.slice(0, 4);
+}
+
+function collectExternalItems(extRes) {
+    if (!extRes) return [];
+    const items = [];
+    const pushWeb = (arr, label) => {
+        if (!Array.isArray(arr)) return;
+        for (const it of arr.slice(0, 2)) {
+            const title = stripHtmlTags(it.title || '').slice(0, 65);
+            const snippet = stripHtmlTags(it.description || it.snippet || '').slice(0, 130);
+            const url = it.link || it.url || '';
+            if (title && isSafeSourceUrl(url)) {
+                items.push({ kind: 'web', source: label, title, snippet, url });
+            }
+        }
+    };
+    if (extRes.wikipedia?.extract) {
+        items.push({
+            kind: 'web',
+            source: '위키백과',
+            title: stripHtmlTags(extRes.wikipedia.title || '위키백과').slice(0, 65),
+            snippet: stripHtmlTags(extRes.wikipedia.extract).slice(0, 140),
+            url: isSafeSourceUrl(extRes.wikipedia.url) ? extRes.wikipedia.url : 'https://ko.wikipedia.org'
+        });
+    }
+    pushWeb(extRes.naver?.encyc, '백과사전');
+    pushWeb(extRes.naver?.web, '웹문서');
+    pushWeb(extRes.naver?.news, '웹뉴스');
+    pushWeb(extRes.naver?.blog, '블로그');
+    pushWeb(extRes.google?.items, '구글검색');
+    return items.slice(0, 4);
+}
+
+function withTimeout(promise, ms) {
+    return Promise.race([
+        promise,
+        new Promise((resolve) => setTimeout(() => resolve(null), ms))
+    ]);
+}
+
+async function gatherSearchGrounding({ prompt, user, neededTools = [] }) {
+    const plan = shouldRunSearchGrounding(prompt, neededTools);
+    if (!plan.runInternal && !plan.runWeb) {
+        return { contextText: '', sources: [] };
+    }
+
+    const [internalRes, externalRes] = await Promise.all([
+        plan.runInternal ? withTimeout(searchAllInternal(plan.query, user).catch(() => null), 2500) : Promise.resolve(null),
+        plan.runWeb ? withTimeout(searchExternal(plan.query, { mode: 'web' }).catch(() => null), 3500) : Promise.resolve(null)
+    ]);
+
+    const portalItems = collectInternalItems(internalRes);
+    const webItems = collectExternalItems(externalRes);
+
+    const seenUrls = new Set();
+    const merged = [];
+    for (const item of [...portalItems, ...webItems]) {
+        const key = item.url || item.title;
+        if (seenUrls.has(key)) continue;
+        seenUrls.add(key);
+        merged.push(item);
+        if (merged.length >= 5) break;
+    }
+
+    if (merged.length === 0) {
+        return { contextText: '', sources: [] };
+    }
+
+    const lines = merged.map((it, idx) => {
+        const desc = it.snippet && it.snippet !== it.title ? `: ${it.snippet}` : '';
+        return `${idx + 1}. [${it.source}] ${it.title}${desc}`;
+    });
+    const contextText = lines.join('\n').slice(0, 950);
+    const sources = merged.map(({ kind, source, title, url }) => ({ kind, source, title, url }));
+
+    return { contextText, sources };
+}
+
+function buildOfflineChatFallback({ toolResults = [], grounding = null }) {
+    const parts = [];
+    if (Array.isArray(toolResults) && toolResults.length > 0) {
+        parts.push(toolResults.join('\n\n').replace(/^\[[^\]]+\]\s*/gm, '• ').slice(0, 1200));
+    }
+    if (grounding?.sources?.length > 0) {
+        const refLines = grounding.sources.map((s, i) => `${i + 1}. [${s.source}] ${s.title}`);
+        parts.push(`📚 **참고한 포털·웹 문서**\n${refLines.join('\n')}`);
+    }
+    if (parts.length > 0) {
+        return `로컬 AI 응답이 잠시 지연되거나 오프라인 상태여서, 수집된 실시간 포털·웹 문서를 먼저 정리해 드릴게요 😊\n\n${parts.join('\n\n')}`;
+    }
+    return '현재 로컬 AI 엔진이 잠시 오프라인이거나 응답이 지연되고 있습니다. 잠시 후 다시 질문하시거나, `/일정`, `/메모`, `/혈압` 같은 빠른 명령을 이용해 보세요!';
+}
+
+module.exports = {
+    shouldRunSearchGrounding,
+    gatherSearchGrounding,
+    buildOfflineChatFallback
+};

@@ -435,7 +435,7 @@ async function streamAnswerFromThinking({ messages, thinkingText, model, keepAli
  * @param {string} [options.keepAlive] - Ollama 모델 메모리 상주 시간 (기본 24h)
  * @param {boolean} [options.isReasoningMode] - 깊은 생각 추론 모드 여부
  */
-async function streamChatToClient({ req, res, model, messages, tools = null, options = {}, keepAlive = '24h', isReasoningMode = false }) {
+async function streamChatToClient({ req, res, model, messages, tools = null, options = {}, keepAlive = '24h', isReasoningMode = false, extraDoneData = {}, onFallback = null }) {
     // 1. SSE 응답 헤더 설정
     if (!res.headersSent) {
         res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -446,10 +446,13 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
     }
 
     const abortController = new AbortController();
+    let clientAborted = false;
+    let connectTimedOut = false;
 
-    // 클라이언트 브라우저가 창을 닫거나 요청을 취소한 경우
-    req.on('close', () => {
-        if (!res.writableEnded) {
+    // 클라이언트 브라우저가 창을 닫거나 요청을 취소한 경우 (POST body 종료 시 오작동 방지를 위해 res.on('close') 사용)
+    res.on('close', () => {
+        if (!res.writableFinished && !res.writableEnded) {
+            clientAborted = true;
             abortController.abort();
         }
     });
@@ -462,6 +465,12 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
             }
         }
     };
+
+    let sentAnswer = '';
+    const connectTimer = setTimeout(() => {
+        connectTimedOut = true;
+        abortController.abort();
+    }, 12000);
 
     try {
         sendEvent({ type: 'start', model });
@@ -492,6 +501,7 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
             signal: abortController.signal,
             dispatcher: ollamaDispatcher
         });
+        clearTimeout(connectTimer);
 
         if (!ollamaRes.ok) {
             const errBody = await ollamaRes.text().catch(() => '');
@@ -503,7 +513,6 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
         let buffer = '';
         let rawAnswer = '';
         let sentThinking = '';
-        let sentAnswer = '';
         let nativeThinking = '';
         let thinkStartMs = null;
         let thinkEndMs = null;
@@ -629,6 +638,7 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
                         : (json.total_duration ? Math.max(1, Math.round(json.total_duration / 1e9)) : null);
 
                     sendEvent({
+                        ...(extraDoneData && typeof extraDoneData === 'object' ? extraDoneData : {}),
                         type: 'done',
                         fullText: finalAnswer || sentAnswer || (meaningfulAnswerLen >= 15 ? ensureKoreanEnglishPair(rawAnswer) : '분석 결과를 정리하는 중 일시적인 지연이 발생했습니다. 다시 한번 질문해 주세요.'),
                         thinkingText: finalThinking,
@@ -683,6 +693,7 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
             const thinkDurationSec = (thinkStartMs && thinkEndMs) ? Math.max(1, Math.round((thinkEndMs - thinkStartMs) / 1000)) : null;
 
             sendEvent({
+                ...(extraDoneData && typeof extraDoneData === 'object' ? extraDoneData : {}),
                 type: 'done',
                 fullText: finalAnswer || sentAnswer || ensureKoreanEnglishPair(rawAnswer),
                 thinkingText: finalThinking,
@@ -691,12 +702,24 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
             res.end();
         }
     } catch (err) {
-        if (err.name === 'AbortError') {
+        clearTimeout(connectTimer);
+        if (err.name === 'AbortError' && clientAborted && !connectTimedOut) {
             console.log('[aiStreamClient] 클라이언트에 의해 스트림 취소됨');
             return;
         }
 
-        console.error('[aiStreamClient] 스트리밍 중 오류 발생:', err);
+        console.error('[aiStreamClient] 스트리밍 중 오류 발생:', connectTimedOut ? 'Ollama 12초 응답 지연' : err.message || err);
+        if (!clientAborted && !sentAnswer && typeof onFallback === 'function' && !res.writableEnded) {
+            try {
+                const handled = await onFallback(err, sendEvent);
+                if (handled) {
+                    if (!res.writableEnded) res.end();
+                    return;
+                }
+            } catch (fbErr) {
+                console.error('[aiStreamClient] 폴백 처리 오류:', fbErr);
+            }
+        }
         sendEvent({
             type: 'error',
             message: 'AI 비서와의 연결이 일시적으로 원활하지 않습니다. 잠시 후 다시 질문해 주세요.'

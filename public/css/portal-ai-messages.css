@@ -437,3 +437,57 @@
     word-break: break-word;
     padding: 4px 4px 6px 0;
 }
+
+/* 📚 참고한 포털·웹 문서 출처 목록 */
+.ai-sources-box {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(148, 163, 184, 0.1);
+    border: 1px solid var(--ai-border);
+    font-size: 0.78rem;
+}
+.ai-sources-title {
+    font-weight: 600;
+    color: var(--ai-text-secondary);
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.ai-sources-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.ai-source-link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    color: var(--ai-accent, #2563eb);
+    text-decoration: none;
+    line-height: 1.35;
+}
+.ai-source-link:hover {
+    text-decoration: underline;
+}
+.ai-source-badge {
+    flex-shrink: 0;
+    font-size: 0.7rem;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(37, 99, 235, 0.12);
+    color: var(--ai-accent, #2563eb);
+}
+.ai-source-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
