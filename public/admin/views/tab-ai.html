@@ -302,6 +302,21 @@
                 </div>
             </div>
 
+            <!-- 사용 비중 기반 자동 VRAM 상주 제어 -->
+            <div style="margin-top:1rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.75rem; padding:0.95rem; min-width:0;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.65rem;">
+                    <div style="min-width:0;">
+                        <div style="font-size:0.86rem; font-weight:700; color:#0f172a;">🎯 사용 비중 기반 자동 VRAM 상주 (4GB 맞춤)</div>
+                        <div id="adminAiWarmupMeta" style="font-size:0.75rem; color:#64748b; margin-top:0.15rem;">최근 7일 호출 비중을 분석해 자주 쓰는 모델을 자동으로 미리 탑재합니다.</div>
+                    </div>
+                    <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                        <button type="button" id="adminAiWarmupToggleBtn" class="btn-admin btn-admin-outline btn-admin-sm" onclick="toggleAdminAiWarmup()">자동 상주: 확인 중</button>
+                        <button type="button" id="adminAiWarmupNowBtn" class="btn-admin btn-admin-outline btn-admin-sm" onclick="runAdminAiWarmupNow()">🚀 지금 최적화 탑재</button>
+                    </div>
+                </div>
+                <div id="adminAiWarmupBox" style="font-size:0.8rem; color:#475569; min-width:0;">진단을 실행하거나 [지금 최적화 탑재]를 누르면 모델별 사용 비중과 추천 상주 대상을 표시합니다.</div>
+            </div>
+
             <div style="margin-top:1rem; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:0.75rem; padding:0.85rem 1rem; font-size:0.83rem; color:#166534; line-height:1.5;">
                 🔒 <strong>완전 독립 프라이빗 보안:</strong> 대화 데이터 및 가족 정보는 외부 상용 클라우드(OpenAI 등)로 유출되지 않으며, 가정 내부 로컬 PC에서 100% 암호화 및 자체 추론 처리됩니다.
             </div>

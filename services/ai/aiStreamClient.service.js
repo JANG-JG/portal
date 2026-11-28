@@ -470,7 +470,7 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
     const connectTimer = setTimeout(() => {
         connectTimedOut = true;
         abortController.abort();
-    }, 12000);
+    }, 60000);
 
     try {
         sendEvent({ type: 'start', model });
@@ -708,7 +708,7 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
             return;
         }
 
-        console.error('[aiStreamClient] 스트리밍 중 오류 발생:', connectTimedOut ? 'Ollama 12초 응답 지연' : err.message || err);
+        console.error('[aiStreamClient] 스트리밍 중 오류 발생:', connectTimedOut ? 'Ollama 60초 응답 지연' : err.message || err);
         if (!clientAborted && !sentAnswer && typeof onFallback === 'function' && !res.writableEnded) {
             try {
                 const handled = await onFallback(err, sendEvent);

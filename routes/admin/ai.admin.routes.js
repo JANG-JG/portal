@@ -136,4 +136,47 @@ router.get('/briefing-status', async (req, res) => {
     }
 });
 
+// 5. 사용 비중 기반 자동 VRAM 상주 상태 조회 (관리자)
+router.get('/warmup-status', async (req, res) => {
+    try {
+        const { getWarmupDashboardStatus } = require('../../services/ai/aiModelWarmup.service');
+        const status = await getWarmupDashboardStatus();
+        res.json({ success: true, status });
+    } catch (err) {
+        console.error('[ai.admin] 자동 상주 상태 조회 실패:', err);
+        res.status(500).json({ success: false, message: '자동 상주 상태 조회에 실패했습니다.' });
+    }
+});
+
+// 6. 사용 비중 기반 자동 VRAM 상주 On/Off 전환 (관리자)
+router.post('/warmup-toggle', async (req, res) => {
+    try {
+        const { setAutoWarmupEnabled, isAutoWarmupEnabled } = require('../../services/ai/aiModelWarmup.service');
+        const enabled = req.body && typeof req.body.enabled === 'boolean'
+            ? req.body.enabled
+            : !(await isAutoWarmupEnabled());
+        await setAutoWarmupEnabled(enabled);
+        res.json({
+            success: true,
+            enabled,
+            message: enabled ? '사용 비중 기반 자동 상주가 켜졌습니다.' : '사용 비중 기반 자동 상주가 꺼졌습니다.'
+        });
+    } catch (err) {
+        console.error('[ai.admin] 자동 상주 토글 실패:', err);
+        res.status(500).json({ success: false, message: '자동 상주 설정 변경에 실패했습니다.' });
+    }
+});
+
+// 7. 사용 비중 기반 VRAM 즉시 최적화 탑재 (관리자)
+router.post('/warmup-now', async (req, res) => {
+    try {
+        const { runAutoWarmup } = require('../../services/ai/aiModelWarmup.service');
+        const result = await runAutoWarmup({ force: true });
+        res.json({ success: true, result });
+    } catch (err) {
+        console.error('[ai.admin] 수동 워밍업 실행 실패:', err);
+        res.status(500).json({ success: false, message: '즉시 최적화 탑재 실행에 실패했습니다.' });
+    }
+});
+
 module.exports = router;

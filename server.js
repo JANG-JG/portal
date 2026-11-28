@@ -505,12 +505,14 @@ app.use((err, req, res, next) => {
 // ==========================================
 const { initTelegramBotPolling } = require('./services/telegram/telegramBot.service');
 const { initStudyPreGenScheduler } = require('./services/study/studyPreGen.service');
+const { initAiModelWarmupScheduler } = require('./services/ai/aiModelWarmup.service');
 const isDevInstance = PORT == 3005 || process.env.IS_DEV === 'true';
 const isPrimaryWorker = !process.env.NODE_APP_INSTANCE || process.env.NODE_APP_INSTANCE === '0';
 if (!isDevInstance && isPrimaryWorker) {
     initUnifiedNotificationScheduler(db, sendUnifiedPushNotification, getLiveWeatherData, getLiveMarketData);
     initTelegramBotPolling();
     initStudyPreGenScheduler();
+    initAiModelWarmupScheduler();
 } else {
     console.log('🧪 [portal] 보조 워커 또는 테스트 인스턴스: 알림 중복 발송 방지를 위해 백그라운드 푸시 스케줄러 비활성화');
 }
