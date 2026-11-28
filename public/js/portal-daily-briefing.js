@@ -321,12 +321,20 @@
             const data = await res.json();
             if (data.success && data.briefing) {
                 aiBriefingFetched = true;
-                naturalEl.style.transition = 'opacity 0.3s ease';
-                naturalEl.style.opacity = '0.4';
-                setTimeout(() => {
-                    naturalEl.textContent = '🤖 AI 조언: ' + data.briefing;
-                    naturalEl.style.opacity = '1';
-                }, 300);
+                const footerBar = naturalEl.closest('.briefing-footer-bar');
+                if (footerBar && footerBar.parentElement) {
+                    let adviceRow = document.getElementById('briefingAiAdviceRow');
+                    if (!adviceRow) {
+                        adviceRow = document.createElement('div');
+                        adviceRow.id = 'briefingAiAdviceRow';
+                        adviceRow.style.cssText = 'margin-top:0.45rem; padding:0.5rem 0.65rem; background:#eff6ff; border:1px solid #bfdbfe; border-radius:0.5rem; font-size:0.78rem; line-height:1.45; color:#1e40af; word-break:keep-all; min-width:0; opacity:0; transition:opacity 0.3s ease;';
+                        footerBar.insertAdjacentElement('afterend', adviceRow);
+                    }
+                    adviceRow.textContent = '🤖 AI 조언: ' + data.briefing;
+                    requestAnimationFrame(() => {
+                        adviceRow.style.opacity = '1';
+                    });
+                }
 
                 if (aiBadge) {
                     aiBadge.textContent = 'AI 비서 🟢';
