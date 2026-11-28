@@ -1,7 +1,7 @@
 /**
- * ✨ JG 통합 검색 - 개인정보 격리형 하이브리드 AI 한눈에 요약 서비스 (searchAiBriefing.service.js)
- * - 일반 공개 검색: Google Gemini Flash-Lite SSE 스트리밍 (공개 웹·백과·뉴스·날씨·지도만 전송, ~1초)
- * - 내부 전용 검색(내 메모·일정·가족위키·건강·자산) 및 폴백: 경량 로컬 Ollama 1B 모델 (외부 전송 0%)
+ * ✨ JG 통합 검색 - 로컬 Qwen 우선 & 하이브리드 폴백 AI 한눈에 요약 서비스 (searchAiBriefing.service.js)
+ * - 1순위: 로컬 Ollama Qwen 경량 모델(qwen2.5:3b) SSE 스트리밍 (무제한·개인정보 100% 로컬 처리)
+ * - 2순위 폴백(로컬 서버 오프라인 시): 공개 검색은 Google Gemini, 내부 검색은 즉시 구조화 요약
  * - [규칙 3-4] 민감 개인정보 마스킹 + 내부 데이터 외부 API 물리적 격리
  */
 
@@ -11,7 +11,7 @@ const https = require('https');
 const { resolveSmartWidget } = require('./smartWidget.service');
 const { searchAllInternal } = require('./internalSearch.service');
 const { searchExternal, isEngineEnabled, incrementUsage } = require('./externalSearch.service');
-const { OLLAMA_HOST, getChatModel } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, getBalancedModel, getChatModel } = require('../aiModelRouter.service');
 
 const ipv4HttpsAgent = new https.Agent({ family: 4 });
 
@@ -324,13 +324,13 @@ async function tryGeminiStream(query, publicContext, internalSkippedCount, signa
 
 async function streamLocalOllamaSummary(query, contextText, signal, onToken) {
     if (!contextText || signal?.aborted) return { ok: false, aborted: Boolean(signal?.aborted) };
-    const modelName = getChatModel() || 'gemma3:1b';
+    const modelName = getBalancedModel() || getChatModel() || 'qwen2.5:3b';
     const { systemPrompt, userPrompt } = buildPrompts(query, contextText, true);
 
     const localCtrl = new AbortController();
     const onParentAbort = () => localCtrl.abort();
     if (signal) signal.addEventListener('abort', onParentAbort, { once: true });
-    const timeoutId = setTimeout(() => localCtrl.abort(), 20000);
+    let timeoutId = setTimeout(() => localCtrl.abort(), 4500);
 
     let fullText = '';
     try {
@@ -346,10 +346,12 @@ async function streamLocalOllamaSummary(query, contextText, signal, onToken) {
                 ],
                 stream: true,
                 think: false,
-                keep_alive: '15m',
+                keep_alive: '24h',
                 options: { temperature: 0.3, num_ctx: 2048, num_predict: 320 }
             })
         });
+        clearTimeout(timeoutId);
+        timeoutId = setTimeout(() => localCtrl.abort(), 20000);
         if (!res.ok || !res.body) return { ok: false, model: modelName };
 
         const reader = res.body.getReader();
@@ -377,7 +379,7 @@ async function streamLocalOllamaSummary(query, contextText, signal, onToken) {
         return { ok: Boolean(fullText.trim()), partial: Boolean(fullText), model: modelName };
     } catch (err) {
         if (signal?.aborted) return { ok: false, aborted: true, model: modelName };
-        console.warn(`[Search AI Ollama] ${modelName} 실패 (즉시 요약 폴백):`, err.message);
+        console.warn(`[Search AI Ollama] ${modelName} 실패 (폴백 전환):`, err.message);
         return { ok: false, partial: Boolean(fullText), model: modelName };
     } finally {
         clearTimeout(timeoutId);
@@ -489,6 +491,32 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
         const isPrivateQuery = PRIVATE_QUERY_REGEX.test(q) && Boolean(internalContext);
         const canUseCloud = geminiEnabled && hasGeminiKey() && Boolean(publicContext) && !isPrivateTab && !isPrivateQuery;
 
+        const localModel = getBalancedModel() || getChatModel() || 'qwen2.5:3b';
+        const localContext = (isPrivateTab || isPrivateQuery
+            ? [internalContext, publicContext]
+            : [publicContext, internalContext]
+        ).filter(Boolean).join('\n\n').slice(0, 1600);
+
+        if (localContext) {
+            let sentMeta = false;
+            const localRes = await streamLocalOllamaSummary(q, localContext, controller.signal, (tok) => {
+                if (!sentMeta) {
+                    sentMeta = true;
+                    sendEvent({ meta: { mode: 'local', model: localModel, internalTotal } });
+                }
+                sendEvent({ token: tok });
+            });
+            if (localRes.aborted) {
+                if (!res.writableEnded) res.end();
+                return;
+            }
+            if (localRes.ok || localRes.partial) {
+                sendEvent({ done: true });
+                return res.end();
+            }
+        }
+
+        // 로컬 Ollama 오프라인/실패 시: 공개 검색은 Gemini로 안전 폴백
         let fallbackFromCloud = false;
         if (canUseCloud) {
             const cloudRes = await tryGeminiStream(q, publicContext, internalTotal, controller.signal, sendEvent);
@@ -503,27 +531,7 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
             fallbackFromCloud = true;
         }
 
-        const localContext = [internalContext, publicContext].filter(Boolean).join('\n\n').slice(0, 1200);
-        if (localContext) {
-            let sentMeta = false;
-            const localRes = await streamLocalOllamaSummary(q, localContext, controller.signal, (tok) => {
-                if (!sentMeta) {
-                    sentMeta = true;
-                    sendEvent({ meta: { mode: 'local', model: getChatModel() || 'gemma3:1b', internalTotal, fallbackFromCloud } });
-                }
-                sendEvent({ token: tok });
-            });
-            if (localRes.aborted) {
-                if (!res.writableEnded) res.end();
-                return;
-            }
-            if (localRes.ok || localRes.partial) {
-                sendEvent({ done: true });
-                return res.end();
-            }
-        }
-
-        // 로컬 Ollama 오프라인/타임아웃 시 즉시 구조화 요약으로 안전 폴백
+        // 최종 안전 폴백: 즉시 구조화 요약
         const instantText = buildInstantInternalSummary(q, ctx);
         sendEvent({ meta: { mode: 'instant', internalTotal, fallbackFromCloud } });
         sendEvent({
