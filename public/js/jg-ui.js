@@ -12,7 +12,7 @@
     window.__JG_UI_LOADER_INITIALIZED__ = true;
 
     // 🎯 중앙 집중 단일 버전 상수 (여기서 버전만 올리면 전 사이트 자동 갱신!)
-    const JG_UI_VERSION = '20261129_173608';
+    const JG_UI_VERSION = '20261129_175011';
     window.__JG_UI_VERSION__ = JG_UI_VERSION;
 
     // 0. 🛡️ [FOUC & 거대 로고 방지 동기 크리티컬 인라인 CSS 즉시 주입 (0ms 무지연 가드)]
@@ -371,7 +371,7 @@
     })();
 
     // 3. 상단 내비게이션 바 주입 (메인 포털 홈은 자체 내비바 및 portal-notification.js 사용으로 중복 주입 제외)
-    const isPortalMain = (window.location.hostname === 'j-jg.cc' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || (isCurrentLan && (!window.location.port || String(window.location.port) === String(lanPortalPort) || String(window.location.port) === '3004'))) &&
+    const isPortalMain = (window.location.hostname === 'j-jg.cc' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
         (window.location.pathname === '/' || window.location.pathname === '/index.html' || !!document.getElementById('portal-tab-bar'));
     if (enableNav && !isPortalMain) {
         // 스타일시트 동적 주입
