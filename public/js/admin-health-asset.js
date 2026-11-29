@@ -485,6 +485,7 @@ async function loadAssetAiCheckupAdmin() {
         ].join('');
 
         const sIntel = data.stockIntel || {};
+        const hSnap = data.historySnapshot || {};
         const alertLogRows = (sIntel.alertLogs || []).map((al) => `
             <tr>
                 <td style="font-size:0.76rem; color:#64748b;">${escapeHtml(al.created_at || '-')}</td>
@@ -498,7 +499,7 @@ async function loadAssetAiCheckupAdmin() {
             <div class="admin-card-header" style="flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                 <div>
                     <h3 style="margin:0;">🤖 자산 AI 거시·포트폴리오 점검 &amp; 타점 관제</h3>
-                    <p style="font-size:0.78rem; color:#64748b; margin:0.2rem 0 0;">거시점검 누적 ${st.totalCount || 0}회 (성공 ${st.okCount || 0}회 · 평균 ${((st.avgDurationMs || 0) / 1000).toFixed(1)}초) · 종목 AI 요약 캐시 ${sIntel.cachedAiCount || 0}종목 · 타점 감시 켜짐 ${sIntel.activeAlertCount || 0}종목</p>
+                    <p style="font-size:0.78rem; color:#64748b; margin:0.2rem 0 0;">거시점검 누적 ${st.totalCount || 0}회 (성공 ${st.okCount || 0}회 · 평균 ${((st.avgDurationMs || 0) / 1000).toFixed(1)}초) · 종목 AI 캐시 ${sIntel.cachedAiCount || 0}종목 · 타점 감시 ${sIntel.activeAlertCount || 0}종목 · 일별 스냅샷 ${hSnap.snapshotDays || 0}일 (최근 ${escapeHtml(hSnap.latestDate || '-')} · 일봉캐시 ${hSnap.cachedSymbolCount || 0}개)</p>
                 </div>
                 <div style="display:flex; gap:12px; font-size:0.8rem; align-items:center; flex-wrap:wrap;">
                     <label style="cursor:pointer;"><input type="checkbox" ${cfg.scheduleEnabled ? 'checked' : ''} onchange="toggleAssetAiCheckupSetting('scheduleEnabled', this.checked)"> 하루 2회 자동점검</label>

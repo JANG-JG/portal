@@ -151,7 +151,7 @@ router.get('/ai-checkup', async (req, res) => {
                           alert_sent, duration_ms, status, error_message, created_at
                    FROM ai_checkup_reports ORDER BY id DESC LIMIT 20`);
 
-        const [statRow, settingRows, intelStatRow, alertStatRow, stockAlertLogs] = await Promise.all([
+        const [statRow, settingRows, intelStatRow, alertStatRow, stockAlertLogs, snapshotStatRow, benchMetaRow] = await Promise.all([
             dbGet(`SELECT COUNT(*) as total_count,
                           COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as ok_count,
                           COALESCE(AVG(duration_ms), 0) as avg_ms
@@ -159,7 +159,9 @@ router.get('/ai-checkup', async (req, res) => {
             dbAll('SELECT key, value FROM ai_checkup_settings'),
             dbGet('SELECT COUNT(*) as cached_count FROM stock_intel_cache WHERE ai_summary_json IS NOT NULL'),
             dbGet('SELECT COUNT(*) as active_count FROM stock_price_alerts WHERE enabled = 1'),
-            dbAll('SELECT id, symbol, full_name, alert_type, trigger_summary, price_text, sent_telegram, created_at FROM stock_alert_logs ORDER BY id DESC LIMIT 10')
+            dbAll('SELECT id, symbol, full_name, alert_type, trigger_summary, price_text, sent_telegram, created_at FROM stock_alert_logs ORDER BY id DESC LIMIT 10'),
+            dbGet("SELECT COUNT(*) as snap_days, MAX(snapshot_date) as latest_date FROM portfolio_daily_snapshots WHERE account_scope = 'ALL'"),
+            dbGet('SELECT COUNT(*) as sym_count FROM market_history_meta')
         ]);
 
         const reports = (rawReports || []).map((r) => {
@@ -229,6 +231,11 @@ router.get('/ai-checkup', async (req, res) => {
                 cachedAiCount: intelStatRow?.cached_count || 0,
                 activeAlertCount: alertStatRow?.active_count || 0,
                 alertLogs: stockAlertLogs || []
+            },
+            historySnapshot: {
+                snapshotDays: snapshotStatRow?.snap_days || 0,
+                latestDate: snapshotStatRow?.latest_date || '-',
+                cachedSymbolCount: benchMetaRow?.sym_count || 0
             },
             supportedGeminiModels: [
                 'gemini-3.1-flash-lite',
