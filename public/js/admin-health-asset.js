@@ -484,11 +484,21 @@ async function loadAssetAiCheckupAdmin() {
             ...localModels.map((m) => `<option value="${escapeHtml(m)}" ${cfg.localModel === m ? 'selected' : ''}>${escapeHtml(m)}</option>`)
         ].join('');
 
+        const sIntel = data.stockIntel || {};
+        const alertLogRows = (sIntel.alertLogs || []).map((al) => `
+            <tr>
+                <td style="font-size:0.76rem; color:#64748b;">${escapeHtml(al.created_at || '-')}</td>
+                <td style="font-size:0.78rem; font-weight:700;">${escapeHtml(al.symbol)} <span style="font-weight:400; color:#64748b;">(${escapeHtml(al.full_name || '')})</span></td>
+                <td style="font-size:0.76rem;">${al.sent_telegram ? '<span style="color:#166534; font-weight:700;">발송완료</span>' : '<span style="color:#92400e;">미발송</span>'}</td>
+                <td class="col-desc" style="min-width:240px; max-width:none; font-size:0.78rem;">${escapeHtml(al.trigger_summary || '-')} <span style="color:#64748b;">(${escapeHtml(al.price_text || '')})</span></td>
+            </tr>
+        `).join('');
+
         panel.innerHTML = `
             <div class="admin-card-header" style="flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                 <div>
-                    <h3 style="margin:0;">🤖 자산 AI 거시·포트폴리오 점검 관제</h3>
-                    <p style="font-size:0.78rem; color:#64748b; margin:0.2rem 0 0;">누적 ${st.totalCount || 0}회 (성공 ${st.okCount || 0}회 · 평균 ${((st.avgDurationMs || 0) / 1000).toFixed(1)}초)</p>
+                    <h3 style="margin:0;">🤖 자산 AI 거시·포트폴리오 점검 &amp; 타점 관제</h3>
+                    <p style="font-size:0.78rem; color:#64748b; margin:0.2rem 0 0;">거시점검 누적 ${st.totalCount || 0}회 (성공 ${st.okCount || 0}회 · 평균 ${((st.avgDurationMs || 0) / 1000).toFixed(1)}초) · 종목 AI 요약 캐시 ${sIntel.cachedAiCount || 0}종목 · 타점 감시 켜짐 ${sIntel.activeAlertCount || 0}종목</p>
                 </div>
                 <div style="display:flex; gap:12px; font-size:0.8rem; align-items:center; flex-wrap:wrap;">
                     <label style="cursor:pointer;"><input type="checkbox" ${cfg.scheduleEnabled ? 'checked' : ''} onchange="toggleAssetAiCheckupSetting('scheduleEnabled', this.checked)"> 하루 2회 자동점검</label>
@@ -497,7 +507,7 @@ async function loadAssetAiCheckupAdmin() {
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; margin-bottom:12px;">
                 <div style="flex:1; min-width:180px;">
-                    <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:4px;">🌐 1단계 공개 시황 모델 (Gemini)</label>
+                    <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:4px;">🌐 1단계 공개 시황·종목뉴스 모델 (Gemini)</label>
                     <select id="adminAssetGeminiModel" style="width:100%; height:34px; border:1px solid #cbd5e1; border-radius:6px; padding:0 8px; font-size:0.82rem; background:#fff;">${geminiOpts}</select>
                 </div>
                 <div style="flex:1; min-width:180px;">
@@ -512,6 +522,15 @@ async function loadAssetAiCheckupAdmin() {
                     <tbody>${rows || '<tr><td colspan="4" style="text-align:center; padding:1.5rem; color:#94a3b8;">아직 AI 점검 이력이 없습니다.</td></tr>'}</tbody>
                 </table>
             </div>
+            <details style="margin-top:10px;">
+                <summary style="cursor:pointer; font-size:0.82rem; font-weight:700; color:#334155;">🔔 종목 매수·익절 타점 알림 발송 이력 (${(sIntel.alertLogs || []).length}건)</summary>
+                <div class="admin-table-container admin-table-scroll" style="max-height:240px; margin-top:8px;">
+                    <table class="admin-table">
+                        <thead><tr><th>발송 시각</th><th>종목</th><th>텔레그램</th><th class="col-desc" style="min-width:240px; max-width:none;">도달 조건 및 시세</th></tr></thead>
+                        <tbody>${alertLogRows || '<tr><td colspan="4" style="text-align:center; padding:1rem; color:#94a3b8;">아직 발송된 종목 타점 알림 이력이 없습니다.</td></tr>'}</tbody>
+                    </table>
+                </div>
+            </details>
         `;
     } catch (e) {
         console.error('자산 AI 점검 관리자 로드 오류:', e);

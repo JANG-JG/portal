@@ -151,12 +151,15 @@ router.get('/ai-checkup', async (req, res) => {
                           alert_sent, duration_ms, status, error_message, created_at
                    FROM ai_checkup_reports ORDER BY id DESC LIMIT 20`);
 
-        const [statRow, settingRows] = await Promise.all([
+        const [statRow, settingRows, intelStatRow, alertStatRow, stockAlertLogs] = await Promise.all([
             dbGet(`SELECT COUNT(*) as total_count,
                           COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as ok_count,
                           COALESCE(AVG(duration_ms), 0) as avg_ms
                    FROM ai_checkup_reports`),
-            dbAll('SELECT key, value FROM ai_checkup_settings')
+            dbAll('SELECT key, value FROM ai_checkup_settings'),
+            dbGet('SELECT COUNT(*) as cached_count FROM stock_intel_cache WHERE ai_summary_json IS NOT NULL'),
+            dbGet('SELECT COUNT(*) as active_count FROM stock_price_alerts WHERE enabled = 1'),
+            dbAll('SELECT id, symbol, full_name, alert_type, trigger_summary, price_text, sent_telegram, created_at FROM stock_alert_logs ORDER BY id DESC LIMIT 10')
         ]);
 
         const reports = (rawReports || []).map((r) => {
@@ -221,6 +224,11 @@ router.get('/ai-checkup', async (req, res) => {
                 totalCount: statRow?.total_count || 0,
                 okCount: statRow?.ok_count || 0,
                 avgDurationMs: Math.round(statRow?.avg_ms || 0)
+            },
+            stockIntel: {
+                cachedAiCount: intelStatRow?.cached_count || 0,
+                activeAlertCount: alertStatRow?.active_count || 0,
+                alertLogs: stockAlertLogs || []
             },
             supportedGeminiModels: [
                 'gemini-3.1-flash-lite',
