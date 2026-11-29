@@ -142,38 +142,158 @@
     z-index: 1;
 }
 
-/* 썸네일 포함 카드 (위키백과 등: 미디어 보유 시에만 우측/좌측 그리드 컬럼 배치) */
-.jg-result-item > img.jg-card-media {
-    width: 76px;
-    height: 76px;
-    aspect-ratio: 1 / 1;
-    object-fit: cover;
-    border-radius: 10px;
-    background: #f1f5f9;
-    border: 1px solid #e2e8f0;
-    display: block;
-    margin-bottom: 0.5rem;
+/* 썸네일 & 다중 이미지 캐러셀 (내용 하단 배치 + 좌우 스크롤) */
+.jg-card-media-wrap {
+    margin-top: 0.65rem;
+    position: relative;
+    z-index: 1;
+    max-width: 100%;
+    min-width: 0;
 }
 
-@container (min-width: 340px) {
-    .jg-result-item:has(> img.jg-card-media) {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 84px;
-        column-gap: 0.85rem;
-        align-items: start;
-    }
+.jg-card-media-btn {
+    display: block;
+    padding: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f1f5f9;
+    overflow: hidden;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.14s ease, border-color 0.14s ease;
+}
 
-    .jg-result-item:has(> img.jg-card-media) > img.jg-card-media {
-        grid-column: 2;
-        grid-row: 1 / span 4;
-        width: 84px;
-        height: 84px;
-        margin-bottom: 0;
-    }
+.jg-card-media-btn:hover {
+    border-color: #93c5fd;
+}
 
-    .jg-result-item:has(> img.jg-card-media) > :not(img.jg-card-media) {
-        grid-column: 1;
+.jg-card-media-btn:focus-visible {
+    outline: 2px solid #1D4ED8;
+    outline-offset: 2px;
+}
+
+.jg-card-media-single .jg-card-media-btn {
+    width: 184px;
+    max-width: 100%;
+    aspect-ratio: 16 / 10;
+}
+
+.jg-card-media-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+}
+
+.jg-card-media-carousel {
+    position: relative;
+}
+
+.jg-card-media-badge {
+    position: absolute;
+    top: 0.4rem;
+    left: 0.45rem;
+    z-index: 2;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.jg-card-carousel-controls {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 0.25rem;
+    pointer-events: none;
+}
+
+.jg-card-carousel-controls[hidden] {
+    display: none;
+}
+
+.jg-card-carousel-btn {
+    pointer-events: auto;
+    min-width: 28px;
+    min-height: 28px;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    background: rgba(15, 23, 42, 0.68);
+    color: #fff;
+    font-size: 1rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: manipulation;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+
+.jg-card-carousel-btn:hover:not(:disabled) {
+    background: rgba(29, 78, 216, 0.9);
+}
+
+.jg-card-carousel-btn:disabled {
+    opacity: 0.25;
+    cursor: default;
+}
+
+.jg-card-carousel-btn:focus-visible {
+    outline: 2px solid #1D4ED8;
+    outline-offset: 2px;
+}
+
+.jg-card-media-track {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    touch-action: manipulation;
+    scrollbar-width: none;
+    padding: 0.1rem 0;
+}
+
+.jg-card-media-track::-webkit-scrollbar {
+    display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .jg-card-media-track {
+        scroll-behavior: smooth;
     }
+}
+
+.jg-card-media-slide {
+    flex: 0 0 auto;
+    width: 138px;
+    scroll-snap-align: start;
+}
+
+.jg-card-media-slide .jg-card-media-btn {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+}
+
+.jg-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 /* 1. 상단 출처·도메인·날짜 메타 바 */

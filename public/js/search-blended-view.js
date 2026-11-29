@@ -86,6 +86,9 @@
         const nv = ext.naver || {};
         const gg = ext.google || {};
         const query = payload.query || '';
+        const H = global.JGSearchCardHelpers;
+        const docImageMap = H?.buildDocImageMap ? H.buildDocImageMap(ext.images?.items || []) : null;
+        const pickImages = (url, baseImgs, thumb) => (H?.mergeItemImages ? H.mergeItemImages(url, baseImgs, thumb, docImageMap) : (baseImgs || []));
 
         const savedPool = (r.savedClips || []).map((c) => ({
             group: 'internal',
@@ -95,6 +98,7 @@
             badgeIcon: '📌',
             categoryBadge: { label: '📌 내 보관함', tone: 'clip' },
             thumbnail: c.thumbnail_url || null,
+            images: pickImages(c.url, c.images, c.thumbnail_url),
             url: c.url,
             external: true,
             clippable: true,
@@ -153,6 +157,7 @@
             categoryBadge: { label: '🤖 웹봇 아카이브', tone: 'internal' },
             date: (d.published_at || '').slice(0, 10),
             thumbnail: d.og_image || null,
+            images: pickImages(d.url, d.images, d.og_image),
             url: d.url,
             external: true,
             clippable: true,
@@ -198,6 +203,7 @@
                 categoryBadge: { label: '📚 백과·지식', tone: 'encyc' },
                 tag: wk.description || '',
                 thumbnail: wk.thumbnail || null,
+                images: pickImages(wk.url, wk.images, wk.thumbnail),
                 url: wk.url,
                 external: true,
                 clippable: true,
@@ -213,6 +219,7 @@
             source: '네이버 지식백과',
             categoryBadge: { label: '📘 지식백과', tone: 'encyc' },
             thumbnail: it.thumbnail || null,
+            images: pickImages(it.link, it.images, it.thumbnail),
             url: it.link,
             external: true,
             clippable: true,
@@ -228,6 +235,7 @@
             categoryBadge: { label: it.link && it.link.includes('namu.wiki') ? '🌳 나무위키' : '🌐 웹문서', tone: 'web' },
             date: it.date || '',
             thumbnail: it.thumbnail || null,
+            images: pickImages(it.link, it.images, it.thumbnail),
             url: it.link,
             external: true,
             clippable: true,
@@ -243,6 +251,7 @@
             categoryBadge: { label: it.provider === 'daum_cafe' ? '☕ 카페 후기' : '✍️ 블로그', tone: 'blog' },
             date: it.date || it.postdate || '',
             thumbnail: it.thumbnail || null,
+            images: pickImages(it.link, it.images, it.thumbnail),
             url: it.link,
             external: true,
             clippable: true,
@@ -257,6 +266,7 @@
             categoryBadge: { label: '🗞️ 뉴스', tone: 'news' },
             date: it.date || '',
             thumbnail: it.thumbnail || null,
+            images: pickImages(it.link, it.images, it.thumbnail),
             url: it.link,
             external: true,
             clippable: true,

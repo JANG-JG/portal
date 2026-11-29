@@ -29,6 +29,8 @@
         const nv = external.naver || {};
         const nvMeta = nv.meta || {};
         const gg = external.google || {};
+        const docImageMap = H.buildDocImageMap ? H.buildDocImageMap(external.images?.items || []) : null;
+        const pickImages = (url, baseImgs, thumb) => (H.mergeItemImages ? H.mergeItemImages(url, baseImgs, thumb, docImageMap) : (baseImgs || []));
 
         if (tab === 'image') {
             if (global.JGSearchMediaModal && typeof global.JGSearchMediaModal.renderImageTabGallery === 'function') {
@@ -57,6 +59,7 @@
                         source: '위키백과',
                         tag: wk.description || '',
                         thumbnail: wk.thumbnail || null,
+                        images: pickImages(wk.url, wk.images, wk.thumbnail),
                         external: true,
                         clippable: true,
                         clipped: Boolean(wk.clipped),
@@ -139,6 +142,7 @@
                         desc: it.description,
                         source: '네이버 지식백과',
                         thumbnail: it.thumbnail || null,
+                        images: pickImages(it.link, it.images, it.thumbnail),
                         url: it.link,
                         external: true,
                         clippable: true,
@@ -180,6 +184,7 @@
                         source: it.siteName || '',
                         date: it.date || '',
                         thumbnail: it.thumbnail || null,
+                        images: pickImages(it.link, it.images, it.thumbnail),
                         url: it.link,
                         external: true,
                         clippable: true,
@@ -220,6 +225,7 @@
                             tag: it.provider === 'daum_cafe' ? '카페' : '',
                             date: it.date || it.postdate || '',
                             thumbnail: it.thumbnail || null,
+                            images: pickImages(it.link, it.images, it.thumbnail),
                             url: it.link,
                             external: true,
                             clippable: true,
@@ -261,6 +267,8 @@
                         title: it.title,
                         desc: it.description,
                         date: it.date || '',
+                        thumbnail: it.thumbnail || null,
+                        images: pickImages(it.link, it.images, it.thumbnail),
                         url: it.link,
                         external: true,
                         clippable: true,

@@ -342,6 +342,38 @@ function resolveSafeImageUrl(rawImg, baseUrl) {
     }
 }
 
+function extractPageImages(html, baseUrl, ogImage = null, maxImages = 6) {
+    const out = [];
+    const seen = new Set();
+    const pushUrl = (raw) => {
+        if (out.length >= maxImages) return;
+        const safe = resolveSafeImageUrl(raw, baseUrl);
+        if (!safe || seen.has(safe)) return;
+        if (/(favicon|icon|logo|badge|sprite|emoji|avatar|profile_default|btn_|button|arrow|spinner|loading|\.svg(?:\?|$))/i.test(safe)) {
+            return;
+        }
+        seen.add(safe);
+        out.push(safe);
+    };
+
+    if (ogImage) pushUrl(ogImage);
+
+    const metaMatches = String(html || '').matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image|twitter:image:src)["'][^>]+content=["']([^"']+)["']/gi);
+    for (const m of metaMatches) {
+        if (out.length >= maxImages) break;
+        pushUrl(decodeHtmlEntities(m[1]));
+    }
+
+    const imgMatches = String(html || '').matchAll(/<img\b[^>]*\b(?:data-lazy-src|data-src|src)=["']([^"']+)["'][^>]*>/gi);
+    for (const m of imgMatches) {
+        if (out.length >= maxImages) break;
+        const tag = m[0];
+        if (/\b(?:width|height)=["']?(?:[1-9]|[1-3]\d)["']?\b/i.test(tag)) continue;
+        pushUrl(decodeHtmlEntities(m[1]));
+    }
+    return out;
+}
+
 function extractReadableBody(html, maxChars = 4000) {
     const cleaned = String(html || '')
         .replace(/<!--[\s\S]*?-->/g, ' ')
@@ -376,6 +408,7 @@ async function fetchPageDocument(rawUrl, { fullBody = false, timeoutMs = 1600, s
 
     const rawOgImg = extractMetaContent(html, ['og:image', 'twitter:image', 'twitter:image:src']);
     const ogImage = resolveSafeImageUrl(rawOgImg, fetched.finalUrl);
+    const images = extractPageImages(html, fetched.finalUrl, ogImage, 6);
     const siteName = extractMetaContent(html, ['og:site_name']).slice(0, 60);
     const bodyText = fullBody ? extractReadableBody(html, 4000) : '';
 
@@ -386,6 +419,7 @@ async function fetchPageDocument(rawUrl, { fullBody = false, timeoutMs = 1600, s
         title,
         description,
         ogImage,
+        images,
         siteName,
         bodyText
     };

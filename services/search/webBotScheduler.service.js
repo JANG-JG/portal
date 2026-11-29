@@ -97,10 +97,32 @@ async function processMetaJob(url) {
  * 검색 결과 배열에 SQLite 캐시된 og:image를 즉시 주입하고,
  * 미캐시 상위 문서는 짧은 예산(850ms) 내 조회 + 나머지는 백그라운드 큐로 위임
  */
+const pageImagesCache = new Map();
+const PAGE_IMAGES_CACHE_TTL_MS = 30 * 60 * 1000;
+
+function getCachedImages(url) {
+    const entry = pageImagesCache.get(url);
+    if (!entry) return null;
+    if (Date.now() - entry.ts > PAGE_IMAGES_CACHE_TTL_MS) {
+        pageImagesCache.delete(url);
+        return null;
+    }
+    return entry.images;
+}
+
+function setCachedImages(url, images) {
+    if (!url || !Array.isArray(images) || images.length === 0) return;
+    if (pageImagesCache.size >= 300) {
+        const firstKey = pageImagesCache.keys().next().value;
+        if (firstKey) pageImagesCache.delete(firstKey);
+    }
+    pageImagesCache.set(url, { images: images.slice(0, 6), ts: Date.now() });
+}
+
 async function enrichSearchItemsWithMeta(items = [], { quickFetchMax = 3, quickBudgetMs = 850 } = {}) {
     if (!Array.isArray(items) || items.length === 0) return items;
     const needUrls = items
-        .filter((it) => it && it.link && !it.thumbnail)
+        .filter((it) => it && it.link && (!it.thumbnail || !Array.isArray(it.images) || it.images.length === 0))
         .map((it) => it.link);
     if (needUrls.length === 0) return items;
 
@@ -108,7 +130,13 @@ async function enrichSearchItemsWithMeta(items = [], { quickFetchMax = 3, quickB
     const stillMissing = [];
 
     for (const it of items) {
-        if (!it || !it.link || it.thumbnail) continue;
+        if (!it || !it.link) continue;
+        const cachedImgs = getCachedImages(it.link);
+        if (cachedImgs && cachedImgs.length > 0 && (!Array.isArray(it.images) || it.images.length === 0)) {
+            it.images = cachedImgs.slice();
+            if (!it.thumbnail) it.thumbnail = cachedImgs[0];
+        }
+        if (it.thumbnail) continue;
         const hit = cachedMap.get(it.link);
         if (hit) {
             if (hit.ogImage) it.thumbnail = hit.ogImage;
@@ -135,6 +163,11 @@ async function enrichSearchItemsWithMeta(items = [], { quickFetchMax = 3, quickB
                 if (doc.ok) {
                     await incrementUsage('webBot', false);
                     if (doc.ogImage) it.thumbnail = doc.ogImage;
+                    if (Array.isArray(doc.images) && doc.images.length > 0) {
+                        it.images = doc.images.slice(0, 6);
+                        setCachedImages(it.link, it.images);
+                        if (!it.thumbnail) it.thumbnail = doc.images[0];
+                    }
                     if (!it.siteName && doc.siteName) it.siteName = doc.siteName;
                     await savePageMeta({
                         url: it.link,
