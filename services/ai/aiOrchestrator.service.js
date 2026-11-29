@@ -21,6 +21,8 @@ const { recordAiAuditLog } = require('../aiAuditLog.service');
 const { detectPromptInjection, scrubPromptPii } = require('./aiGuardrails.service');
 const { handleActionIntent } = require('../aiActionAgent.service');
 const { gatherSearchGrounding, buildOfflineChatFallback } = require('./aiSearchGrounding.service');
+const { extractToolParams } = require('./aiToolParams.util');
+const { isServiceAllowed } = require('../moduleRegistry.service');
 
 function resolveActionUserName(user) {
     const raw = (user?.nickname || user?.username || '').trim();
@@ -33,24 +35,33 @@ function resolveNeededTools(prompt, user) {
     if (!prompt || typeof prompt !== 'string') return [];
     const text = prompt.trim().toLowerCase();
     const isUserAdmin = isAdmin(user);
+    const hasBlood = isUserAdmin || isServiceAllowed(user, 'blood');
+    const hasStudy = isUserAdmin || isServiceAllowed(user, 'study');
     const tools = new Set();
 
     // 1. 관리자 전용 데이터 질문 감지
-    const isBloodQuery = /(혈압|약\s*(먹었|챙겼)|투약|수축기|이완기|맥박|약\s*복용)/.test(text);
-    const isAssetQuery = /(자산|주식|포트폴리오|계좌|잔액|수익률|배당|보유\s*종목)/.test(text);
-    const isSystemQuery = /(서버\s*(상태|cpu|메모리|자원|점유)|디스크\s*용량|시스템\s*관제)/.test(text);
-
-    if (isBloodQuery) {
-        if (isUserAdmin) tools.add('get_blood_records');
+    if (/(자산|주식|포트폴리오|계좌|잔액|수익률|배당|보유\s*종목)/.test(text) && isUserAdmin) {
+        tools.add('get_asset_summary');
     }
-    if (isAssetQuery) {
-        if (isUserAdmin) tools.add('get_asset_summary');
+    if (/(서버\s*(상태|cpu|메모리|자원|점유)|디스크\s*용량|시스템\s*관제)/.test(text) && isUserAdmin) {
+        tools.add('get_system_status');
     }
-    if (isSystemQuery) {
-        if (isUserAdmin) tools.add('get_system_status');
+    if (/(어린이집|유치원|키즈노트)/.test(text) && isUserAdmin) {
+        tools.add('get_kindergarten_status');
     }
 
-    // 2. 가족 공용 데이터 질문 감지
+    // 2. 건강(blood) 권한 연동 데이터 질문 감지
+    if (/(혈압|수축기|이완기|맥박)/.test(text) && hasBlood) {
+        tools.add('get_blood_records');
+    }
+    if (/(약\s*(먹었|챙겼|남은|수량|복용)|복약|투약|처방약|병원|진료|예약일|외래)/.test(text) && hasBlood) {
+        tools.add('get_medication_hospital');
+    }
+    if (/(체온|열\s*(나|재|있|어때|몇)|해열제|부루펜|챔프|맥시부펜|타이레놀)/.test(text) && hasBlood) {
+        tools.add('get_child_fever');
+    }
+
+    // 3. 가족 공용 데이터 질문 감지
     if (/(날씨|기온|온도|비\s*(오|올|내리|왔)|눈\s*(오|올|내리|왔)|우산|미세\s*먼지|황사|체감|추워|더워|쌀쌀|따뜻|습도|바람|하늘|일기\s*예보|기상\s*(청|정보|상황)|외출|바깥|옷차림|뭐\s*입|패딩|코트)/.test(text)) {
         tools.add('get_weather');
     }
@@ -66,16 +77,20 @@ function resolveNeededTools(prompt, user) {
     if (/(사진|앨범|찍은|추억|갤러리)/.test(text)) {
         tools.add('get_family_photos');
     }
+    if (/(학습|공부|미션|포인트|쿠폰|포켓몬)/.test(text) && hasStudy && user?.role !== 'kid') {
+        tools.add('get_kids_study');
+    }
 
-    // 3. 캘린더 및 일정 질문 감지
+    // 4. 캘린더, 메모, 저장 클립 질문 감지
     if (/(일정|스케줄|약속|계획|언제|행사|제사|여행|할\s*일)/.test(text)) {
         tools.add('get_family_calendar');
         tools.add('get_personal_calendar');
     }
-
-    // 4. 메모장 질문 감지
     if (/(메모|적어둔|기록한|적은\s*거|메모장)/.test(text)) {
         tools.add('get_personal_memos');
+    }
+    if (/(클립|스크랩|북마크|보관함|저장한\s*글|저장한\s*링크)/.test(text)) {
+        tools.add('get_saved_clips');
     }
 
     // 5. 복합 질문 및 첫 인사 ("오늘 브리핑", "오늘 하루 어때", "안녕", "좋은 아침")
@@ -83,6 +98,9 @@ function resolveNeededTools(prompt, user) {
         tools.add('get_weather');
         tools.add('get_family_calendar');
         tools.add('get_personal_calendar');
+        if (hasBlood) {
+            tools.add('get_medication_hospital');
+        }
         if (isUserAdmin) {
             tools.add('get_blood_records');
             tools.add('get_asset_summary');
@@ -96,34 +114,22 @@ function resolveNeededTools(prompt, user) {
 
 /** 🎯 질문 텍스트로부터 도구 실행에 필요한 핀포인트 파라미터 스마트 추출 */
 function resolveToolParams(toolName, prompt) {
-    if (!prompt || typeof prompt !== 'string') return {};
-    const text = prompt.trim();
-
-    if (toolName === 'get_news_top') {
-        const isGeneral = /^(주요\s*뉴스|오늘\s*뉴스|실시간\s*뉴스|속보|뉴스\s*(알려|보여|요약|정리|있어|뭐\s*있|소식)|오늘\s*소식)/i.test(text);
-        if (!isGeneral) {
-            const m = text.match(/([가-힣a-zA-Z0-9]{2,})\s*(관련|에\s*대한)?\s*(뉴스|기사|속보|소식)/);
-            if (m && m[1] && !/^(주요|오늘|실시간|최신|요즘|모든|전체)$/.test(m[1])) {
-                return { keyword: m[1] };
-            }
-        }
-    }
-    return {};
+    return extractToolParams(toolName, prompt);
 }
 
-/** 🛡️ 가족 계정의 관리자 전용 데이터 요청 거절 가드 */
+/** 🛡️ 비관리자·권한 외 데이터 요청 거절 가드 */
 function checkUnauthorizedAdminQuery(prompt, user) {
     if (isAdmin(user)) return null;
     const text = prompt.trim().toLowerCase();
 
-    if (/(혈압|복약|약\s*먹었|투약)/.test(text)) {
-        return '혈압 및 복약 건강 관리 데이터는 관리자 전용 정보로 보호되어 있어요. 도움이 필요하시면 관리자에게 문의해 주세요!';
-    }
-    if (/(자산|주식|계좌|잔액|수익률|배당)/.test(text)) {
+    if (/(자산|주식|계좌|잔액|수익률|배당|포트폴리오)/.test(text)) {
         return '금융 자산 및 계좌 정보는 관리자 전용 정보입니다. 가족 계정에서는 조회가 제한되어 있어요.';
     }
-    if (/(관리자\s*페이지|서버\s*설정|db\s*관리|시스템\s*설정)/.test(text)) {
-        return '시스템 관제 및 관리자 설정은 접근 권한이 없습니다.';
+    if (/(관리자\s*페이지|서버\s*(설정|상태|cpu|메모리)|db\s*관리|시스템\s*(설정|관제)|어린이집|키즈노트)/.test(text)) {
+        return '시스템 관제, 어린이집 수집기 및 관리자 설정은 관리자 전용 기능입니다.';
+    }
+    if (!isServiceAllowed(user, 'blood') && /(혈압|수축기|이완기|복약|약\s*먹|투약|해열제|체온)/.test(text)) {
+        return '건강 관리 서비스 접근 권한이 허용되어 있지 않아요. 관리자 페이지에서 권한을 확인해 주세요.';
     }
     return null;
 }
@@ -244,13 +250,16 @@ function checkAndLogPolicyBlock({ prompt, user, reqStartMs }) {
     return blockedMsg;
 }
 
-async function tryExecuteChatAction({ prompt, user, requestType, reqStartMs }) {
-    const actionResult = await handleActionIntent({ prompt, user, userName: resolveActionUserName(user) });
+async function tryExecuteChatAction({ prompt, history = [], user, requestType, reqStartMs }) {
+    const actionResult = await handleActionIntent({ prompt, history, user, userName: resolveActionUserName(user) });
     if (!actionResult || !actionResult.handled) return null;
+    const status = actionResult.blockedByPolicy ? 'BLOCKED' : (actionResult.success === false ? 'ERROR' : 'SUCCESS');
     writeAudit(user, reqStartMs, {
-        requestType, routedMode: 'action_agent', model: 'action-agent',
+        requestType: actionResult.blockedByPolicy ? 'policy_blocked' : requestType,
+        routedMode: actionResult.blockedByPolicy ? 'policy' : 'action_agent',
+        model: actionResult.blockedByPolicy ? 'policy-guard' : 'action-agent',
         toolsUsed: [actionResult.actionType || 'action'], prompt,
-        status: actionResult.success === false ? 'ERROR' : 'SUCCESS'
+        status
     });
     return actionResult;
 }
@@ -278,13 +287,18 @@ async function orchestrateChatRequest({ req, res, prompt, history = [], user, pr
         return sendImmediateSseResponse(res, { model: 'policy-guard', text: earlyUnauthorized });
     }
 
-    // 2. ⚡ 자연어 액션 에이전트 실행 (일정·혈압·메모 즉시 등록)
-    const actionResult = await tryExecuteChatAction({ prompt, user, requestType: 'stream_action', reqStartMs });
+    // 2. ⚡ 자연어 액션 에이전트 실행 (일정·혈압·복약·체온·병원·메모·위키·취소)
+    const actionResult = await tryExecuteChatAction({ prompt, history, user, requestType: 'stream_action', reqStartMs });
     if (actionResult) {
         return sendImmediateSseResponse(res, {
-            model: 'action-agent',
+            model: actionResult.blockedByPolicy ? 'policy-guard' : 'action-agent',
             text: actionResult.message,
-            doneExtra: { fullText: actionResult.message, action: actionResult.meta, actionType: actionResult.actionType }
+            doneExtra: {
+                fullText: actionResult.message,
+                action: actionResult.meta,
+                actionType: actionResult.actionType,
+                undoToken: actionResult.undoToken || null
+            }
         });
     }
 
@@ -380,14 +394,15 @@ async function runChatCompletion({
         return { ok: true, blocked: true, answer: blockedMsg, model: 'policy-guard', toolsUsed: [] };
     }
 
-    const actionResult = await tryExecuteChatAction({ prompt, user, requestType: `${requestType}_action`, reqStartMs });
+    const actionResult = await tryExecuteChatAction({ prompt, history, user, requestType: `${requestType}_action`, reqStartMs });
     if (actionResult) {
         return {
             ok: actionResult.success !== false,
-            blocked: false,
+            blocked: Boolean(actionResult.blockedByPolicy),
             answer: actionResult.message,
-            model: 'action-agent',
+            model: actionResult.blockedByPolicy ? 'policy-guard' : 'action-agent',
             actionType: actionResult.actionType,
+            undoToken: actionResult.undoToken || null,
             toolsUsed: [actionResult.actionType || 'action']
         };
     }

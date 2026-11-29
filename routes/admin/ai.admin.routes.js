@@ -58,6 +58,13 @@ router.post('/', async (req, res) => {
             return res.status(400).json({ success: false, message: '히어로 타이틀을 올바르게 입력해 주세요.' });
         }
 
+        const {
+            actionCalendarEnabled,
+            actionMemoEnabled,
+            actionHealthEnabled,
+            actionWikiEnabled
+        } = req.body;
+
         const result = await updateAiConfig({
             welcomeMessage,
             maxPromptLength,
@@ -72,7 +79,11 @@ router.post('/', async (req, res) => {
             reasoningNumCtx,
             chatModelLabel,
             balancedModelLabel,
-            reasoningModelLabel
+            reasoningModelLabel,
+            actionCalendarEnabled,
+            actionMemoEnabled,
+            actionHealthEnabled,
+            actionWikiEnabled
         });
 
         if (!result.success) {

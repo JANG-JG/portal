@@ -20,6 +20,13 @@ const {
     fetchPersonalCalendar,
     fetchPersonalMemos
 } = require('./aiDataFetchers.service');
+const {
+    fetchMedicationAndHospital,
+    fetchChildFeverStatus,
+    fetchKidsStudySummary,
+    fetchSavedClips,
+    fetchKindergartenStatus
+} = require('./aiDataFetchersExtra.service');
 
 /**
  * 📋 3계층 전체 도구 마스터 정의
@@ -28,13 +35,6 @@ const MASTER_TOOLS = {
     // =========================================================================
     // 🔒 1. 관리자 전용 도구 (role === 'admin')
     // =========================================================================
-    get_blood_records: {
-        name: 'get_blood_records',
-        description: '관리자 본인의 최근 혈압 측정치(수축기/이완기/맥박), 정상 여부, 오늘 복약 완료 여부를 확인합니다.',
-        category: 'admin',
-        parameters: { type: 'object', properties: {} },
-        handler: async (params, user) => fetchBloodSummary(user)
-    },
     get_asset_summary: {
         name: 'get_asset_summary',
         description: '관리자 본인의 총 금융 자산 평가액, 원달러 환율, 주요 보유 주식/포트폴리오 비중을 확인합니다.',
@@ -49,9 +49,44 @@ const MASTER_TOOLS = {
         parameters: { type: 'object', properties: {} },
         handler: async (params, user) => fetchSystemStatus(user)
     },
+    get_kindergarten_status: {
+        name: 'get_kindergarten_status',
+        description: '관리자 전용 어린이집 알림장 및 사진 자동 수집기의 연동 상태와 최근 실행 시각을 확인합니다.',
+        category: 'admin',
+        parameters: { type: 'object', properties: {} },
+        handler: async (params, user) => fetchKindergartenStatus(user)
+    },
 
     // =========================================================================
-    // 👥 2. 가족 공용 도구 (모든 사용자 허용, 서비스 권한 연동)
+    // 💊 2. 건강(blood) 권한 연동 도구 (본인 기록 + 가족 공유분)
+    // =========================================================================
+    get_blood_records: {
+        name: 'get_blood_records',
+        description: '로그인한 본인의 최근 혈압 측정치(수축기/이완기/맥박), 정상 여부, 오늘 복약 완료 여부를 확인합니다.',
+        category: 'personal',
+        requiredService: 'blood',
+        parameters: { type: 'object', properties: {} },
+        handler: async (params, user) => fetchBloodSummary(user)
+    },
+    get_medication_hospital: {
+        name: 'get_medication_hospital',
+        description: '본인 및 가족 공유로 등록된 약의 오늘 복용 여부, 남은 횟수, 다음 병원 진료 및 예약 오픈일을 확인합니다.',
+        category: 'family',
+        requiredService: 'blood',
+        parameters: { type: 'object', properties: {} },
+        handler: async (params, user) => fetchMedicationAndHospital(user)
+    },
+    get_child_fever: {
+        name: 'get_child_fever',
+        description: '아이 최근 체온 측정 기록과 해열제 투약 이력을 확인합니다.',
+        category: 'family',
+        requiredService: 'blood',
+        parameters: { type: 'object', properties: {} },
+        handler: async (params, user) => fetchChildFeverStatus(user)
+    },
+
+    // =========================================================================
+    // 👥 3. 가족 공용 도구 (모든 사용자 허용, 서비스 권한 연동)
     // =========================================================================
     get_weather: {
         name: 'get_weather',
@@ -120,9 +155,18 @@ const MASTER_TOOLS = {
         },
         handler: async (params) => fetchFamilyPhotos(params?.query)
     },
+    get_kids_study: {
+        name: 'get_kids_study',
+        description: '부모 계정에서 우리 아이의 오늘 학습 미션 달성 현황, 보유 포인트, 대기 중인 보상 쿠폰 요청을 확인합니다.',
+        category: 'family',
+        requiredService: 'study',
+        disallowKid: true,
+        parameters: { type: 'object', properties: {} },
+        handler: async (params, user) => fetchKidsStudySummary(user)
+    },
 
     // =========================================================================
-    // 👤 3. 개인 전용 도구 (본인 계정의 데이터만 엄격 격리)
+    // 👤 4. 개인 전용 도구 (본인 계정의 데이터만 엄격 격리)
     // =========================================================================
     get_personal_calendar: {
         name: 'get_personal_calendar',
@@ -148,11 +192,26 @@ const MASTER_TOOLS = {
             }
         },
         handler: async (params, user) => fetchPersonalMemos(user?.username, params?.query)
+    },
+    get_saved_clips: {
+        name: 'get_saved_clips',
+        description: '로그인한 본인이 내 서버 보관함에 저장한 웹 클립(북마크 문서)을 검색하거나 최근 목록을 확인합니다.',
+        category: 'personal',
+        parameters: {
+            type: 'object',
+            properties: {
+                query: { type: 'string', description: '검색할 클립 키워드 (생략 시 최근 저장 클립)' }
+            }
+        },
+        handler: async (params, user) => fetchSavedClips(user, params?.query)
     }
 };
 
 function isToolPermittedForUser(toolDef, user) {
     if (!toolDef) return false;
+    if (toolDef.disallowKid && user?.role === 'kid') {
+        return false;
+    }
     if (toolDef.category === 'admin' && !isAdmin(user)) {
         return false;
     }

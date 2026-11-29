@@ -135,6 +135,9 @@ function getAiAuditSummary(limit = 60) {
                 SUM(CASE WHEN routed_mode = 'balanced' THEN 1 ELSE 0 END) AS balancedCount,
                 SUM(CASE WHEN routed_mode = 'reasoning' THEN 1 ELSE 0 END) AS reasoningCount,
                 SUM(CASE WHEN status = 'BLOCKED' OR routed_mode = 'policy' THEN 1 ELSE 0 END) AS blockedCount,
+                SUM(CASE WHEN date(created_at) = date('now', 'localtime') AND routed_mode = 'action_agent' AND status = 'SUCCESS' THEN 1 ELSE 0 END) AS actionCreatedToday,
+                SUM(CASE WHEN date(created_at) = date('now', 'localtime') AND status = 'UNDO' THEN 1 ELSE 0 END) AS actionUndoToday,
+                SUM(CASE WHEN date(created_at) = date('now', 'localtime') AND (status = 'BLOCKED' OR routed_mode = 'policy') THEN 1 ELSE 0 END) AS blockedToday,
                 ROUND(AVG(CASE WHEN duration_ms > 0 THEN duration_ms ELSE NULL END), 0) AS avgDurationMs
             FROM ai_audit_logs
         `;
@@ -155,6 +158,9 @@ function getAiAuditSummary(limit = 60) {
                             balancedCount: statRow?.balancedCount || 0,
                             reasoningCount: statRow?.reasoningCount || 0,
                             blockedCount: statRow?.blockedCount || 0,
+                            actionCreatedToday: statRow?.actionCreatedToday || 0,
+                            actionUndoToday: statRow?.actionUndoToday || 0,
+                            blockedToday: statRow?.blockedToday || 0,
                             avgDurationMs: statRow?.avgDurationMs || 0
                         },
                         logs: (!lErr && Array.isArray(rows)) ? rows : []

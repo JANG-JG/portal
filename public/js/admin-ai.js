@@ -51,6 +51,12 @@
                 const hintEl = document.getElementById('aiEnvModelHint');
                 if (hintEl && env.chatModel) hintEl.textContent = `${env.chatModel} / ${env.balancedModel || 'qwen2.5:3b'} / ${env.reasoningModel || env.chatModel}`;
 
+                const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = (v !== false); };
+                setChk('toggleAiActionCalendar', data.config.actionCalendarEnabled);
+                setChk('toggleAiActionMemo', data.config.actionMemoEnabled);
+                setChk('toggleAiActionHealth', data.config.actionHealthEnabled);
+                setChk('toggleAiActionWiki', data.config.actionWikiEnabled);
+
                 updateAiWelcomePreview();
                 updateAiHeroPreview();
 
@@ -136,7 +142,11 @@
                     reasoningModelLabel: (document.getElementById('inputAiReasoningModelLabel') || {}).value?.trim() ?? undefined,
                     chatNumCtx: parseInt((document.getElementById('inputAiChatNumCtx') || {}).value, 10) || 0,
                     balancedNumCtx: parseInt((document.getElementById('inputAiBalancedNumCtx') || {}).value, 10) || 0,
-                    reasoningNumCtx: parseInt((document.getElementById('inputAiReasoningNumCtx') || {}).value, 10) || 0
+                    reasoningNumCtx: parseInt((document.getElementById('inputAiReasoningNumCtx') || {}).value, 10) || 0,
+                    actionCalendarEnabled: document.getElementById('toggleAiActionCalendar') ? document.getElementById('toggleAiActionCalendar').checked : true,
+                    actionMemoEnabled: document.getElementById('toggleAiActionMemo') ? document.getElementById('toggleAiActionMemo').checked : true,
+                    actionHealthEnabled: document.getElementById('toggleAiActionHealth') ? document.getElementById('toggleAiActionHealth').checked : true,
+                    actionWikiEnabled: document.getElementById('toggleAiActionWiki') ? document.getElementById('toggleAiActionWiki').checked : true
                 })
             });
 

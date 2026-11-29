@@ -117,16 +117,21 @@ function buildSystemPrompt(user, modelName = '') {
 /** 🏷️ 도구별 한국어 공식 명칭 매핑 (영문 시스템명 원천 차단) */
 const TOOL_DISPLAY_NAMES = {
     get_blood_records: '혈압·건강 관리 정보',
+    get_medication_hospital: '약 챙겨먹기·병원 일정',
+    get_child_fever: '아이 체온·해열 기록',
     get_asset_summary: '금융 자산 현황',
     get_system_status: '서버 시스템 관제',
+    get_kindergarten_status: '어린이집 사진 수집 현황',
     get_weather: '실시간 날씨 정보',
     get_market_indicators: '주요 증시 및 환율',
     get_news_top: '주요 뉴스 헤드라인',
     get_family_calendar: '가족 공유 일정',
     get_personal_calendar: '본인 개인 일정',
     get_personal_memos: '개인 메모장 기록',
+    get_saved_clips: '내 저장 웹 클립',
     get_family_wiki: '가족 위키 지식',
-    get_family_photos: '가족 앨범 사진'
+    get_family_photos: '가족 앨범 사진',
+    get_kids_study: '아이 학습 미션·포인트'
 };
 
 /**
@@ -262,6 +267,73 @@ function formatToolDataToContext(toolName, data) {
                 });
             } else {
                 text += `  - 해당하는 가족 사진이 없습니다.\n`;
+            }
+            break;
+
+        case 'get_medication_hospital':
+            text += `- 기준일: ${data.today}\n`;
+            if (Array.isArray(data.medications) && data.medications.length > 0) {
+                text += `- 등록된 약 및 오늘 복용 현황:\n`;
+                data.medications.forEach((m) => {
+                    const taken = (m.takenSlotsToday && m.takenSlotsToday.length > 0) ? `오늘 복용 완료 (${m.takenSlotsToday.join(', ')})` : '오늘 미복용';
+                    const remain = (m.remainCount !== null && m.remainCount !== undefined) ? `, 남은 횟수 ${m.remainCount}회` : '';
+                    text += `  - [${m.targetLabel}] ${m.medName}: ${taken}${remain}\n`;
+                });
+            }
+            if (Array.isArray(data.hospitalVisits) && data.hospitalVisits.length > 0) {
+                text += `- 예정된 병원 진료·예약:\n`;
+                data.hospitalVisits.forEach((v) => {
+                    const nextStr = v.nextVisitDate ? `다음 진료 ${v.nextVisitDate}` : `방문 ${v.visitDate}`;
+                    const openStr = v.reservationOpenDate ? ` (예약 오픈: ${v.reservationOpenDate})` : '';
+                    text += `  - [${v.targetLabel}] ${v.hospitalName}${v.department ? `(${v.department})` : ''}: ${nextStr}${openStr}\n`;
+                });
+            }
+            break;
+
+        case 'get_child_fever':
+            if (Array.isArray(data.profiles) && data.profiles.length > 0) {
+                text += `- 아이 체중 프로필: ${data.profiles.map((p) => `${p.label}(${p.weightKg}kg)`).join(', ')}\n`;
+            }
+            if (Array.isArray(data.recentLogs) && data.recentLogs.length > 0) {
+                text += `- 최근 체온·해열제 기록:\n`;
+                data.recentLogs.slice(0, 5).forEach((l) => {
+                    const tempStr = l.feverTemp ? `${l.feverTemp}°C` : '';
+                    const drugStr = l.drugSubtype !== 'temp_only' ? `해열제(${l.drugName || l.drugSubtype}${l.dosageMl ? ` ${l.dosageMl}mL` : ''})` : '체온 측정';
+                    text += `  - [${l.takenAt}] ${l.childLabel}: ${[tempStr, drugStr].filter(Boolean).join(' / ')}\n`;
+                });
+            } else {
+                text += `- 최근 기록된 체온·해열제 내역이 없습니다.\n`;
+            }
+            break;
+
+        case 'get_kids_study':
+            if (Array.isArray(data.children) && data.children.length > 0) {
+                text += `- 아이별 오늘(${data.today}) 학습 미션 및 포인트:\n`;
+                data.children.forEach((c) => {
+                    text += `  - ${c.emoji} ${c.name}: 오늘 미션 ${c.todayCompletedMissions}/${c.todayTotalMissions}건 완료, 보유 포인트 ${c.points}P\n`;
+                });
+            }
+            if (Array.isArray(data.pendingCoupons) && data.pendingCoupons.length > 0) {
+                text += `- 승인 대기 중인 보상 쿠폰: ${data.pendingCoupons.map((p) => `${p.title}(${p.costPoints}P)`).join(', ')}\n`;
+            }
+            break;
+
+        case 'get_saved_clips':
+            if (Array.isArray(data.clips) && data.clips.length > 0) {
+                text += `- 내 저장 웹 클립 (${data.clips.length}건):\n`;
+                data.clips.forEach((c) => {
+                    text += `  - [${c.siteName || '웹'}] ${c.title}: ${(c.snippet || '').slice(0, 70)}\n`;
+                });
+            } else {
+                text += `- 저장된 웹 클립이 없습니다.\n`;
+            }
+            break;
+
+        case 'get_kindergarten_status':
+            text += `- 연동 상태: ${data.isConfigured ? '계정 연동됨' : '설정 필요'}\n`;
+            text += `- 최근 실행 시각: ${data.lastRunAt || '기록 없음'}\n`;
+            if (Array.isArray(data.targetBoards) && data.targetBoards.length > 0) {
+                text += `- 대상 게시판: ${data.targetBoards.join(', ')}\n`;
             }
             break;
 

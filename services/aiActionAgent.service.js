@@ -10,6 +10,18 @@ const { encryptCalendarText, encryptMemoText } = require('./crypto.service');
 const { classifyBloodPressure } = require('./bloodClassifier.util');
 const { invalidateSummaryCache } = require('./portalSummary.service');
 const { ADMIN_USERS } = require('../config/constants');
+const { getAiConfig } = require('./aiConfig.service');
+const { recordUndoableAction, isUndoRequestPrompt, undoRecentAction } = require('./ai/aiActionUndo.service');
+const {
+    hasBloodAccess,
+    isMedicationCheckCommand,
+    executeMedicationCheckAction,
+    parseFeverAction,
+    executeFeverAction,
+    parseHospitalAction,
+    executeHospitalAction,
+    tryExecuteWikiAction
+} = require('./ai/aiHealthWikiActions.service');
 const {
     parseNotifyTimingFromPrompt,
     getNotifyTimingDisplay,
@@ -349,10 +361,11 @@ async function executeAction({ action, user, userName }) {
                     console.error('[ActionAgent 캘린더 등록 실패]:', err);
                     return resolve({
                         success: false,
-                        message: `일정 등록 중 오류가 발생했습니다: ${err.message}`
+                        message: '일정 등록 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'
                     });
                 }
                 try { invalidateSummaryCache(); } catch (_) {}
+                const undoToken = recordUndoableAction(userId, { actionType: 'CALENDAR', id: this.lastID, label: `일정 '${action.title}'` });
 
                 const timeDesc = action.isAllDay ? '종일 일정 ☀️' : formatKoreanTime(action.eventTime);
                 const notifyDesc = getNotifyTimingDisplay(notifyTiming);
@@ -371,24 +384,26 @@ async function executeAction({ action, user, userName }) {
                     success: true,
                     actionType: 'CALENDAR',
                     id: this.lastID,
+                    undoToken,
                     message: card,
-                    meta: { id: this.lastID, title: action.title, date: action.eventDate, time: action.eventTime, notifyTiming, memo: action.memo }
+                    meta: { id: this.lastID, title: action.title, date: action.eventDate, time: action.eventTime, notifyTiming, memo: action.memo, undoToken }
                 });
             });
         });
     }
 
-    // 2. 🩺 혈압/건강 기록 등록
+    // 2. 🩺 혈압/건강 기록 등록 (본인 user_id 격리)
     if (action.type === 'BLOOD') {
         const grade = classifyBloodPressure(action.systolic, action.diastolic);
         const gradeText = grade ? `${grade.name} (${grade.label})` : '정상 범위';
 
         return new Promise((resolve) => {
             const query = `
-                INSERT INTO records (systolic, diastolic, pulse, measured_at, timing)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO records (user_id, systolic, diastolic, pulse, measured_at, timing)
+                VALUES (?, ?, ?, ?, ?, ?)
             `;
             db.run(query, [
+                userId,
                 action.systolic,
                 action.diastolic,
                 action.pulse || null,
@@ -399,10 +414,11 @@ async function executeAction({ action, user, userName }) {
                     console.error('[ActionAgent 혈압 등록 실패]:', err);
                     return resolve({
                         success: false,
-                        message: `혈압 기록 저장 중 오류가 발생했습니다: ${err.message}`
+                        message: '혈압 기록 저장 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'
                     });
                 }
 
+                const undoToken = recordUndoableAction(userId, { actionType: 'BLOOD', id: this.lastID, label: `혈압 ${action.systolic}/${action.diastolic}` });
                 const pulseDesc = action.pulse ? `, 맥박 **${action.pulse}** bpm` : '';
                 const timingDesc = action.timing === 'morning' ? '아침 측정 🌅' : (action.timing === 'evening' ? '저녁 측정 🌙' : '낮 측정 ☀️');
                 const card = `방금 측정한 혈압 수치를 **혈압·건강 관리**에 기록했습니다! 🩺\n\n` +
@@ -415,8 +431,9 @@ async function executeAction({ action, user, userName }) {
                     success: true,
                     actionType: 'BLOOD',
                     id: this.lastID,
+                    undoToken,
                     message: card,
-                    meta: { id: this.lastID, systolic: action.systolic, diastolic: action.diastolic, pulse: action.pulse }
+                    meta: { id: this.lastID, systolic: action.systolic, diastolic: action.diastolic, pulse: action.pulse, undoToken }
                 });
             });
         });
@@ -437,10 +454,11 @@ async function executeAction({ action, user, userName }) {
                     console.error('[ActionAgent 메모 등록 실패]:', err);
                     return resolve({
                         success: false,
-                        message: `메모 저장 중 오류가 발생했습니다: ${err.message}`
+                        message: '메모 저장 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'
                     });
                 }
 
+                const undoToken = recordUndoableAction(userId, { actionType: 'MEMO', id: this.lastID, label: `메모 '${action.title}'` });
                 const catBadge = action.category === 'todo' ? '할 일 (To-Do) ✅' : (action.category === 'idea' ? '아이디어 💡' : '일반 메모 📝');
                 const card = `새로운 메모를 **포털 메모장**에 안전하게 보관했습니다! 📝\n\n` +
                     `- **제목**: **${action.title}**\n` +
@@ -452,8 +470,9 @@ async function executeAction({ action, user, userName }) {
                     success: true,
                     actionType: 'MEMO',
                     id: this.lastID,
+                    undoToken,
                     message: card,
-                    meta: { id: this.lastID, title: action.title, category: action.category }
+                    meta: { id: this.lastID, title: action.title, category: action.category, undoToken }
                 });
             });
         });
@@ -462,26 +481,80 @@ async function executeAction({ action, user, userName }) {
     return { success: false, message: '지원되지 않는 액션 유형입니다.' };
 }
 
+function wrapActionWithUndo(res, userId) {
+    if (res && res.success && res.undoMeta) {
+        const undoToken = recordUndoableAction(userId, res.undoMeta);
+        return { ...res, undoToken, meta: { ...(res.meta || {}), undoToken } };
+    }
+    return res;
+}
+
 /**
- * 🎯 사용자 입력에서 액션 의도 감지 및 즉시 실행 (보안 가드 및 권한 분기)
+ * 🎯 사용자 입력에서 액션 의도 감지 및 즉시 실행 (보안 가드, 스위치, Undo 통합)
  */
-async function handleActionIntent({ prompt, user, userName }) {
+async function handleActionIntent({ prompt, history = [], user, userName }) {
     if (!prompt || typeof prompt !== 'string') return { handled: false };
     if (isAdminPageQuery(prompt)) return { handled: false };
+    const userId = user?.username || 'admin';
+    const cfg = getAiConfig();
 
-    // 1. 혈압 등록 액션 감지 (관리자 전용 기능)
-    if (isAdminUser(user)) {
-        const bloodAction = parseBloodAction(prompt);
-        if (bloodAction) return { handled: true, ...(await executeAction({ action: bloodAction, user, userName })) };
+    // 0. ↩️ 방금 등록 취소 요청
+    if (isUndoRequestPrompt(prompt)) {
+        const undoRes = await undoRecentAction({ user });
+        return { handled: true, actionType: 'UNDO', ...undoRes };
     }
 
-    // 2. 일정 등록 액션 감지
-    const calendarAction = parseCalendarAction(prompt);
-    if (calendarAction) return { handled: true, ...(await executeAction({ action: calendarAction, user, userName })) };
+    // 1. 🩺 혈압 기록 액션 (blood 권한자 본인 격리)
+    const bloodAction = parseBloodAction(prompt);
+    if (bloodAction) {
+        if (cfg.actionHealthEnabled === false) return { handled: true, success: false, blockedByPolicy: true, actionType: 'BLOOD', message: '⚙️ 관리자 설정에서 대화창 건강 기록 생성 기능이 비활성화되어 있어요.' };
+        if (!hasBloodAccess(user)) return { handled: true, success: false, blockedByPolicy: true, actionType: 'BLOOD', message: '🔒 건강 관리 서비스 접근 권한이 없어 혈압을 기록할 수 없어요.' };
+        return { handled: true, ...(await executeAction({ action: bloodAction, user, userName })) };
+    }
 
-    // 3. 메모 등록 액션 감지
+    // 2. 💊 약 복용 완료 체크
+    if (isMedicationCheckCommand(prompt)) {
+        if (cfg.actionHealthEnabled === false) return { handled: true, success: false, blockedByPolicy: true, actionType: 'MEDICATION_CHECK', message: '⚙️ 관리자 설정에서 대화창 건강 기록 생성 기능이 비활성화되어 있어요.' };
+        const res = await executeMedicationCheckAction(prompt, user);
+        return { handled: true, ...wrapActionWithUndo(res, userId) };
+    }
+
+    // 3. 🌡️ 아이 체온 빠른 기록
+    const feverAction = parseFeverAction(prompt);
+    if (feverAction) {
+        if (cfg.actionHealthEnabled === false) return { handled: true, success: false, blockedByPolicy: true, actionType: 'FEVER_LOG', message: '⚙️ 관리자 설정에서 대화창 건강 기록 생성 기능이 비활성화되어 있어요.' };
+        const res = await executeFeverAction(feverAction, user);
+        return { handled: true, ...wrapActionWithUndo(res, userId) };
+    }
+
+    // 4. 🏥 병원 진료·다음 예약 등록 (+ 캘린더 연동)
+    const hospitalAction = parseHospitalAction(prompt, parseKoreanDateTime);
+    if (hospitalAction) {
+        if (cfg.actionHealthEnabled === false) return { handled: true, success: false, blockedByPolicy: true, actionType: 'HOSPITAL_VISIT', message: '⚙️ 관리자 설정에서 대화창 건강 기록 생성 기능이 비활성화되어 있어요.' };
+        const res = await executeHospitalAction(hospitalAction, user);
+        return { handled: true, ...wrapActionWithUndo(res, userId) };
+    }
+
+    // 5. 📅 일정 등록 액션
+    const calendarAction = parseCalendarAction(prompt);
+    if (calendarAction) {
+        if (cfg.actionCalendarEnabled === false) return { handled: true, success: false, blockedByPolicy: true, actionType: 'CALENDAR', message: '⚙️ 관리자 설정에서 대화창 일정 생성 기능이 비활성화되어 있어요.' };
+        return { handled: true, ...(await executeAction({ action: calendarAction, user, userName })) };
+    }
+
+    // 6. 📝 메모 등록 액션
     const memoAction = parseMemoAction(prompt);
-    if (memoAction) return { handled: true, ...(await executeAction({ action: memoAction, user, userName })) };
+    if (memoAction) {
+        if (cfg.actionMemoEnabled === false) return { handled: true, success: false, blockedByPolicy: true, actionType: 'MEMO', message: '⚙️ 관리자 설정에서 대화창 메모 생성 기능이 비활성화되어 있어요.' };
+        return { handled: true, ...(await executeAction({ action: memoAction, user, userName })) };
+    }
+
+    // 7. 📚 자연어 가족 위키 작성·병합
+    const wikiRes = await tryExecuteWikiAction({ prompt, history, user, userName });
+    if (wikiRes && wikiRes.handled) {
+        if (cfg.actionWikiEnabled === false) return { handled: true, success: false, blockedByPolicy: true, actionType: 'WIKI_PUBLISH', message: '⚙️ 관리자 설정에서 대화창 위키 작성 기능이 비활성화되어 있어요.' };
+        return { handled: true, ...wrapActionWithUndo(wikiRes, userId) };
+    }
 
     return { handled: false };
 }

@@ -252,6 +252,46 @@
     };
 
     /**
+     * ↩️ 방금 AI 대화로 등록한 항목 즉시 취소
+     */
+    window.undoAiBubbleAction = async function(btn) {
+        const undoToken = btn?.dataset?.undoToken || '';
+        if (!undoToken) return;
+
+        btn.disabled = true;
+        btn.innerHTML = '<span>⏳</span><span>취소 중...</span>';
+        try {
+            const res = await fetch('/api/ai/action/undo', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ undoToken })
+            });
+            const data = await res.json();
+            if (data.success) {
+                btn.innerHTML = '<span>✅</span><span>등록 취소됨</span>';
+                btn.style.backgroundColor = '#fee2e2';
+                const row = btn.closest('.ai-bubble-row');
+                const contentEl = row ? row.querySelector('.ai-bubble-content') : null;
+                if (contentEl && data.message) {
+                    const notice = document.createElement('div');
+                    notice.style.cssText = 'margin-top:8px; padding:8px 10px; border-radius:8px; background:#fef2f2; color:#991b1b; font-size:13px;';
+                    notice.innerHTML = renderAiMarkdown(data.message);
+                    contentEl.appendChild(notice);
+                }
+            } else {
+                btn.innerHTML = '<span>⚠️</span><span>취소 불가</span>';
+                setTimeout(() => {
+                    btn.innerHTML = '<span>↩️</span><span>방금 등록 취소</span>';
+                    btn.disabled = false;
+                }, 2000);
+            }
+        } catch (_) {
+            btn.innerHTML = '<span>⚠️</span><span>오류</span>';
+            btn.disabled = false;
+        }
+    };
+
+    /**
      * 원터치 가족 위키 저장 연동
      */
     window.saveBubbleToWiki = async function(btn) {
@@ -577,6 +617,15 @@
                     contentEl.innerHTML = renderAiMarkdown(accumulatedText) + sourcesHtml;
                 }
                 refreshActions();
+                if (doneData && doneData.undoToken && actionsEl) {
+                    const undoBtn = document.createElement('button');
+                    undoBtn.type = 'button';
+                    undoBtn.className = 'ai-bubble-action-btn undo';
+                    undoBtn.dataset.undoToken = String(doneData.undoToken);
+                    undoBtn.innerHTML = '<span>↩️</span><span>방금 등록 취소</span>';
+                    undoBtn.onclick = function() { window.undoAiBubbleAction(this); };
+                    actionsEl.appendChild(undoBtn);
+                }
             },
             abort(msg = '생성이 중단되었습니다.') {
                 if (isDone) return;

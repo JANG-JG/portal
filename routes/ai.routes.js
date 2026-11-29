@@ -23,6 +23,7 @@ const { getAiConfig } = require('../services/aiConfig.service');
 const { handleSseChatStream } = require('../services/aiStream.service');
 const { orchestrateChatRequest } = require('../services/ai/aiOrchestrator.service');
 const { recordAiAuditLog } = require('../services/aiAuditLog.service');
+const { undoRecentAction } = require('../services/ai/aiActionUndo.service');
 const { isServiceAllowed } = require('../services/moduleRegistry.service');
 
 // 🛡️ [보안 강화] AI 채팅 레이트 리미터 & 동시성 제어 (로컬 PC 과부하 및 DoS 방어)
@@ -221,10 +222,31 @@ router.post('/api/ai/chat', authenticateToken, async (req, res) => {
         if (!res.headersSent) {
             res.status(500).json({
                 success: false,
-                message: 'AI 비서와의 연결에 실패했습니다. (로컬 PC의 Ollama 상태를 확인하세요)',
-                error: err.message
+                message: 'AI 비서와의 연결에 실패했습니다. (로컬 PC의 Ollama 상태를 확인하세요)'
             });
         }
+    }
+});
+
+// 3-1. 방금 AI 대화로 생성한 항목 안전 취소 (본인 소유 검증)
+router.post('/api/ai/action/undo', authenticateToken, async (req, res) => {
+    try {
+        const undoToken = typeof req.body?.undoToken === 'string' ? req.body.undoToken.trim() : null;
+        const result = await undoRecentAction({ user: req.user, undoToken });
+        recordAiAuditLog({
+            user: req.user,
+            requestType: 'action_undo',
+            routedMode: 'action_agent',
+            model: 'action-agent',
+            toolsUsed: [result.actionType || 'UNDO'],
+            prompt: '방금 등록 취소',
+            durationMs: 0,
+            status: result.success ? 'UNDO' : 'ERROR'
+        });
+        res.status(result.success ? 200 : 400).json(result);
+    } catch (err) {
+        console.error('[API /api/ai/action/undo] 오류:', err);
+        res.status(500).json({ success: false, message: '등록 취소 처리 중 오류가 발생했습니다.' });
     }
 });
 

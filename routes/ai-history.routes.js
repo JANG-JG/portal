@@ -29,7 +29,7 @@ router.get('/api/ai/history/sessions', authenticateToken, async (req, res) => {
         res.json({ success: true, sessions });
     } catch (err) {
         console.error('[API /api/ai/history/sessions] 세션 목록 조회 오류:', err);
-        res.status(500).json({ success: false, message: '대화 목록을 불러오지 못했습니다.', error: err.message });
+        res.status(500).json({ success: false, message: '대화 목록을 불러오지 못했습니다.', error: undefined });
     }
 });
 
@@ -46,7 +46,7 @@ router.post('/api/ai/history/sessions', authenticateToken, async (req, res) => {
         res.json({ success: true, session });
     } catch (err) {
         console.error('[API POST /api/ai/history/sessions] 세션 생성 오류:', err);
-        res.status(500).json({ success: false, message: '새 대화 세션을 생성하지 못했습니다.', error: err.message });
+        res.status(500).json({ success: false, message: '새 대화 세션을 생성하지 못했습니다.', error: undefined });
     }
 });
 
@@ -65,7 +65,7 @@ router.get('/api/ai/history/sessions/:sessionId', authenticateToken, async (req,
         res.json({ success: true, session });
     } catch (err) {
         console.error('[API GET /api/ai/history/sessions/:sessionId] 상세 조회 오류:', err);
-        res.status(500).json({ success: false, message: '대화 내역을 불러오지 못했습니다.', error: err.message });
+        res.status(500).json({ success: false, message: '대화 내역을 불러오지 못했습니다.', error: undefined });
     }
 });
 
@@ -87,7 +87,7 @@ router.post('/api/ai/history/sessions/:sessionId/messages', authenticateToken, a
         res.json({ success: true, result });
     } catch (err) {
         console.error('[API POST /api/ai/history/sessions/:sessionId/messages] 메시지 저장 오류:', err);
-        res.status(500).json({ success: false, message: '메시지를 저장하지 못했습니다.', error: err.message });
+        res.status(500).json({ success: false, message: '메시지를 저장하지 못했습니다.', error: undefined });
     }
 });
 
@@ -105,7 +105,7 @@ router.delete('/api/ai/history/sessions/:sessionId', authenticateToken, async (r
         res.json({ success, message: success ? '대화 세션이 삭제되었습니다.' : '세션을 찾을 수 없거나 삭제할 수 없습니다.' });
     } catch (err) {
         console.error('[API DELETE /api/ai/history/sessions/:sessionId] 세션 삭제 오류:', err);
-        res.status(500).json({ success: false, message: '대화 세션을 삭제하지 못했습니다.', error: err.message });
+        res.status(500).json({ success: false, message: '대화 세션을 삭제하지 못했습니다.', error: undefined });
     }
 });
 
@@ -121,7 +121,7 @@ router.delete('/api/ai/history/sessions', authenticateToken, async (req, res) =>
         res.json({ success, message: '전체 대화 세션이 비워졌습니다.' });
     } catch (err) {
         console.error('[API DELETE /api/ai/history/sessions] 전체 삭제 오류:', err);
-        res.status(500).json({ success: false, message: '대화 세션을 비우지 못했습니다.', error: err.message });
+        res.status(500).json({ success: false, message: '대화 세션을 비우지 못했습니다.', error: undefined });
     }
 });
 
@@ -142,7 +142,7 @@ router.post('/api/ai/history/sync', authenticateToken, async (req, res) => {
         res.json({ success: true, count, message: `${count}개의 대화 세션이 동기화되었습니다.` });
     } catch (err) {
         console.error('[API POST /api/ai/history/sync] 동기화 오류:', err);
-        res.status(500).json({ success: false, message: '대화 세션 동기화에 실패했습니다.', error: err.message });
+        res.status(500).json({ success: false, message: '대화 세션 동기화에 실패했습니다.', error: undefined });
     }
 });
 
@@ -168,7 +168,7 @@ router.patch('/api/ai/history/sessions/:sessionId/title', authenticateToken, asy
         res.json({ success: true, title: cleanTitle, message: '대화명이 성공적으로 변경되었습니다.' });
     } catch (err) {
         console.error('[API PATCH /api/ai/history/sessions/:sessionId/title] 대화명 변경 오류:', err);
-        res.status(500).json({ success: false, message: '대화명을 수정하지 못했습니다.', error: err.message });
+        res.status(500).json({ success: false, message: '대화명을 수정하지 못했습니다.', error: undefined });
     }
 });
 

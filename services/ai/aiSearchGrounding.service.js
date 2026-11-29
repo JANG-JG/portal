@@ -11,7 +11,7 @@ const { extractUrlsFromText, readUrlForAi } = require('../search/webBotLiveReade
 
 const SMALLTALK_RE = /^(안녕|하이|헬로|반가워|고마워|감사|수고|잘\s*자|굿모닝|굿나잇|응|네|아니|오케이|ok|ㅋㅋ+|ㅎㅎ+)[!?.~\s]*$/i;
 const PURE_GEN_RE = /(파이썬|자바스크립트|typescript|html|css|sql|코드\s*(짜|작성|수정|리팩토링)|번역해|영어로\s*바꿔|문장\s*다듬|시\s*써|소설\s*써)/i;
-const PRIVATE_QUERY_RE = /(혈압|수축기|이완기|맥박|복약|약\s*먹|투약|처방|병원\s*진료|자산|계좌|잔액|수익률|배당|보유\s*종목|포트폴리오|내\s*메모|메모장|개인\s*일정|가족\s*일정|제사|비밀번호|패스워드|pin|주민번호|계좌번호|카드번호|앨범|사진첩)/i;
+const PRIVATE_QUERY_RE = /(혈압|수축기|이완기|맥박|복약|약\s*먹|투약|처방|병원\s*진료|해열제|체온|자산|계좌|잔액|수익률|배당|보유\s*종목|포트폴리오|내\s*메모|메모장|개인\s*일정|가족\s*일정|제사|비밀번호|패스워드|pin|주민번호|계좌번호|카드번호|앨범|사진첩|어린이집|키즈노트|학습\s*미션|저장\s*클립|북마크)/i;
 const LOCAL_INTENT_RE = /(지역|맛집|카페|식당|병원|약국|주차|명소|관광|근처|주변|동네|주소|전화번호|영업시간|가볼|어디\s*가)/i;
 const LOOKUP_INTENT_RE = /(\?|알려|검색|찾아|조회|확인|뭐야|무엇|뭔가|어디|언제|누구|왜|어떻게|방법|가격|요금|시간|위치|맛집|추천|비교|차이|최근|오늘|요즘|뉴스|이슈|소식|후기|정보|뜻|정의|원인|해결|가이드|매뉴얼|위키|지역|카페|식당|병원|약국|주소|근처|주변)/i;
 
@@ -48,7 +48,7 @@ function shouldRunSearchGrounding(prompt, neededTools = []) {
     }
 
     const onlyInternalTools = neededTools.length > 0 && neededTools.every((t) =>
-        ['get_blood_records', 'get_asset_summary', 'get_system_status', 'get_weather', 'get_personal_calendar', 'get_family_calendar', 'get_personal_memos'].includes(t)
+        ['get_blood_records', 'get_medication_hospital', 'get_child_fever', 'get_asset_summary', 'get_system_status', 'get_kindergarten_status', 'get_kids_study', 'get_saved_clips', 'get_weather', 'get_personal_calendar', 'get_family_calendar', 'get_personal_memos'].includes(t)
     );
     const runInternal = hasLookupIntent || text.length >= 6;
     const runWeb = !isPrivate && !onlyInternalTools && hasLookupIntent;

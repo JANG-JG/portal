@@ -189,6 +189,9 @@
             setTxt('aiAuditBalancedCount', `${(st.balancedCount || 0).toLocaleString()}건`);
             setTxt('aiAuditReasoningCount', `${(st.reasoningCount || 0).toLocaleString()}건`);
             setTxt('aiAuditAvgDuration', st.avgDurationMs ? `${(st.avgDurationMs / 1000).toFixed(1)}초` : '-');
+            setTxt('aiAuditActionCreatedToday', `${(st.actionCreatedToday || 0).toLocaleString()}건`);
+            setTxt('aiAuditActionUndoToday', `${(st.actionUndoToday || 0).toLocaleString()}건`);
+            setTxt('aiAuditBlockedToday', `${(st.blockedToday || 0).toLocaleString()}건`);
 
             const tbody = document.getElementById('adminAiAuditTableBody');
             if (!tbody) return;
@@ -202,6 +205,7 @@
                 chat: '<span style="background:#dcfce7; color:#166534; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:700;">⚡ 빠른 1B</span>',
                 balanced: '<span style="background:#dbeafe; color:#1e40af; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:700;">⚖️ 균형 3B</span>',
                 reasoning: '<span style="background:#ede9fe; color:#5b21b6; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:700;">🧠 깊은 생각</span>',
+                action_agent: '<span style="background:#ecfeff; color:#0e7490; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:700;">⚡ 자동 생성</span>',
                 policy: '<span style="background:#fee2e2; color:#991b1b; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:700;">🛡️ 권한 보호</span>'
             };
 
@@ -213,9 +217,11 @@
                 const durText = r.duration_ms ? `${(r.duration_ms / 1000).toFixed(1)}초` : '-';
                 const stBadge = r.status === 'SUCCESS'
                     ? '<span class="badge badge-success">정상</span>'
-                    : (r.status === 'BLOCKED'
-                        ? '<span style="background:#fef3c7; color:#92400e; padding:2px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">권한 차단</span>'
-                        : '<span style="background:#fee2e2; color:#b91c1c; padding:2px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">오류</span>');
+                    : (r.status === 'UNDO'
+                        ? '<span style="background:#f1f5f9; color:#334155; padding:2px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">등록 취소</span>'
+                        : (r.status === 'BLOCKED'
+                            ? '<span style="background:#fef3c7; color:#92400e; padding:2px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">권한 차단</span>'
+                            : '<span style="background:#fee2e2; color:#b91c1c; padding:2px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">오류</span>'));
                 return `
                     <tr>
                         <td style="font-size:0.77rem; color:#64748b; white-space:nowrap;">${safeEsc(fmtAudit(r.created_at))}</td>

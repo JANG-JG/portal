@@ -35,6 +35,7 @@ const {
 } = require('../study/studyDb.service');
 const { approveEggReward } = require('../study/studyPokemon.service');
 const { generateAndSaveWorksheet } = require('../study/geminiWorksheet.service');
+const { undoRecentAction } = require('../ai/aiActionUndo.service');
 
 function escapeHtml(str) {
     return String(str || '')
@@ -257,6 +258,15 @@ async function handleTelegramCallbackQuery(token, cbQuery) {
             outcome = await handleWikiCallback(token, cbQuery, action, arg1, arg2);
         } else if (domain === 'study') {
             outcome = await handleStudyCallback(token, cbQuery, action, arg1, arg2, authUser);
+        } else if (domain === 'ai' && action === 'undo') {
+            const undoUser = { username: authUser.portalUsername || 'upt0731', role: authUser.role || 'family' };
+            const undoRes = await undoRecentAction({ user: undoUser, undoToken: arg1 || null });
+            await answerCallbackQuery(token, cbQuery.id, undoRes.success ? '↩️ 방금 등록을 취소했어요!' : (undoRes.message || '취소할 수 없어요.'), !undoRes.success);
+            if (undoRes.success && cbQuery.message?.chat?.id && cbQuery.message?.message_id) {
+                const chatId = String(cbQuery.message.chat.id);
+                await editTelegramMessage(token, chatId, cbQuery.message.message_id, `↩️ <b>방금 등록한 내역이 취소되었어요.</b>\n• ${escapeHtml(undoRes.message.replace(/\*\*/g, ''))}`);
+            }
+            outcome = { status: undoRes.success ? 'ok' : 'error', detail: `undo:${arg1 || 'latest'}` };
         } else {
             await answerCallbackQuery(token, cbQuery.id, '알 수 없는 버튼 도메인이에요.');
         }

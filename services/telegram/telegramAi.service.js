@@ -10,6 +10,9 @@
 
 const { runChatCompletion } = require('../ai/aiOrchestrator.service');
 const { getSystemConfig } = require('../study/studyDb.service');
+const { db } = require('../db');
+const { isServiceAllowed } = require('../moduleRegistry.service');
+const { ADMIN_USERS } = require('../../config/constants');
 const { logTelegramCommand } = require('./telegramAuth.service');
 const {
     sendTelegramReply,
@@ -24,6 +27,34 @@ const {
     buildInteractiveShoppingReply,
     buildInteractiveTodoReply
 } = require('./telegramWiki.service');
+
+function resolveTelegramPortalUser(authUser) {
+    const username = authUser?.portalUsername || 'upt0731';
+    const fallback = {
+        username,
+        role: authUser?.role || 'family',
+        allowed_services: null,
+        nickname: authUser?.label || username,
+        weather_city: 'Seoul'
+    };
+    return new Promise((resolve) => {
+        db.get(
+            'SELECT username, role, allowed_services, nickname, weather_city FROM users WHERE username = ? LIMIT 1',
+            [username],
+            (err, row) => {
+                if (err || !row) return resolve(fallback);
+                const role = (row.role === 'admin' || ADMIN_USERS.has(row.username)) ? 'admin' : (row.role || fallback.role);
+                resolve({
+                    username: row.username,
+                    role,
+                    allowed_services: row.allowed_services,
+                    nickname: row.nickname || fallback.nickname,
+                    weather_city: row.weather_city || 'Seoul'
+                });
+            }
+        );
+    });
+}
 
 const HISTORY_TTL_MS = 30 * 60 * 1000;
 const conversationHistoryMap = new Map();
@@ -75,24 +106,31 @@ async function isTelegramAiEnabled() {
     }
 }
 
-async function tryFastShortcutIntent(text, authUser) {
+async function tryFastShortcutIntent(text, portalUser) {
     const normalized = text.replace(/\s+/g, ' ').trim();
-    const isAdminUser = authUser?.role === 'admin';
+    const isAdminUser = portalUser?.role === 'admin';
+    const hasBlood = isAdminUser || isServiceAllowed(portalUser, 'blood');
 
     if (/^(?:오늘\s*)?(?:혈압)?약\s*(?:먹었어|먹었다|먹음|먹었어요|챙겼어|복용\s*완료)[.!]?$/.test(normalized)) {
-        if (!isAdminUser) {
-            return { handled: true, text: '🔒 혈압 및 약 복용 기록은 관리자 계정 전용 기능이에요.' };
+        if (!hasBlood) {
+            return { handled: true, text: '🔒 건강 관리 서비스 접근 권한이 허용되어 있지 않아요.' };
         }
-        const res = await recordQuickMedicationFromTelegram();
-        return { handled: true, text: res.messageHtml, replyMarkup: res.replyMarkup };
+        if (isAdminUser) {
+            const res = await recordQuickMedicationFromTelegram();
+            return { handled: true, text: res.messageHtml, replyMarkup: res.replyMarkup };
+        }
+        return { handled: false };
     }
 
     if (/^(?:오늘\s*)?(?:혈압|복약|약\s*복용)\s*(?:어때|알려줘|현황|상태|체크)[?？!]?$/.test(normalized)) {
-        if (!isAdminUser) {
-            return { handled: true, text: '🔒 혈압 및 약 복용 현황은 관리자 계정 전용 정보예요.' };
+        if (!hasBlood) {
+            return { handled: true, text: '🔒 건강 관리 서비스 접근 권한이 허용되어 있지 않아요.' };
         }
-        const card = await getBloodStatusPayload();
-        return { handled: true, text: card.text, replyMarkup: card.replyMarkup };
+        if (isAdminUser) {
+            const card = await getBloodStatusPayload();
+            return { handled: true, text: card.text, replyMarkup: card.replyMarkup };
+        }
+        return { handled: false };
     }
 
     if (/^(?:장보기\s*(?:목록|리스트|보여줘|뭐야|알려줘)|뭐\s*사야\s*돼)[?？!]?$/.test(normalized)) {
@@ -112,7 +150,8 @@ async function handleNaturalTelegramMessage({ token, chatId, senderId, text, aut
     const clean = String(text || '').trim();
     if (!clean) return;
 
-    const fast = await tryFastShortcutIntent(clean, authUser);
+    const userCtx = await resolveTelegramPortalUser(authUser);
+    const fast = await tryFastShortcutIntent(clean, userCtx);
     if (fast.handled) {
         await sendTelegramReply(token, chatId, fast.text, fast.replyMarkup ? { replyMarkup: fast.replyMarkup } : {});
         await logTelegramCommand({ senderId, command: 'natural_quick', status: 'ok', detail: clean.slice(0, 60) });
@@ -149,10 +188,6 @@ async function handleNaturalTelegramMessage({ token, chatId, senderId, text, aut
     }, 18000);
 
     try {
-        const userCtx = {
-            username: authUser.portalUsername || 'upt0731',
-            role: authUser.role || 'family'
-        };
         const result = await runChatCompletion({
             prompt: clean,
             history: getHistory(senderId),
@@ -181,13 +216,17 @@ async function handleNaturalTelegramMessage({ token, chatId, senderId, text, aut
             pushHistory(senderId, clean, result.answer);
         }
 
+        const replyOpts = (result.undoToken && !result.blocked)
+            ? { replyMarkup: { inline_keyboard: [[{ text: '↩️ 방금 등록 취소', callback_data: `cb:ai:undo:${result.undoToken}` }]] } }
+            : {};
+
         if (placeholder && placeholder.message_id && formattedHtml.length <= 3800) {
-            const edited = await editTelegramMessage(token, chatId, placeholder.message_id, formattedHtml);
+            const edited = await editTelegramMessage(token, chatId, placeholder.message_id, formattedHtml, replyOpts);
             if (!edited) {
-                await sendTelegramReply(token, chatId, formattedHtml);
+                await sendTelegramReply(token, chatId, formattedHtml, replyOpts);
             }
         } else {
-            await sendTelegramReply(token, chatId, formattedHtml);
+            await sendTelegramReply(token, chatId, formattedHtml, replyOpts);
         }
 
         await logTelegramCommand({

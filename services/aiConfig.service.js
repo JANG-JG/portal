@@ -28,7 +28,12 @@ const DEFAULT_AI_CONFIG = {
     // 화면 표시용 친화적 모델 라벨 (비어있으면 기본 한글 라벨 사용)
     chatModelLabel: '⚡ 빠른 대화 (1B)',
     balancedModelLabel: '⚖️ 균형 대화 (3B)',
-    reasoningModelLabel: '🧠 깊은 생각 (EXAONE)'
+    reasoningModelLabel: '🧠 깊은 생각 (EXAONE)',
+    // 대화창 영역별 데이터 생성 허용 스위치
+    actionCalendarEnabled: true,
+    actionMemoEnabled: true,
+    actionHealthEnabled: true,
+    actionWikiEnabled: true
 };
 
 const MODEL_NAME_REGEX = /^[A-Za-z0-9._:\/-]{1,100}$/;
@@ -36,6 +41,9 @@ const MODEL_KEYS = [
     'chatModel', 'balancedModel', 'reasoningModel',
     'chatNumCtx', 'balancedNumCtx', 'reasoningNumCtx',
     'chatModelLabel', 'balancedModelLabel', 'reasoningModelLabel'
+];
+const ACTION_TOGGLE_KEYS = [
+    'actionCalendarEnabled', 'actionMemoEnabled', 'actionHealthEnabled', 'actionWikiEnabled'
 ];
 
 let cachedConfig = { ...DEFAULT_AI_CONFIG };
@@ -104,6 +112,9 @@ function initAiConfigDb() {
                 if (dbMap.heroDescription) merged.heroDescription = dbMap.heroDescription;
                 // 모델 설정 (빈 값·0도 유효한 저장값이므로 키 존재 여부로 병합)
                 MODEL_KEYS.forEach((k) => { if (dbMap[k] !== undefined) merged[k] = dbMap[k]; });
+                ACTION_TOGGLE_KEYS.forEach((k) => {
+                    if (dbMap[k] !== undefined) merged[k] = !(dbMap[k] === 'false' || dbMap[k] === '0' || dbMap[k] === false);
+                });
 
                 // 옛 기본 문구의 모델명 브랜딩 → JG 포털로 치환 (나머지 사용자 문구는 보존)
                 if (merged.welcomeMessage) merged.welcomeMessage = String(merged.welcomeMessage).replace(/\s*\(LG EXAONE 4\.0\)/g, '');
@@ -184,6 +195,14 @@ function sanitizeConfig(input = {}) {
     ['chatModelLabel', 'balancedModelLabel', 'reasoningModelLabel'].forEach((k) => {
         if (typeof input[k] === 'string') {
             output[k] = input[k].trim().slice(0, 50);
+        }
+    });
+
+    ACTION_TOGGLE_KEYS.forEach((k) => {
+        if (input[k] !== undefined) {
+            output[k] = !(input[k] === false || input[k] === 'false' || input[k] === '0' || input[k] === 0);
+        } else {
+            output[k] = cachedConfig[k] !== undefined ? Boolean(cachedConfig[k]) : true;
         }
     });
 

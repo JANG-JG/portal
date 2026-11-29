@@ -14,6 +14,7 @@ const { classifyBloodPressure } = require('../bloodClassifier.util');
 const { searchWikiContent, getWikiSummary } = require('../wikiSummary.service');
 const { searchAlbumPhotos, getRecentAlbumActivity } = require('../albumSummary.service');
 const { getTopNewsIssues, searchNewsByKeyword, getRecentBreaking, getNateRankings } = require('../newsHeadline.service');
+const { isServiceAllowed } = require('../moduleRegistry.service');
 const { ADMIN_USERS } = require('../../config/constants');
 
 /** 🛡️ 관리자 권한 확인 헬퍼 */
@@ -61,17 +62,19 @@ function safeDecryptCalendar(cipherText, userId, isFamily = false) {
 // 1. 🔒 [관리자 전용] 데이터 수집기 (admin 권한 미보유 시 null 반환)
 // =============================================================================
 
-/** 관리자 전용: 최근 혈압 측정치 및 복약 현황 */
+/** 건강(blood) 권한자 본인 전용: 최근 혈압 측정치 및 복약 현황 */
 async function fetchBloodSummary(user) {
-    if (!isAdmin(user)) return null;
+    if (!user || (!isAdmin(user) && !isServiceAllowed(user, 'blood'))) return null;
+    const userId = user.username || 'admin';
     const today = getTodayKst();
 
     return new Promise((resolve) => {
         db.get(
-            'SELECT systolic, diastolic, pulse, measured_at FROM records WHERE systolic IS NOT NULL ORDER BY measured_at DESC LIMIT 1',
+            'SELECT systolic, diastolic, pulse, measured_at FROM records WHERE user_id = ? AND systolic IS NOT NULL ORDER BY measured_at DESC LIMIT 1',
+            [userId],
             (err, row) => {
                 if (err || !row) {
-                    return resolve({ available: false, message: '혈압 측정 기록이 없습니다.' });
+                    return resolve({ available: false, message: '본인의 혈압 측정 기록이 없습니다.' });
                 }
                 const sys = Number(row.systolic);
                 const dia = Number(row.diastolic);
@@ -79,8 +82,11 @@ async function fetchBloodSummary(user) {
                 const isTodayMeasured = row.measured_at ? row.measured_at.startsWith(today) : false;
 
                 db.get(
-                    "SELECT 1 FROM records WHERE substr(medication_time, 1, 10) = ? LIMIT 1",
-                    [today],
+                    `SELECT 1 FROM records WHERE user_id = ? AND substr(medication_time, 1, 10) = ?
+                     UNION ALL
+                     SELECT 1 FROM health_medication_logs WHERE user_id = ? AND log_date = ? AND status = 'taken'
+                     LIMIT 1`,
+                    [userId, today, userId, today],
                     (mErr, todayMed) => {
                         resolve({
                             available: true,
