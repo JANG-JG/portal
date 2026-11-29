@@ -9,7 +9,6 @@ const { encryptCalendarText } = require('../crypto.service');
 const { invalidateSummaryCache } = require('../portalSummary.service');
 const { isServiceAllowed } = require('../moduleRegistry.service');
 const { createWikiPage, searchWikiContent, getWikiPageDetail, updateWikiPage } = require('../wikiSummary.service');
-const { smartMergeOrDraftWiki } = require('../aiAssistant.service');
 const { ADMIN_USERS } = require('../../config/constants');
 
 function isAdminUser(user) {
@@ -307,6 +306,7 @@ async function tryExecuteWikiAction({ prompt, history = [], user, userName }) {
         }
     } catch (_) {}
 
+    const { smartMergeOrDraftWiki } = require('../aiAssistant.service');
     const processed = await smartMergeOrDraftWiki({
         newContent: targetContent,
         newTitle: targetTitle,
