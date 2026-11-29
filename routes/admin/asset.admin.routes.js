@@ -143,4 +143,75 @@ router.post('/refresh-quotes', async (req, res) => {
     }
 });
 
+// 4. AI 거시·포트폴리오 점검 실행 이력 및 설정 조회 (관리자 관제용)
+router.get('/ai-checkup', async (req, res) => {
+    try {
+        const [reports, statRow, settingRows] = await Promise.all([
+            dbAll(`SELECT id, report_date, trigger_type, stance, overall_signal, summary_line,
+                          alert_sent, duration_ms, status, error_message, created_at
+                   FROM ai_checkup_reports ORDER BY id DESC LIMIT 20`),
+            dbGet(`SELECT COUNT(*) as total_count,
+                          COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as ok_count,
+                          COALESCE(AVG(duration_ms), 0) as avg_ms
+                   FROM ai_checkup_reports`),
+            dbAll('SELECT key, value FROM ai_checkup_settings')
+        ]);
+
+        const settings = {};
+        (settingRows || []).forEach((r) => {
+            settings[r.key] = r.value;
+        });
+
+        res.json({
+            success: true,
+            stats: {
+                totalCount: statRow?.total_count || 0,
+                okCount: statRow?.ok_count || 0,
+                avgDurationMs: Math.round(statRow?.avg_ms || 0)
+            },
+            settings: {
+                stance: settings.stance || 'long_term',
+                scheduleEnabled: settings.schedule_enabled !== 'false',
+                shockAlertEnabled: settings.shock_alert_enabled !== 'false',
+                geminiModel: settings.gemini_model || ''
+            },
+            reports
+        });
+    } catch (e) {
+        res.status(500).json({ success: false, message: 'AI 점검 이력 조회 실패' });
+    }
+});
+
+// 5. AI 점검 스케줄·급변동 알림 On/Off 제어 (관리자 관제용)
+router.put('/ai-checkup/settings', async (req, res) => {
+    try {
+        const body = req.body || {};
+        const dbRun = (sql, params = []) => new Promise((resolve, reject) => {
+            assetDb.run(sql, params, (err) => (err ? reject(err) : resolve(true)));
+        });
+
+        const upsertSql = `
+            INSERT INTO ai_checkup_settings (key, value, updated_at)
+            VALUES (?, ?, datetime('now', 'localtime'))
+            ON CONFLICT(key) DO UPDATE SET
+                value = excluded.value,
+                updated_at = datetime('now', 'localtime')
+        `;
+
+        if (typeof body.scheduleEnabled === 'boolean') {
+            await dbRun(upsertSql, ['schedule_enabled', body.scheduleEnabled ? 'true' : 'false']);
+        }
+        if (typeof body.shockAlertEnabled === 'boolean') {
+            await dbRun(upsertSql, ['shock_alert_enabled', body.shockAlertEnabled ? 'true' : 'false']);
+        }
+        if (['long_term', 'balanced', 'active'].includes(body.stance)) {
+            await dbRun(upsertSql, ['stance', body.stance]);
+        }
+
+        res.json({ success: true, message: '자산 AI 점검 설정이 저장되었습니다.' });
+    } catch (e) {
+        res.status(500).json({ success: false, message: 'AI 점검 설정 저장 실패' });
+    }
+});
+
 module.exports = router;

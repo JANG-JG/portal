@@ -413,6 +413,78 @@ async function loadBloodEvents() {
     }
 }
 
+async function loadAssetAiCheckupAdmin() {
+    try {
+        const res = await fetch('/api/admin/asset/ai-checkup');
+        const data = await res.json();
+        if (!data.success) return;
+
+        let panel = document.getElementById('adminAssetAiCheckupPanel');
+        if (!panel) {
+            const anchor = document.getElementById('assetWebhookLogsBody')?.closest('.card, section, div');
+            if (!anchor || !anchor.parentNode) return;
+            panel = document.createElement('div');
+            panel.id = 'adminAssetAiCheckupPanel';
+            panel.className = 'card';
+            panel.style.cssText = 'margin-top:1rem; padding:1rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px;';
+            anchor.parentNode.insertBefore(panel, anchor.nextSibling);
+        }
+
+        const st = data.stats || {};
+        const cfg = data.settings || {};
+        const rows = (data.reports || []).slice(0, 10).map((r) => `
+            <tr>
+                <td style="white-space:nowrap; font-size:0.78rem; color:#64748b;">${escapeHtml(r.created_at || r.report_date)}</td>
+                <td style="font-size:0.78rem;">${escapeHtml(r.trigger_type || 'manual')}</td>
+                <td style="font-size:0.78rem; font-weight:700;">${escapeHtml(r.overall_signal || 'neutral')}</td>
+                <td style="font-size:0.78rem; color:#334155;">${escapeHtml((r.summary_line || '-').slice(0, 60))}</td>
+                <td style="font-size:0.78rem;">${r.duration_ms ? (r.duration_ms / 1000).toFixed(1) + '초' : '-'}</td>
+            </tr>
+        `).join('');
+
+        panel.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <div>
+                    <strong style="font-size:0.95rem; color:#0f172a;">🤖 자산 AI 거시·포트폴리오 점검 관제</strong>
+                    <span style="font-size:0.78rem; color:#64748b; margin-left:8px;">누적 ${st.totalCount || 0}회 (성공 ${st.okCount || 0}회 · 평균 ${((st.avgDurationMs || 0) / 1000).toFixed(1)}초)</span>
+                </div>
+                <div style="display:flex; gap:12px; font-size:0.8rem; align-items:center;">
+                    <label style="cursor:pointer;"><input type="checkbox" ${cfg.scheduleEnabled ? 'checked' : ''} onchange="toggleAssetAiCheckupSetting('scheduleEnabled', this.checked)"> 하루 2회 자동점검</label>
+                    <label style="cursor:pointer;"><input type="checkbox" ${cfg.shockAlertEnabled ? 'checked' : ''} onchange="toggleAssetAiCheckupSetting('shockAlertEnabled', this.checked)"> 급변동 알림</label>
+                </div>
+            </div>
+            <div style="overflow-x:auto;">
+                <table style="width:100%; border-collapse:collapse; font-size:0.8rem;">
+                    <thead><tr style="border-bottom:1px solid #e2e8f0; color:#64748b; text-align:left;"><th style="padding:6px 4px;">일시</th><th style="padding:6px 4px;">실행</th><th style="padding:6px 4px;">신호</th><th style="padding:6px 4px;">요약</th><th style="padding:6px 4px;">소요</th></tr></thead>
+                    <tbody>${rows || '<tr><td colspan="5" style="text-align:center; padding:1rem; color:#94a3b8;">아직 AI 점검 이력이 없습니다.</td></tr>'}</tbody>
+                </table>
+            </div>
+        `;
+    } catch (e) {
+        console.error('자산 AI 점검 관리자 로드 오류:', e);
+    }
+}
+
+async function toggleAssetAiCheckupSetting(key, value) {
+    try {
+        await fetch('/api/admin/asset/ai-checkup/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ [key]: Boolean(value) })
+        });
+    } catch (e) {
+        console.error('자산 AI 점검 설정 변경 오류:', e);
+    }
+}
+
+const _origLoadAssetEvents = loadAssetEvents;
+loadAssetEvents = async function (...args) {
+    await _origLoadAssetEvents.apply(this, args);
+    await loadAssetAiCheckupAdmin();
+};
+
 window.loadBloodEvents = loadBloodEvents;
 window.loadAssetEvents = loadAssetEvents;
 window.refreshAssetQuotesCache = refreshAssetQuotesCache;
+window.loadAssetAiCheckupAdmin = loadAssetAiCheckupAdmin;
+window.toggleAssetAiCheckupSetting = toggleAssetAiCheckupSetting;
