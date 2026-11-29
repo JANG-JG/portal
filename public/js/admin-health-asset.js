@@ -421,12 +421,12 @@ async function loadAssetAiCheckupAdmin() {
 
         let panel = document.getElementById('adminAssetAiCheckupPanel');
         if (!panel) {
-            const anchor = document.getElementById('assetWebhookLogsBody')?.closest('.card, section, div');
+            const anchor = document.getElementById('assetWebhookLogsBody')?.closest('.admin-card, .card, section');
             if (!anchor || !anchor.parentNode) return;
             panel = document.createElement('div');
             panel.id = 'adminAssetAiCheckupPanel';
-            panel.className = 'card';
-            panel.style.cssText = 'margin-top:1rem; padding:1rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px;';
+            panel.className = 'admin-card';
+            panel.style.cssText = 'margin-bottom:1.25rem;';
             anchor.parentNode.insertBefore(panel, anchor.nextSibling);
         }
 
@@ -437,30 +437,36 @@ async function loadAssetAiCheckupAdmin() {
         const rows = (data.reports || []).slice(0, 10).map((r) => {
             const tr = r.trace || {};
             const statusBadge = tr.hasFallbackOrError
-                ? '<span style="background:#fef3c7; color:#92400e; padding:2px 6px; border-radius:999px; font-size:0.7rem; font-weight:700;">폴백/주의</span>'
-                : '<span style="background:#dcfce7; color:#166534; padding:2px 6px; border-radius:999px; font-size:0.7rem; font-weight:700;">정상</span>';
+                ? '<span style="display:inline-block; white-space:nowrap; background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:999px; font-size:0.72rem; font-weight:700;">폴백/주의</span>'
+                : '<span style="display:inline-block; white-space:nowrap; background:#dcfce7; color:#166534; padding:2px 8px; border-radius:999px; font-size:0.72rem; font-weight:700;">정상</span>';
             const attemptLines = [
                 ...(tr.marketAttempts || []).map((a) => `1단계 [${escapeHtml(a.model)}]: ${escapeHtml(a.status)}${a.detail ? ' (' + escapeHtml(a.detail) + ')' : ''}`),
                 tr.localAttemptLog ? `2단계 [${escapeHtml(tr.localAttemptLog.model || 'local')}]: ${escapeHtml(tr.localAttemptLog.status)}${tr.localAttemptLog.detail ? ' (' + escapeHtml(tr.localAttemptLog.detail) + ')' : ''}` : ''
             ].filter(Boolean);
 
             return `
-            <tr style="border-bottom:1px solid #f1f5f9; vertical-align:top;">
-                <td style="white-space:nowrap; font-size:0.76rem; color:#64748b; padding:7px 4px;">${escapeHtml(r.created_at || r.report_date)}<div style="font-size:0.7rem;">${escapeHtml(r.trigger_type || 'manual')}</div></td>
-                <td style="font-size:0.76rem; padding:7px 4px;">
-                    <div>🌐 ${escapeHtml(tr.marketModel || '-')}</div>
-                    <div style="color:#475569;">🏠 ${escapeHtml(tr.localModel || '-')}</div>
+            <tr style="vertical-align:top;">
+                <td style="font-size:0.78rem; color:#64748b;">
+                    <div>${escapeHtml(r.created_at || r.report_date)}</div>
+                    <div style="font-size:0.72rem; color:#94a3b8; margin-top:2px;">${escapeHtml(r.trigger_type || 'manual')}</div>
                 </td>
-                <td style="font-size:0.76rem; padding:7px 4px;">${statusBadge}<div style="font-size:0.7rem; color:#64748b; margin-top:2px;">${r.duration_ms ? (r.duration_ms / 1000).toFixed(1) + '초' : '-'}</div></td>
-                <td style="font-size:0.78rem; color:#334155; padding:7px 4px;">
-                    <div style="font-weight:600;">${escapeHtml((r.summary_line || '-').slice(0, 65))}</div>
-                    <details style="margin-top:4px; font-size:0.74rem; color:#475569;">
+                <td style="font-size:0.78rem;">
+                    <div>🌐 ${escapeHtml(tr.marketModel || '-')}</div>
+                    <div style="color:#475569; margin-top:2px;">🏠 ${escapeHtml(tr.localModel || '-')}</div>
+                </td>
+                <td style="font-size:0.78rem;">
+                    ${statusBadge}
+                    <div style="font-size:0.72rem; color:#64748b; margin-top:3px;">${r.duration_ms ? (r.duration_ms / 1000).toFixed(1) + '초' : '-'}</div>
+                </td>
+                <td class="col-desc" style="min-width:280px; max-width:none; font-size:0.8rem; color:#334155;">
+                    <div style="font-weight:600;">${escapeHtml(r.summary_line || '-')}</div>
+                    <details style="margin-top:4px; font-size:0.75rem; color:#475569;">
                         <summary style="cursor:pointer; color:#2563eb; font-weight:700;">근거 · 실행 로그</summary>
-                        <div style="margin-top:4px; background:#f8fafc; padding:6px 8px; border-radius:6px; border:1px solid #e2e8f0; line-height:1.45;">
+                        <div style="margin-top:6px; background:#f8fafc; padding:8px 10px; border-radius:6px; border:1px solid #e2e8f0; line-height:1.5; overflow-wrap:anywhere;">
                             ${tr.marketReasoning ? `<div><strong>1단계 근거:</strong> ${escapeHtml(tr.marketReasoning)}</div>` : ''}
-                            ${tr.localReasoning ? `<div style="margin-top:2px;"><strong>2단계 근거:</strong> ${escapeHtml(tr.localReasoning)}</div>` : ''}
+                            ${tr.localReasoning ? `<div style="margin-top:4px;"><strong>2단계 근거:</strong> ${escapeHtml(tr.localReasoning)}</div>` : ''}
                             ${attemptLines.length > 0 ? `<div style="margin-top:4px; color:#64748b;"><strong>로그:</strong> ${attemptLines.join(' | ')}</div>` : ''}
-                            ${r.error_message ? `<div style="margin-top:2px; color:#b91c1c;"><strong>오류:</strong> ${escapeHtml(r.error_message)}</div>` : ''}
+                            ${r.error_message ? `<div style="margin-top:4px; color:#b91c1c;"><strong>오류:</strong> ${escapeHtml(r.error_message)}</div>` : ''}
                         </div>
                     </details>
                 </td>
@@ -479,12 +485,12 @@ async function loadAssetAiCheckupAdmin() {
         ].join('');
 
         panel.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div class="admin-card-header" style="flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                 <div>
-                    <strong style="font-size:0.95rem; color:#0f172a;">🤖 자산 AI 거시·포트폴리오 점검 관제</strong>
-                    <span style="font-size:0.78rem; color:#64748b; margin-left:8px;">누적 ${st.totalCount || 0}회 (성공 ${st.okCount || 0}회 · 평균 ${((st.avgDurationMs || 0) / 1000).toFixed(1)}초)</span>
+                    <h3 style="margin:0;">🤖 자산 AI 거시·포트폴리오 점검 관제</h3>
+                    <p style="font-size:0.78rem; color:#64748b; margin:0.2rem 0 0;">누적 ${st.totalCount || 0}회 (성공 ${st.okCount || 0}회 · 평균 ${((st.avgDurationMs || 0) / 1000).toFixed(1)}초)</p>
                 </div>
-                <div style="display:flex; gap:12px; font-size:0.8rem; align-items:center;">
+                <div style="display:flex; gap:12px; font-size:0.8rem; align-items:center; flex-wrap:wrap;">
                     <label style="cursor:pointer;"><input type="checkbox" ${cfg.scheduleEnabled ? 'checked' : ''} onchange="toggleAssetAiCheckupSetting('scheduleEnabled', this.checked)"> 하루 2회 자동점검</label>
                     <label style="cursor:pointer;"><input type="checkbox" ${cfg.shockAlertEnabled ? 'checked' : ''} onchange="toggleAssetAiCheckupSetting('shockAlertEnabled', this.checked)"> 급변동 알림</label>
                 </div>
@@ -500,10 +506,10 @@ async function loadAssetAiCheckupAdmin() {
                 </div>
                 <button type="button" onclick="saveAssetAiCheckupModels()" style="height:34px; padding:0 14px; border:none; border-radius:6px; background:#2563eb; color:#fff; font-size:0.82rem; font-weight:700; cursor:pointer;">모델 저장</button>
             </div>
-            <div style="overflow-x:auto;">
-                <table style="width:100%; border-collapse:collapse; font-size:0.8rem;">
-                    <thead><tr style="border-bottom:1px solid #e2e8f0; color:#64748b; text-align:left;"><th style="padding:6px 4px;">일시</th><th style="padding:6px 4px;">사용 모델</th><th style="padding:6px 4px;">상태</th><th style="padding:6px 4px;">요약 · 근거 · 로그</th></tr></thead>
-                    <tbody>${rows || '<tr><td colspan="4" style="text-align:center; padding:1rem; color:#94a3b8;">아직 AI 점검 이력이 없습니다.</td></tr>'}</tbody>
+            <div class="admin-table-container admin-table-scroll" style="max-height:420px;">
+                <table class="admin-table">
+                    <thead><tr><th>일시</th><th>사용 모델</th><th>상태</th><th class="col-desc" style="min-width:280px; max-width:none;">요약 · 근거 · 로그</th></tr></thead>
+                    <tbody>${rows || '<tr><td colspan="4" style="text-align:center; padding:1.5rem; color:#94a3b8;">아직 AI 점검 이력이 없습니다.</td></tr>'}</tbody>
                 </table>
             </div>
         `;
