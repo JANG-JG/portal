@@ -432,6 +432,8 @@ async function loadAssetAiCheckupAdmin() {
 
         const st = data.stats || {};
         const cfg = data.settings || {};
+        const geminiModels = data.supportedGeminiModels || ['gemini-3.1-flash-lite'];
+        const localModels = data.localModels || ['exaone4:opt', 'exaone3.5:7.8b'];
         const rows = (data.reports || []).slice(0, 10).map((r) => `
             <tr>
                 <td style="white-space:nowrap; font-size:0.78rem; color:#64748b;">${escapeHtml(r.created_at || r.report_date)}</td>
@@ -441,6 +443,16 @@ async function loadAssetAiCheckupAdmin() {
                 <td style="font-size:0.78rem;">${r.duration_ms ? (r.duration_ms / 1000).toFixed(1) + '초' : '-'}</td>
             </tr>
         `).join('');
+
+        const geminiOpts = [
+            `<option value="">기본 자동 선택 (${escapeHtml(geminiModels[0])})</option>`,
+            ...geminiModels.map((m) => `<option value="${escapeHtml(m)}" ${cfg.geminiModel === m ? 'selected' : ''}>${escapeHtml(m)}</option>`)
+        ].join('');
+
+        const localOpts = [
+            `<option value="">기본 설정 (.env)</option>`,
+            ...localModels.map((m) => `<option value="${escapeHtml(m)}" ${cfg.localModel === m ? 'selected' : ''}>${escapeHtml(m)}</option>`)
+        ].join('');
 
         panel.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
@@ -453,6 +465,17 @@ async function loadAssetAiCheckupAdmin() {
                     <label style="cursor:pointer;"><input type="checkbox" ${cfg.shockAlertEnabled ? 'checked' : ''} onchange="toggleAssetAiCheckupSetting('shockAlertEnabled', this.checked)"> 급변동 알림</label>
                 </div>
             </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; margin-bottom:12px;">
+                <div style="flex:1; min-width:180px;">
+                    <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:4px;">🌐 1단계 공개 시황 모델 (Gemini)</label>
+                    <select id="adminAssetGeminiModel" style="width:100%; height:34px; border:1px solid #cbd5e1; border-radius:6px; padding:0 8px; font-size:0.82rem; background:#fff;">${geminiOpts}</select>
+                </div>
+                <div style="flex:1; min-width:180px;">
+                    <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:4px;">🏠 2단계 내 자산 모델 (로컬 Ollama)</label>
+                    <select id="adminAssetLocalModel" style="width:100%; height:34px; border:1px solid #cbd5e1; border-radius:6px; padding:0 8px; font-size:0.82rem; background:#fff;">${localOpts}</select>
+                </div>
+                <button type="button" onclick="saveAssetAiCheckupModels()" style="height:34px; padding:0 14px; border:none; border-radius:6px; background:#2563eb; color:#fff; font-size:0.82rem; font-weight:700; cursor:pointer;">모델 저장</button>
+            </div>
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; font-size:0.8rem;">
                     <thead><tr style="border-bottom:1px solid #e2e8f0; color:#64748b; text-align:left;"><th style="padding:6px 4px;">일시</th><th style="padding:6px 4px;">실행</th><th style="padding:6px 4px;">신호</th><th style="padding:6px 4px;">요약</th><th style="padding:6px 4px;">소요</th></tr></thead>
@@ -462,6 +485,26 @@ async function loadAssetAiCheckupAdmin() {
         `;
     } catch (e) {
         console.error('자산 AI 점검 관리자 로드 오류:', e);
+    }
+}
+
+async function saveAssetAiCheckupModels() {
+    const geminiEl = document.getElementById('adminAssetGeminiModel');
+    const localEl = document.getElementById('adminAssetLocalModel');
+    try {
+        const res = await fetch('/api/admin/asset/ai-checkup/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                geminiModel: geminiEl ? geminiEl.value : '',
+                localModel: localEl ? localEl.value : ''
+            })
+        });
+        const json = await res.json();
+        alert(json?.message || '모델 설정이 저장되었습니다.');
+    } catch (e) {
+        console.error('자산 AI 모델 저장 오류:', e);
+        alert('모델 설정 저장 중 오류가 발생했습니다.');
     }
 }
 
@@ -488,3 +531,4 @@ window.loadAssetEvents = loadAssetEvents;
 window.refreshAssetQuotesCache = refreshAssetQuotesCache;
 window.loadAssetAiCheckupAdmin = loadAssetAiCheckupAdmin;
 window.toggleAssetAiCheckupSetting = toggleAssetAiCheckupSetting;
+window.saveAssetAiCheckupModels = saveAssetAiCheckupModels;

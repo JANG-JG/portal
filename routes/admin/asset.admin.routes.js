@@ -162,6 +162,23 @@ router.get('/ai-checkup', async (req, res) => {
             settings[r.key] = r.value;
         });
 
+        // 로컬 Ollama 설치 모델 목록 조회 (실패 시 기본 목록 폴백)
+        const defaultLocalModels = ['exaone4:opt', 'exaone3.5:7.8b', 'qwen2.5:3b', 'gemma3:4b', 'gemma3:1b'];
+        let localModels = [...defaultLocalModels];
+        const ollamaHost = (process.env.OLLAMA_HOST || '').trim();
+        if (ollamaHost && typeof fetch === 'function') {
+            try {
+                const tagRes = await fetch(new URL('/api/tags', ollamaHost), { signal: AbortSignal.timeout(2000) });
+                if (tagRes.ok) {
+                    const tagJson = await tagRes.json();
+                    const fetched = (tagJson.models || []).map((m) => m.name || m.model).filter(Boolean);
+                    if (fetched.length > 0) {
+                        localModels = Array.from(new Set([...fetched, ...defaultLocalModels]));
+                    }
+                }
+            } catch (_) {}
+        }
+
         res.json({
             success: true,
             stats: {
@@ -169,11 +186,19 @@ router.get('/ai-checkup', async (req, res) => {
                 okCount: statRow?.ok_count || 0,
                 avgDurationMs: Math.round(statRow?.avg_ms || 0)
             },
+            supportedGeminiModels: [
+                'gemini-3.1-flash-lite',
+                'gemini-3.5-flash-lite',
+                'gemini-3.0-flash',
+                'gemini-2.5-flash'
+            ],
+            localModels,
             settings: {
                 stance: settings.stance || 'long_term',
                 scheduleEnabled: settings.schedule_enabled !== 'false',
                 shockAlertEnabled: settings.shock_alert_enabled !== 'false',
-                geminiModel: settings.gemini_model || ''
+                geminiModel: settings.gemini_model || '',
+                localModel: settings.local_model || ''
             },
             reports
         });
@@ -182,10 +207,16 @@ router.get('/ai-checkup', async (req, res) => {
     }
 });
 
-// 5. AI 점검 스케줄·급변동 알림 On/Off 제어 (관리자 관제용)
+// 5. AI 점검 스케줄·급변동 알림·모델 On/Off 제어 (관리자 관제용)
 router.put('/ai-checkup/settings', async (req, res) => {
     try {
         const body = req.body || {};
+        const MODEL_RE = /^[A-Za-z0-9._:\/-]{0,80}$/;
+        if ((body.geminiModel !== undefined && !MODEL_RE.test(String(body.geminiModel).trim())) ||
+            (body.localModel !== undefined && !MODEL_RE.test(String(body.localModel).trim()))) {
+            return res.status(400).json({ success: false, message: '모델명은 영문/숫자/.:_-/ 만 사용할 수 있습니다.' });
+        }
+
         const dbRun = (sql, params = []) => new Promise((resolve, reject) => {
             assetDb.run(sql, params, (err) => (err ? reject(err) : resolve(true)));
         });
@@ -206,6 +237,12 @@ router.put('/ai-checkup/settings', async (req, res) => {
         }
         if (['long_term', 'balanced', 'active'].includes(body.stance)) {
             await dbRun(upsertSql, ['stance', body.stance]);
+        }
+        if (typeof body.geminiModel === 'string') {
+            await dbRun(upsertSql, ['gemini_model', body.geminiModel.trim()]);
+        }
+        if (typeof body.localModel === 'string') {
+            await dbRun(upsertSql, ['local_model', body.localModel.trim()]);
         }
 
         res.json({ success: true, message: '자산 AI 점검 설정이 저장되었습니다.' });
