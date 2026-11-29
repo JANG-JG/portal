@@ -434,15 +434,39 @@ async function loadAssetAiCheckupAdmin() {
         const cfg = data.settings || {};
         const geminiModels = data.supportedGeminiModels || ['gemini-3.1-flash-lite'];
         const localModels = data.localModels || ['exaone4:opt', 'exaone3.5:7.8b'];
-        const rows = (data.reports || []).slice(0, 10).map((r) => `
-            <tr>
-                <td style="white-space:nowrap; font-size:0.78rem; color:#64748b;">${escapeHtml(r.created_at || r.report_date)}</td>
-                <td style="font-size:0.78rem;">${escapeHtml(r.trigger_type || 'manual')}</td>
-                <td style="font-size:0.78rem; font-weight:700;">${escapeHtml(r.overall_signal || 'neutral')}</td>
-                <td style="font-size:0.78rem; color:#334155;">${escapeHtml((r.summary_line || '-').slice(0, 60))}</td>
-                <td style="font-size:0.78rem;">${r.duration_ms ? (r.duration_ms / 1000).toFixed(1) + '초' : '-'}</td>
+        const rows = (data.reports || []).slice(0, 10).map((r) => {
+            const tr = r.trace || {};
+            const statusBadge = tr.hasFallbackOrError
+                ? '<span style="background:#fef3c7; color:#92400e; padding:2px 6px; border-radius:999px; font-size:0.7rem; font-weight:700;">폴백/주의</span>'
+                : '<span style="background:#dcfce7; color:#166534; padding:2px 6px; border-radius:999px; font-size:0.7rem; font-weight:700;">정상</span>';
+            const attemptLines = [
+                ...(tr.marketAttempts || []).map((a) => `1단계 [${escapeHtml(a.model)}]: ${escapeHtml(a.status)}${a.detail ? ' (' + escapeHtml(a.detail) + ')' : ''}`),
+                tr.localAttemptLog ? `2단계 [${escapeHtml(tr.localAttemptLog.model || 'local')}]: ${escapeHtml(tr.localAttemptLog.status)}${tr.localAttemptLog.detail ? ' (' + escapeHtml(tr.localAttemptLog.detail) + ')' : ''}` : ''
+            ].filter(Boolean);
+
+            return `
+            <tr style="border-bottom:1px solid #f1f5f9; vertical-align:top;">
+                <td style="white-space:nowrap; font-size:0.76rem; color:#64748b; padding:7px 4px;">${escapeHtml(r.created_at || r.report_date)}<div style="font-size:0.7rem;">${escapeHtml(r.trigger_type || 'manual')}</div></td>
+                <td style="font-size:0.76rem; padding:7px 4px;">
+                    <div>🌐 ${escapeHtml(tr.marketModel || '-')}</div>
+                    <div style="color:#475569;">🏠 ${escapeHtml(tr.localModel || '-')}</div>
+                </td>
+                <td style="font-size:0.76rem; padding:7px 4px;">${statusBadge}<div style="font-size:0.7rem; color:#64748b; margin-top:2px;">${r.duration_ms ? (r.duration_ms / 1000).toFixed(1) + '초' : '-'}</div></td>
+                <td style="font-size:0.78rem; color:#334155; padding:7px 4px;">
+                    <div style="font-weight:600;">${escapeHtml((r.summary_line || '-').slice(0, 65))}</div>
+                    <details style="margin-top:4px; font-size:0.74rem; color:#475569;">
+                        <summary style="cursor:pointer; color:#2563eb; font-weight:700;">근거 · 실행 로그</summary>
+                        <div style="margin-top:4px; background:#f8fafc; padding:6px 8px; border-radius:6px; border:1px solid #e2e8f0; line-height:1.45;">
+                            ${tr.marketReasoning ? `<div><strong>1단계 근거:</strong> ${escapeHtml(tr.marketReasoning)}</div>` : ''}
+                            ${tr.localReasoning ? `<div style="margin-top:2px;"><strong>2단계 근거:</strong> ${escapeHtml(tr.localReasoning)}</div>` : ''}
+                            ${attemptLines.length > 0 ? `<div style="margin-top:4px; color:#64748b;"><strong>로그:</strong> ${attemptLines.join(' | ')}</div>` : ''}
+                            ${r.error_message ? `<div style="margin-top:2px; color:#b91c1c;"><strong>오류:</strong> ${escapeHtml(r.error_message)}</div>` : ''}
+                        </div>
+                    </details>
+                </td>
             </tr>
-        `).join('');
+        `;
+        }).join('');
 
         const geminiOpts = [
             `<option value="">기본 자동 선택 (${escapeHtml(geminiModels[0])})</option>`,
@@ -478,8 +502,8 @@ async function loadAssetAiCheckupAdmin() {
             </div>
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse:collapse; font-size:0.8rem;">
-                    <thead><tr style="border-bottom:1px solid #e2e8f0; color:#64748b; text-align:left;"><th style="padding:6px 4px;">일시</th><th style="padding:6px 4px;">실행</th><th style="padding:6px 4px;">신호</th><th style="padding:6px 4px;">요약</th><th style="padding:6px 4px;">소요</th></tr></thead>
-                    <tbody>${rows || '<tr><td colspan="5" style="text-align:center; padding:1rem; color:#94a3b8;">아직 AI 점검 이력이 없습니다.</td></tr>'}</tbody>
+                    <thead><tr style="border-bottom:1px solid #e2e8f0; color:#64748b; text-align:left;"><th style="padding:6px 4px;">일시</th><th style="padding:6px 4px;">사용 모델</th><th style="padding:6px 4px;">상태</th><th style="padding:6px 4px;">요약 · 근거 · 로그</th></tr></thead>
+                    <tbody>${rows || '<tr><td colspan="4" style="text-align:center; padding:1rem; color:#94a3b8;">아직 AI 점검 이력이 없습니다.</td></tr>'}</tbody>
                 </table>
             </div>
         `;

@@ -146,16 +146,52 @@ router.post('/refresh-quotes', async (req, res) => {
 // 4. AI 거시·포트폴리오 점검 실행 이력 및 설정 조회 (관리자 관제용)
 router.get('/ai-checkup', async (req, res) => {
     try {
-        const [reports, statRow, settingRows] = await Promise.all([
-            dbAll(`SELECT id, report_date, trigger_type, stance, overall_signal, summary_line,
+        const rawReports = await dbAll(`SELECT id, report_date, trigger_type, stance, overall_signal, summary_line,
+                          market_ai_json, portfolio_local_json,
                           alert_sent, duration_ms, status, error_message, created_at
-                   FROM ai_checkup_reports ORDER BY id DESC LIMIT 20`),
+                   FROM ai_checkup_reports ORDER BY id DESC LIMIT 20`);
+
+        const [statRow, settingRows] = await Promise.all([
             dbGet(`SELECT COUNT(*) as total_count,
                           COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as ok_count,
                           COALESCE(AVG(duration_ms), 0) as avg_ms
                    FROM ai_checkup_reports`),
             dbAll('SELECT key, value FROM ai_checkup_settings')
         ]);
+
+        const reports = (rawReports || []).map((r) => {
+            let mAi = {};
+            let pLoc = {};
+            try { mAi = JSON.parse(r.market_ai_json || '{}'); } catch (_) {}
+            try { pLoc = JSON.parse(r.portfolio_local_json || '{}'); } catch (_) {}
+            const cmt = pLoc.commentary || {};
+            const failedAttempts = (mAi.attempts || []).filter((a) => a.status !== 'ok');
+            const localErr = cmt.attemptLog && cmt.attemptLog.status !== 'ok' ? cmt.attemptLog : null;
+            return {
+                id: r.id,
+                report_date: r.report_date,
+                trigger_type: r.trigger_type,
+                stance: r.stance,
+                overall_signal: r.overall_signal,
+                summary_line: r.summary_line,
+                alert_sent: r.alert_sent,
+                duration_ms: r.duration_ms,
+                status: r.status,
+                error_message: r.error_message,
+                created_at: r.created_at,
+                trace: {
+                    marketModel: mAi.model || '-',
+                    marketProvider: mAi.provider || '-',
+                    marketReasoning: mAi.reasoning || '',
+                    marketAttempts: mAi.attempts || [],
+                    localModel: cmt.model || '-',
+                    localProvider: cmt.provider || '-',
+                    localReasoning: cmt.reasoning || '',
+                    localAttemptLog: cmt.attemptLog || null,
+                    hasFallbackOrError: failedAttempts.length > 0 || Boolean(localErr) || Boolean(r.error_message)
+                }
+            };
+        });
 
         const settings = {};
         (settingRows || []).forEach((r) => {
