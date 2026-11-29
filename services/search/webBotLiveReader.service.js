@@ -217,12 +217,12 @@ async function readUrlForAi(rawUrl, query = '', options = {}) {
     liveStats.liveReads += 1;
     if (mode === 'wiki_draft') liveStats.wikiDrafts += 1;
 
-    const safeCheck = validateSafePublicUrl(rawUrl);
-    if (!safeCheck.ok) {
-        pushLiveLog({ mode, url: rawUrl, status: 'blocked', reason: safeCheck.reason });
-        return { ok: false, blocked: true, reason: safeCheck.reason, url: rawUrl };
+    const safeParsed = await validateSafePublicUrl(rawUrl);
+    if (!safeParsed) {
+        pushLiveLog({ mode, url: rawUrl, status: 'blocked', reason: 'unsafe_or_invalid_url' });
+        return { ok: false, blocked: true, reason: 'unsafe_or_invalid_url', url: rawUrl };
     }
-    const targetUrl = safeCheck.url.toString();
+    const targetUrl = safeParsed.toString();
 
     const botEnabled = await isEngineEnabled('webBot');
     if (!botEnabled) {
