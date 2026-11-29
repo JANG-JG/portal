@@ -14,6 +14,7 @@ const {
     getRobotsCacheSize,
     clearRobotsCache
 } = require('./webBotFetcher.service');
+const { getLiveReaderStats } = require('./webBotLiveReader.service');
 const {
     dbRun,
     dbGet,
@@ -349,7 +350,8 @@ async function getWebBotAdminSnapshot() {
         stats,
         seeds,
         recentDocs,
-        recentLogs: recentCrawlLogs
+        recentLogs: recentCrawlLogs,
+        liveReader: getLiveReaderStats()
     };
 }
 

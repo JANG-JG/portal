@@ -11,6 +11,7 @@ const https = require('https');
 const { resolveSmartWidget } = require('./smartWidget.service');
 const { searchAllInternal } = require('./internalSearch.service');
 const { searchExternal, isEngineEnabled, incrementUsage } = require('./externalSearch.service');
+const { enrichBriefingContextWithLiveBody } = require('./webBotLiveReader.service');
 const { OLLAMA_HOST, getBalancedModel, getChatModel } = require('../aiModelRouter.service');
 
 const ipv4HttpsAgent = new https.Agent({ family: 4 });
@@ -475,9 +476,23 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
             cacheSearchContext(userId, q, ctx);
         }
 
-        const publicContext = buildPublicContextText(ctx.smartWidget, ctx.external);
+        const basePublicContext = buildPublicContextText(ctx.smartWidget, ctx.external);
         const internalContext = buildInternalContextText(ctx.internal);
         const internalTotal = Number(ctx.internal?.total || 0);
+
+        const isPrivateTab = INTERNAL_ONLY_TABS.has(String(activeTab || 'all'));
+        const isPrivateQuery = PRIVATE_QUERY_REGEX.test(q) && Boolean(internalContext);
+
+        let publicContext = basePublicContext;
+        if (!isPrivateTab && !isPrivateQuery && ctx.external) {
+            const enrichedBody = await enrichBriefingContextWithLiveBody(q, ctx.external, basePublicContext, {
+                maxUrls: 2,
+                timeoutMs: 1650
+            }).catch(() => '');
+            if (enrichedBody) {
+                publicContext = [basePublicContext, enrichedBody].filter(Boolean).join('\n').slice(0, 2600);
+            }
+        }
 
         if (!publicContext && !internalContext) {
             sendEvent({ token: `'${q}'에 대해 참고할 내부·외부 검색 자료가 충분하지 않습니다.` });
@@ -486,15 +501,13 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
         }
 
         const geminiEnabled = await isEngineEnabled('geminiSummary');
-        const isPrivateTab = INTERNAL_ONLY_TABS.has(String(activeTab || 'all'));
-        const isPrivateQuery = PRIVATE_QUERY_REGEX.test(q) && Boolean(internalContext);
         const canUseCloud = geminiEnabled && hasGeminiKey() && Boolean(publicContext) && !isPrivateTab && !isPrivateQuery;
 
         const localModel = getBalancedModel() || getChatModel() || 'qwen2.5:3b';
         const localContext = (isPrivateTab || isPrivateQuery
             ? [internalContext, publicContext]
             : [publicContext, internalContext]
-        ).filter(Boolean).join('\n\n').slice(0, 1000);
+        ).filter(Boolean).join('\n\n').slice(0, 1800);
 
         if (localContext) {
             let sentMeta = false;

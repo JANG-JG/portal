@@ -7,6 +7,7 @@
 
 const { searchAllInternal } = require('../search/internalSearch.service');
 const { searchExternal } = require('../search/externalSearch.service');
+const { extractUrlsFromText, readUrlForAi } = require('../search/webBotLiveReader.service');
 
 const SMALLTALK_RE = /^(안녕|하이|헬로|반가워|고마워|감사|수고|잘\s*자|굿모닝|굿나잇|응|네|아니|오케이|ok|ㅋㅋ+|ㅎㅎ+)[!?.~\s]*$/i;
 const PURE_GEN_RE = /(파이썬|자바스크립트|typescript|html|css|sql|코드\s*(짜|작성|수정|리팩토링)|번역해|영어로\s*바꿔|문장\s*다듬|시\s*써|소설\s*써)/i;
@@ -142,31 +143,69 @@ function withTimeout(promise, ms) {
 }
 
 async function gatherSearchGrounding({ prompt, user, neededTools = [] }) {
+    const promptUrls = extractUrlsFromText(prompt, 2);
     const plan = shouldRunSearchGrounding(prompt, neededTools);
-    if (!plan.runInternal && !plan.runWeb) {
+    if (!plan.runInternal && !plan.runWeb && promptUrls.length === 0) {
         return { contextText: '', sources: [] };
     }
 
     const preferLocal = LOCAL_INTENT_RE.test(String(prompt || ''));
-    const [internalRes, externalRes] = await Promise.all([
+    const [internalRes, externalRes, urlDocs] = await Promise.all([
         plan.runInternal ? withTimeout(searchAllInternal(plan.query, user).catch(() => null), 2500) : Promise.resolve(null),
-        plan.runWeb ? withTimeout(searchExternal(plan.query, 'all').catch(() => null), 3500) : Promise.resolve(null)
+        plan.runWeb ? withTimeout(searchExternal(plan.query, 'all').catch(() => null), 3500) : Promise.resolve(null),
+        promptUrls.length > 0
+            ? Promise.all(
+                promptUrls.map((u) =>
+                    withTimeout(
+                        readUrlForAi(u, prompt, {
+                            mode: 'ai_url',
+                            maxChars: promptUrls.length > 1 ? 1300 : 2400,
+                            timeoutMs: 2800
+                        }).catch(() => null),
+                        3400
+                    )
+                )
+            )
+            : Promise.resolve([])
     ]);
+
+    const urlBlocks = [];
+    const urlSources = [];
+    for (const doc of (urlDocs || [])) {
+        if (!doc) continue;
+        if (doc.blocked) {
+            urlBlocks.push(`[URL 접근 차단] ${doc.url}: 사내/사설 주소 등 보안 정책으로 열람이 제한되었습니다.`);
+            continue;
+        }
+        if (doc.ok && doc.content) {
+            const label = doc.fallback ? '웹페이지 요약 폴백' : '웹페이지 본문';
+            const notice = doc.fallback && doc.fallbackNotice ? ` (${doc.fallbackNotice})` : '';
+            urlBlocks.push(`[${label}: ${doc.title || doc.url}]${notice}\n${doc.content}`);
+            urlSources.push({
+                kind: 'web',
+                source: doc.fallback ? '요약 폴백' : '웹페이지',
+                title: stripHtmlTags(doc.title || doc.url).slice(0, 65),
+                url: isSafeSourceUrl(doc.finalUrl || doc.url) ? (doc.finalUrl || doc.url) : doc.url
+            });
+        } else if (doc.url) {
+            urlBlocks.push(`[URL 열람 실패] ${doc.url}: ${doc.fallbackNotice || '페이지 본문을 가져올 수 없습니다.'}`);
+        }
+    }
 
     const portalItems = collectInternalItems(internalRes);
     const webItems = collectExternalItems(externalRes, preferLocal);
 
-    const seenUrls = new Set();
+    const seenUrls = new Set(urlSources.map((s) => s.url));
     const merged = [];
     for (const item of [...portalItems, ...webItems]) {
         const key = item.url || item.title;
         if (seenUrls.has(key)) continue;
         seenUrls.add(key);
         merged.push(item);
-        if (merged.length >= 5) break;
+        if (merged.length + urlSources.length >= 5) break;
     }
 
-    if (merged.length === 0) {
+    if (merged.length === 0 && urlBlocks.length === 0) {
         return { contextText: '', sources: [] };
     }
 
@@ -174,9 +213,13 @@ async function gatherSearchGrounding({ prompt, user, neededTools = [] }) {
         const desc = it.snippet && it.snippet !== it.title ? `: ${it.snippet}` : '';
         return `${idx + 1}. [${it.source}] ${it.title}${desc}`;
     });
-    const contextText = lines.join('\n').slice(0, 950);
-    const sources = merged.map(({ kind, source, title, url }) => ({ kind, source, title, url }));
-
+    const combinedText = [...urlBlocks, ...lines].join('\n\n');
+    const maxBudget = urlBlocks.length > 0 ? 2900 : 950;
+    const contextText = combinedText.slice(0, maxBudget);
+    const sources = [
+        ...urlSources,
+        ...merged.map(({ kind, source, title, url }) => ({ kind, source, title, url }))
+    ];
     return { contextText, sources };
 }
 

@@ -286,6 +286,44 @@
                         onToggle: info.onClipToggle
                     })
                 );
+                const wikiBtn = makeEl('button', 'jg-clip-btn', '📚 위키로');
+                wikiBtn.type = 'button';
+                wikiBtn.title = '웹봇으로 본문을 읽어 가족 위키 초안으로 보내기';
+                wikiBtn.addEventListener('click', async (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (wikiBtn.disabled) return;
+                    const prevText = wikiBtn.textContent;
+                    wikiBtn.disabled = true;
+                    wikiBtn.textContent = '⏳ 초안 생성 중';
+                    try {
+                        const res = await fetch('/api/search/clips/wiki-draft', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            credentials: 'include',
+                            body: JSON.stringify({
+                                url: info.url,
+                                title: info.title || '',
+                                snippet: info.desc || '',
+                                issueToken: true
+                            })
+                        });
+                        const data = await res.json();
+                        if (!res.ok || !data.success || !data.draftToken) {
+                            alert(data.message || '위키 초안을 만들지 못했습니다.');
+                            return;
+                        }
+                        const targetUrl = `https://j-jg.cc/go/wiki?path=${encodeURIComponent('/wiki/new?draftToken=' + data.draftToken)}`;
+                        const win = window.open(targetUrl, '_blank', 'noopener');
+                        if (!win) window.location.href = targetUrl;
+                    } catch (_) {
+                        alert('위키 초안 요청 중 통신 오류가 발생했습니다.');
+                    } finally {
+                        wikiBtn.disabled = false;
+                        wikiBtn.textContent = prevText;
+                    }
+                });
+                footer.appendChild(wikiBtn);
             }
             if (info.extraAction && info.extraAction.url) {
                 const subLink = makeEl('a', 'jg-extra-action-link', info.extraAction.label || '바로 열기 ↗');

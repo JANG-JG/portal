@@ -105,7 +105,7 @@
 
         renderSeedsTable(wb.seeds || []);
         renderRecentDocsTable(wb.recentDocs || []);
-        renderCrawlLogs(wb.recentLogs || []);
+        renderCrawlLogs(wb.recentLogs || [], wb.liveReader || null);
     }
 
     function renderSeedsTable(seeds) {
@@ -260,11 +260,28 @@
         });
     }
 
-    function renderCrawlLogs(logs) {
+    function renderCrawlLogs(logs, liveReader = null) {
         const ul = document.getElementById('adminWebBotLogsList');
         if (!ul) return;
         ul.replaceChildren();
-        if (!logs.length) {
+
+        if (liveReader) {
+            const statLi = document.createElement('li');
+            statLi.style.fontWeight = '700';
+            statLi.style.color = '#0f766e';
+            statLi.textContent = `⚡ 즉석 AI 읽기 ${liveReader.liveReads || 0}건 (캐시 히트 ${liveReader.liveCacheHits || 0}건 · 폴백 ${liveReader.liveFallbacks || 0}건 · 위키 초안 ${liveReader.wikiDrafts || 0}건 · 단기캐시 ${liveReader.cacheSize || 0}건)`;
+            ul.appendChild(statLi);
+
+            (liveReader.recentLogs || []).slice(0, 6).forEach((l) => {
+                const li = document.createElement('li');
+                const icon = l.status === 'ok' ? (l.cached ? '⚡' : '🌐') : (l.status === 'fallback' ? '↩️' : '⚠️');
+                const modeLabel = l.mode === 'wiki_draft' ? '위키초안' : (l.mode === 'briefing' ? '검색요약' : 'AI대화');
+                li.textContent = `${icon} [${formatKoTime(l.time)}] [${modeLabel}] ${l.title || l.url}${l.reason ? ` (${l.reason})` : ''}`;
+                ul.appendChild(li);
+            });
+        }
+
+        if (!logs.length && (!liveReader || !(liveReader.recentLogs || []).length)) {
             const li = document.createElement('li');
             li.textContent = '최근 수집 이벤트가 아직 없습니다. (30분 주기로 자동 순회합니다)';
             ul.appendChild(li);

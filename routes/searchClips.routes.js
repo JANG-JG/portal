@@ -9,6 +9,11 @@ const router = express.Router();
 const { authenticateToken } = require('../middleware/auth');
 const { listUserClips, removeUserClip } = require('../services/search/webBotStore.service');
 const { scrapeAndSaveUserClip } = require('../services/search/webBotScheduler.service');
+const {
+    generateWikiDraftFromUrl,
+    savePendingWikiDraft,
+    consumePendingWikiDraft
+} = require('../services/search/wikiDraft.service');
 
 router.get('/', authenticateToken, async (req, res) => {
     const userId = req.user.username || 'admin';
@@ -65,6 +70,50 @@ router.delete('/', authenticateToken, async (req, res) => {
     } catch (_) {
         res.status(500).json({ success: false, message: '보관함 삭제 중 오류가 발생했습니다.' });
     }
+});
+
+router.post('/wiki-draft', authenticateToken, async (req, res) => {
+    const userId = req.user.username || 'admin';
+    const body = req.body || {};
+    const url = String(body.url || '').trim().slice(0, 1000);
+    if (!url || !/^https?:\/\//i.test(url)) {
+        return res.status(400).json({ success: false, message: '올바른 웹문서 주소(http/https)가 필요합니다.' });
+    }
+
+    try {
+        const result = await generateWikiDraftFromUrl({
+            url,
+            titleHint: String(body.title || '').slice(0, 200),
+            snippetHint: String(body.snippet || '').slice(0, 400)
+        });
+        if (!result.ok) {
+            return res.status(result.status || 422).json({
+                success: false,
+                message: result.message || '위키 초안을 생성하지 못했습니다.'
+            });
+        }
+        const draftToken = body.issueToken ? savePendingWikiDraft(userId, result) : null;
+        return res.json({
+            success: true,
+            draftToken,
+            draft: result
+        });
+    } catch (_) {
+        return res.status(500).json({ success: false, message: '위키 초안 생성 중 오류가 발생했습니다.' });
+    }
+});
+
+router.get('/wiki-draft/:token', authenticateToken, (req, res) => {
+    const userId = req.user.username || 'admin';
+    const token = String(req.params.token || '').trim();
+    if (!/^[a-f0-9]{16,48}$/i.test(token)) {
+        return res.status(400).json({ success: false, message: '유효하지 않은 초안 토큰입니다.' });
+    }
+    const draft = consumePendingWikiDraft(token, userId);
+    if (!draft) {
+        return res.status(404).json({ success: false, message: '만료되었거나 찾을 수 없는 위키 초안입니다.' });
+    }
+    return res.json({ success: true, draft });
 });
 
 module.exports = router;
