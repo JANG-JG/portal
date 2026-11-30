@@ -503,7 +503,8 @@ async function loadAssetAiCheckupAdmin() {
                     <p style="font-size:0.78rem; color:#64748b; margin:0.2rem 0 0;">거시점검 누적 ${st.totalCount || 0}회 (성공 ${st.okCount || 0}회 · 평균 ${((st.avgDurationMs || 0) / 1000).toFixed(1)}초) · 종목 AI 캐시 ${sIntel.cachedAiCount || 0}종목 · 타점 감시 ${sIntel.activeAlertCount || 0}종목 · 일별 스냅샷 ${hSnap.snapshotDays || 0}일 (최근 ${escapeHtml(hSnap.latestDate || '-')} · 일봉캐시 ${hSnap.cachedSymbolCount || 0}개) · 목표트래커 ${gTrack.goalsCount || 0}항목 (배당실적캐시 ${gTrack.cachedDividendSymbols || 0}종목)</p>
                 </div>
                 <div style="display:flex; gap:12px; font-size:0.8rem; align-items:center; flex-wrap:wrap;">
-                    <label style="cursor:pointer;"><input type="checkbox" ${cfg.scheduleEnabled ? 'checked' : ''} onchange="toggleAssetAiCheckupSetting('scheduleEnabled', this.checked)"> 하루 2회 자동점검</label>
+                    <label style="cursor:pointer;"><input type="checkbox" ${cfg.scheduleEnabled ? 'checked' : ''} onchange="toggleAssetAiCheckupSetting('scheduleEnabled', this.checked)"> 평일 2회 자동점검</label>
+                    <label style="cursor:pointer;"><input type="checkbox" ${cfg.telegramReportEnabled !== false ? 'checked' : ''} onchange="toggleAssetAiCheckupSetting('telegramReportEnabled', this.checked)"> 정기 텔레그램 리포트</label>
                     <label style="cursor:pointer;"><input type="checkbox" ${cfg.shockAlertEnabled ? 'checked' : ''} onchange="toggleAssetAiCheckupSetting('shockAlertEnabled', this.checked)"> 급변동 알림</label>
                 </div>
             </div>

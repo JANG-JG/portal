@@ -253,6 +253,7 @@ router.get('/ai-checkup', async (req, res) => {
             settings: {
                 stance: settings.stance || 'long_term',
                 scheduleEnabled: settings.schedule_enabled !== 'false',
+                telegramReportEnabled: settings.telegram_report_enabled !== 'false',
                 shockAlertEnabled: settings.shock_alert_enabled !== 'false',
                 geminiModel: settings.gemini_model || '',
                 localModel: settings.local_model || ''
@@ -288,6 +289,9 @@ router.put('/ai-checkup/settings', async (req, res) => {
 
         if (typeof body.scheduleEnabled === 'boolean') {
             await dbRun(upsertSql, ['schedule_enabled', body.scheduleEnabled ? 'true' : 'false']);
+        }
+        if (typeof body.telegramReportEnabled === 'boolean') {
+            await dbRun(upsertSql, ['telegram_report_enabled', body.telegramReportEnabled ? 'true' : 'false']);
         }
         if (typeof body.shockAlertEnabled === 'boolean') {
             await dbRun(upsertSql, ['shock_alert_enabled', body.shockAlertEnabled ? 'true' : 'false']);
