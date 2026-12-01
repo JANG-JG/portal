@@ -113,14 +113,21 @@
                 alertsBox.innerHTML = parts.join('');
             }
 
-            // 3. 오늘의 가족 서비스 KPI
+            // 3. 오늘의 가족 서비스 KPI (오늘 건수 + 누적/최근 활동 일자 함께 표시)
             const k = data.kpis || {};
-            setText('ovKpiUsers', `${k.usersCount ?? 0}명`);
-            setText('ovKpiAi', `${k.aiTodayCount ?? 0}건`);
-            setText('ovKpiBlood', `${k.bloodTodayCount ?? 0}건`);
-            setText('ovKpiNews', `${k.newsTodayCount ?? 0}건`);
-            setText('ovKpiAlbum', `${k.albumTotalCount ?? 0}장`);
-            setText('ovKpiStudy', `${k.studyTodayCount ?? 0}건`);
+            const fmt = (n) => Number(n || 0).toLocaleString('ko-KR');
+            setText('ovKpiUsers', `${fmt(k.usersCount)}명`);
+            setText('ovKpiUsersSub', `오늘 로그인 실패 ${fmt(k.loginFailToday)}건`);
+            setText('ovKpiAi', `${fmt(k.aiTodayCount)}건`);
+            setText('ovKpiAiSub', `누적 ${fmt(k.aiTotalCount)}건${k.aiLatestAt ? ` · 최근 ${k.aiLatestAt}` : ''}`);
+            setText('ovKpiBlood', `${fmt(k.bloodTodayCount)}건`);
+            setText('ovKpiBloodSub', `누적 ${fmt(k.bloodTotalCount)}건${k.bloodLatestAt ? ` · 최근 ${k.bloodLatestAt}` : ''}`);
+            setText('ovKpiNews', `${fmt(k.newsTodayCount)}건`);
+            setText('ovKpiNewsSub', `누적 ${fmt(k.newsTotalCount)}건`);
+            setText('ovKpiAlbum', `${fmt(k.albumTotalCount)}장`);
+            setText('ovKpiAlbumSub', `게시물 ${fmt(k.albumPostsCount)}개`);
+            setText('ovKpiStudy', `${fmt(k.studyTodayCount)}건`);
+            setText('ovKpiStudySub', `누적 ${fmt(k.studyTotalCount)}건${k.studyLatestAt ? ` · 최근 ${k.studyLatestAt}` : ''}`);
         } catch (err) {
             if (checkedEl) checkedEl.textContent = '상태 정보를 불러오지 못했습니다. 새로고침을 눌러주세요.';
         }

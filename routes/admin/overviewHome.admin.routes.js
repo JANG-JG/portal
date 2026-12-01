@@ -136,22 +136,32 @@ router.get('/overview-briefing', async (req, res) => {
             secondaryOnline,
             usersRow,
             bloodTodayRow,
+            bloodTotalRow,
             aiTodayRow,
+            aiTotalRow,
             newsTodayRow,
-            albumRow,
+            newsTotalRow,
+            albumPostsRow,
+            albumImagesRow,
             studyTodayRow,
+            studyTotalRow,
             loginFailRow
         ] = await Promise.all([
             getPm2Summary(),
             getDiskUsagePercent(),
             checkSecondaryReachable(),
             dbGetSafe(db, 'SELECT COUNT(*) AS cnt FROM users'),
-            dbGetSafe(db, 'SELECT COUNT(*) AS cnt FROM records WHERE date(measured_at) = ?', [todayKst]),
-            dbGetSafe(portalDb, 'SELECT COUNT(*) AS cnt FROM ai_audit_logs WHERE date(created_at) = ?', [todayKst]),
-            dbGetSafe(newsDb, 'SELECT COUNT(*) AS cnt FROM articles WHERE date(collected_at) = ?', [todayKst]),
+            dbGetSafe(db, 'SELECT COUNT(*) AS cnt FROM records WHERE systolic IS NOT NULL AND substr(measured_at, 1, 10) = ?', [todayKst]),
+            dbGetSafe(db, 'SELECT COUNT(*) AS cnt, MAX(measured_at) AS latest FROM records WHERE systolic IS NOT NULL'),
+            dbGetSafe(portalDb, 'SELECT COUNT(*) AS cnt FROM ai_audit_logs WHERE substr(created_at, 1, 10) = ?', [todayKst]),
+            dbGetSafe(portalDb, 'SELECT COUNT(*) AS cnt, MAX(created_at) AS latest FROM ai_audit_logs'),
+            dbGetSafe(newsDb, 'SELECT COUNT(*) AS cnt FROM news_articles WHERE date = ? OR substr(published_at, 1, 10) = ?', [todayKst, todayKst]),
+            dbGetSafe(newsDb, 'SELECT COUNT(*) AS cnt FROM news_articles'),
             dbGetSafe(albumDb, 'SELECT COUNT(*) AS cnt FROM photos'),
-            dbGetSafe(portalDb, 'SELECT COUNT(*) AS cnt FROM study_sheets WHERE date(created_at) = ?', [todayKst]),
-            dbGetSafe(db, "SELECT COUNT(*) AS cnt FROM login_logs WHERE status != 'SUCCESS' AND date(attempted_at) = ?", [todayKst])
+            dbGetSafe(albumDb, 'SELECT COUNT(*) AS cnt FROM photo_images'),
+            dbGetSafe(portalDb, 'SELECT COUNT(*) AS cnt FROM study_sheets WHERE substr(created_at, 1, 10) = ?', [todayKst]),
+            dbGetSafe(portalDb, 'SELECT COUNT(*) AS cnt, MAX(created_at) AS latest FROM study_sheets'),
+            dbGetSafe(db, "SELECT COUNT(*) AS cnt FROM login_logs WHERE status != 'SUCCESS' AND substr(attempted_at, 1, 10) = ?", [todayKst])
         ]);
 
         const backupInfo = getLatestBackupInfo();
@@ -223,6 +233,9 @@ router.get('/overview-briefing', async (req, res) => {
             });
         }
 
+        const albumPosts = albumPostsRow ? (albumPostsRow.cnt || 0) : 0;
+        const albumImages = albumImagesRow ? (albumImagesRow.cnt || 0) : 0;
+
         res.json({
             success: true,
             checkedAt: new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }),
@@ -251,10 +264,18 @@ router.get('/overview-briefing', async (req, res) => {
             kpis: {
                 usersCount: usersRow ? (usersRow.cnt || 0) : 0,
                 bloodTodayCount: bloodTodayRow ? (bloodTodayRow.cnt || 0) : 0,
+                bloodTotalCount: bloodTotalRow ? (bloodTotalRow.cnt || 0) : 0,
+                bloodLatestAt: bloodTotalRow && bloodTotalRow.latest ? String(bloodTotalRow.latest).slice(5, 10) : null,
                 aiTodayCount: aiTodayRow ? (aiTodayRow.cnt || 0) : 0,
+                aiTotalCount: aiTotalRow ? (aiTotalRow.cnt || 0) : 0,
+                aiLatestAt: aiTotalRow && aiTotalRow.latest ? String(aiTotalRow.latest).slice(5, 10) : null,
                 newsTodayCount: newsTodayRow ? (newsTodayRow.cnt || 0) : 0,
-                albumTotalCount: albumRow ? (albumRow.cnt || 0) : 0,
+                newsTotalCount: newsTotalRow ? (newsTotalRow.cnt || 0) : 0,
+                albumTotalCount: albumImages > 0 ? albumImages : albumPosts,
+                albumPostsCount: albumPosts,
                 studyTodayCount: studyTodayRow ? (studyTodayRow.cnt || 0) : 0,
+                studyTotalCount: studyTotalRow ? (studyTotalRow.cnt || 0) : 0,
+                studyLatestAt: studyTotalRow && studyTotalRow.latest ? String(studyTotalRow.latest).slice(5, 10) : null,
                 loginFailToday: failCount
             },
             activeNotice,

@@ -44,30 +44,36 @@
                         <h3 style="margin:0; font-size:0.98rem;">📊 오늘의 우리 가족 서비스 현황</h3>
                         <span style="font-size:0.76rem; color:#64748b;">카드를 누르면 해당 관리 메뉴로 바로 이동합니다</span>
                     </div>
-                    <div id="overviewHomeKpiGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:0.65rem;">
+                    <div id="overviewHomeKpiGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:0.65rem;">
                         <button type="button" class="ov-kpi-btn" onclick="switchAdminTabAndSub('tab-security', 'subpane-security-family')" style="text-align:left; padding:0.8rem; border-radius:0.7rem; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer;">
                             <div style="font-size:0.75rem; color:#64748b; font-weight:600;">👨‍👩‍👧‍👦 등록 가족 계정</div>
                             <div id="ovKpiUsers" style="font-size:1.25rem; font-weight:800; color:#0f172a; margin-top:0.2rem;">-</div>
+                            <div id="ovKpiUsersSub" style="font-size:0.71rem; color:#64748b; margin-top:0.15rem;">오늘 로그인 실패 0건</div>
                         </button>
                         <button type="button" class="ov-kpi-btn" onclick="switchAdminTabAndSub('tab-ai', 'subpane-ai-audit')" style="text-align:left; padding:0.8rem; border-radius:0.7rem; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer;">
                             <div style="font-size:0.75rem; color:#64748b; font-weight:600;">🤖 오늘 AI 대화</div>
                             <div id="ovKpiAi" style="font-size:1.25rem; font-weight:800; color:#2563eb; margin-top:0.2rem;">-</div>
+                            <div id="ovKpiAiSub" style="font-size:0.71rem; color:#64748b; margin-top:0.15rem;">누적 -</div>
                         </button>
                         <button type="button" class="ov-kpi-btn" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-records')" style="text-align:left; padding:0.8rem; border-radius:0.7rem; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer;">
                             <div style="font-size:0.75rem; color:#64748b; font-weight:600;">💊 오늘 혈압 측정</div>
                             <div id="ovKpiBlood" style="font-size:1.25rem; font-weight:800; color:#dc2626; margin-top:0.2rem;">-</div>
+                            <div id="ovKpiBloodSub" style="font-size:0.71rem; color:#64748b; margin-top:0.15rem;">누적 -</div>
                         </button>
                         <button type="button" class="ov-kpi-btn" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-articles')" style="text-align:left; padding:0.8rem; border-radius:0.7rem; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer;">
                             <div style="font-size:0.75rem; color:#64748b; font-weight:600;">📰 오늘 수집 뉴스</div>
                             <div id="ovKpiNews" style="font-size:1.25rem; font-weight:800; color:#0284c7; margin-top:0.2rem;">-</div>
+                            <div id="ovKpiNewsSub" style="font-size:0.71rem; color:#64748b; margin-top:0.15rem;">누적 -</div>
                         </button>
                         <button type="button" class="ov-kpi-btn" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-summary')" style="text-align:left; padding:0.8rem; border-radius:0.7rem; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer;">
                             <div style="font-size:0.75rem; color:#64748b; font-weight:600;">📸 누적 가족 사진</div>
                             <div id="ovKpiAlbum" style="font-size:1.25rem; font-weight:800; color:#7c3aed; margin-top:0.2rem;">-</div>
+                            <div id="ovKpiAlbumSub" style="font-size:0.71rem; color:#64748b; margin-top:0.15rem;">게시물 -</div>
                         </button>
                         <button type="button" class="ov-kpi-btn" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-overview')" style="text-align:left; padding:0.8rem; border-radius:0.7rem; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer;">
                             <div style="font-size:0.75rem; color:#64748b; font-weight:600;">🎒 오늘 학습지</div>
                             <div id="ovKpiStudy" style="font-size:1.25rem; font-weight:800; color:#059669; margin-top:0.2rem;">-</div>
+                            <div id="ovKpiStudySub" style="font-size:0.71rem; color:#64748b; margin-top:0.15rem;">누적 -</div>
                         </button>
                     </div>
                 </div>
