@@ -267,9 +267,10 @@ function switchAdminSubTab(subId, btn, shouldScroll = false, slideDirection = nu
         }
     });
 
-    // URL 해시 갱신 (명시적 해시가 있을 때만 갱신)
-    if (history.replaceState && window.location.hash) {
-        history.replaceState(null, '', `#${currentAdminTab}:${subId}`);
+    // 브라우저 히스토리 동기화 (뒤로가기 시 이전 탭 복원)
+    const nextHash = `#${currentAdminTab}:${subId}`;
+    if (!window._adminHistoryLock && history.pushState && window.location.hash !== nextHash) {
+        history.pushState({ tab: currentAdminTab, sub: subId }, '', nextHash);
     }
 
     // 마지막 선택 서브탭 저장
@@ -417,69 +418,63 @@ function switchAdminTab(tabId, btn, targetSubId = null, shouldScroll = true) {
     }
 }
 
-// 14. URL 해시 기반 탭 전환 (명시적 해시가 있을 때만 동작)
-function handleHashTab() {
+// 14. URL 해시·히스토리 기반 탭 전환
+function handleHashTab(stateObj) {
+    const st = stateObj && stateObj.tab ? stateObj : null;
     const rawHash = (window.location.hash || '').substring(1);
-    if (!rawHash) return false;
-
-    const [targetTab, targetSub] = rawHash.split(':');
-    if (targetTab && document.getElementById(targetTab)) {
-        switchAdminTab(targetTab, null, targetSub && targetSub !== 'all' ? targetSub : null, false);
-        return true;
-    }
-    return false;
+    const [hTab, hSub] = rawHash ? rawHash.split(':') : ['', ''];
+    const targetTab = (st && st.tab) || hTab;
+    const targetSub = (st && st.sub) || hSub;
+    if (!targetTab || !document.getElementById(targetTab)) return false;
+    window._adminHistoryLock = true;
+    try { switchAdminTab(targetTab, null, targetSub && targetSub !== 'all' ? targetSub : null, false); }
+    finally { window._adminHistoryLock = false; }
+    return true;
 }
 
 // 전역 window 바인딩
-window.toggleAdminSidebar = toggleAdminSidebar;
-window.toggleSidebarGroup = toggleSidebarGroup;
-window.renderSubTabs = renderSubTabs;
-window.scrollAdminToTop = scrollAdminToTop;
-window.switchAdminSubTab = switchAdminSubTab;
-window.switchAdminTabAndSub = switchAdminTabAndSub;
-window.switchAdminTabAndClose = switchAdminTabAndClose;
-window.updateBottomNavActive = updateBottomNavActive;
-window.switchAdminTab = switchAdminTab;
-window.handleHashTab = handleHashTab;
+Object.assign(window, {
+    toggleAdminSidebar, toggleSidebarGroup, renderSubTabs, scrollAdminToTop,
+    switchAdminSubTab, switchAdminTabAndSub, switchAdminTabAndClose,
+    updateBottomNavActive, switchAdminTab, handleHashTab
+});
 
-// 15. 이벤트 리스너 등록
-window.addEventListener('hashchange', handleHashTab);
+// 15. 이벤트 리스너 등록 (뒤로가기/앞으로가기 시 이전 탭 복원)
+window.addEventListener('popstate', (e) => { handleHashTab(e.state); });
+window.addEventListener('hashchange', () => { handleHashTab(); });
 
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         const modal = document.getElementById('adminPasswordModal');
-        if (modal && modal.style.display === 'flex') {
-            closeAdminPasswordModal();
-        } else {
-            toggleAdminSidebar(false);
-        }
+        if (modal && modal.style.display === 'flex') closeAdminPasswordModal();
+        else toggleAdminSidebar(false);
     }
 });
 
-
-// 17. 초기 로드: 명시적 해시 -> 마지막 저장된 탭 -> 기본 서버 모니터링 순으로 복원
+// 17. 초기 로드: 명시적 해시 -> 마지막 저장된 탭 -> 기본 관제 홈 순으로 복원
 document.addEventListener('DOMContentLoaded', () => {
-    const switchedByHash = handleHashTab();
-    if (!switchedByHash) {
-        let initialTab = 'tab-overview';
-        let initialSub = null;
-        try {
-            const savedTab = localStorage.getItem('admin_last_tab');
-            const savedSub = localStorage.getItem('admin_last_sub');
-            if (savedTab && document.getElementById(savedTab)) {
-                initialTab = savedTab;
-            }
-            if (savedSub && savedSub !== 'all') {
-                initialSub = savedSub;
-            }
-        } catch (e) {}
-        switchAdminTab(initialTab, null, initialSub, false);
+    window._adminHistoryLock = true;
+    try {
+        const switchedByHash = handleHashTab();
+        if (!switchedByHash) {
+            let initialTab = 'tab-overview', initialSub = null;
+            try {
+                const savedTab = localStorage.getItem('admin_last_tab');
+                const savedSub = localStorage.getItem('admin_last_sub');
+                if (savedTab && document.getElementById(savedTab)) initialTab = savedTab;
+                if (savedSub && savedSub !== 'all') initialSub = savedSub;
+            } catch (e) {}
+            switchAdminTab(initialTab, null, initialSub, false);
+        }
+        if (history.replaceState) {
+            history.replaceState({ tab: currentAdminTab, sub: currentAdminSub }, '', `#${currentAdminTab}:${currentAdminSub}`);
+        }
+    } finally {
+        window._adminHistoryLock = false;
     }
 
-    // 이전에 선택했던 서버 탭(주 서버 / 보조 서버) 복원
     try {
-        const savedServer = localStorage.getItem('admin_selected_server_tab');
-        if (savedServer === 'secondary' && typeof window.switchServerTab === 'function') {
+        if (localStorage.getItem('admin_selected_server_tab') === 'secondary' && typeof window.switchServerTab === 'function') {
             window.switchServerTab('secondary');
         }
     } catch (e) {}
