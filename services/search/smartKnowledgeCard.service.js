@@ -22,10 +22,10 @@ const SKIP_WIDGET_TYPES = new Set([
     'personalHealth', 'personalSchedule', 'personalMemo'
 ]);
 const PRIVATE_QUERY_RE = /(내\s*(메모|일정|혈압|약|복약|자산|계좌|앨범)|우리\s*(집|가족|위키|병원)|가족\s*일정)/i;
-const GEMINI_CARD_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const GEMINI_CARD_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
 
 const CATEGORY_META = {
-    person: { badge: '👤 인물 정보', icon: '👤', factHint: '직업, 출생, 소속, 대표작, 학력/수상 중 확인된 4~5개' },
+    person: { badge: '👤 인물 정보', icon: '👤', factHint: '직업/신분, 출생·재위, 소속/왕조, 대표 업적·작품 중 확인된 4~5개' },
     media: { badge: '🎬 작품 · 프로그램 정보', icon: '🎬', factHint: '구분(드라마/예능/영화/도서), 방송사/플랫폼, 방영/개봉, 장르, 주요 출연진/저자 중 4~5개' },
     recipe: { badge: '🍳 레시피 카드', icon: '🍳', factHint: '조리시간, 난이도, 기준 분량, 핵심 재료 요약 등 3~4개 (bullets에 조리 순서 4~5단계)' },
     compare: { badge: '⚖️ 한눈에 비교', icon: '⚖️', factHint: '비교 대상별 핵심 차이(가격대, 성능, 특징, 추천 대상) 4~5개' },
@@ -49,12 +49,12 @@ function detectKnowledgeCategory(query, external) {
     if (/(레시피|만드는\s*법|만들기|요리법|끓이는\s*법|볶는\s*법|황금레시피)/.test(q)) return 'recipe';
     if (/(효능|부작용|성분|복용법|증상|원인|치료법|타이레놀|이부프로펜|아세트아미노펜|감기약|해열제|진통제|항생제)/.test(q)) return 'medicine';
     if (/(드라마|예능|영화|애니|웹툰|방송|프로그램|출연진|몇부작|방영|줄거리|결말|도서|책\s*추천|소설)/.test(q)) return 'media';
-    if (/(프로필|나이|출생|배우|가수|감독|작가|선수|정치인|인물|키|학력|소속사)/.test(q)) return 'person';
+    if (/(프로필|나이|출생|배우|가수|감독|작가|선수|정치인|인물|키|학력|소속사|대왕|왕|황제|장군|위인|선생|대통령)/.test(q)) return 'person';
 
     // 위키백과 요약이나 네이버 백과가 뚜렷할 때 자동 감지
     const wikiText = `${external?.wikipedia?.title || ''} ${external?.wikipedia?.extract || ''}`;
     if (wikiText.length > 40) {
-        if (/(출생|태어났|배우|가수|감독|선수|정치인|작가|기업인|코미디언|방송인)/.test(wikiText)) return 'person';
+        if (/(출생|태어났|배우|가수|감독|선수|정치인|작가|기업인|코미디언|방송인|재위|국왕|대왕|황제|장군|독립운동가|학자|철학자|과학자|왕조)/.test(wikiText)) return 'person';
         if (/(텔레비전|드라마|예능|영화|방영|개봉|감독|출연|연재|소설|만화)/.test(wikiText)) return 'media';
         if (/(의약품|진통제|해열제|질환|질병|증상|바이러스)/.test(wikiText)) return 'medicine';
         return 'concept';
@@ -79,7 +79,8 @@ function buildKnowledgePrompt(query, category, contextText) {
         '당신은 JG 통합 검색의 지식 패널 정리 엔진입니다.',
         '반드시 제공된 검색 자료만을 근거로 자연스러운 한국어 JSON 객체 1개만 출력하세요.',
         '없는 사실이나 수치를 지어내지 말고, 자료에 없는 항목은 생략하세요.',
-        '출력 JSON 스키마: {"title":"제목","subtitle":"짧은 분류/부제","summary":"2~3줄 핵심 요약","facts":[{"label":"항목","value":"값"}],"bullets":["핵심 포인트 또는 단계"]}'
+        'facts의 label과 value를 포함한 모든 텍스트는 반드시 자연스러운 한국어로 작성하세요(영문 키 금지).',
+        '출력 JSON 스키마: {"title":"제목","subtitle":"짧은 분류/부제","summary":"2~3줄 핵심 요약","facts":[{"label":"한국어 항목명","value":"값"}],"bullets":["핵심 포인트 또는 단계"]}'
     ].join(' ');
     const userPrompt = [
         `검색어: "${query}"`,
@@ -151,7 +152,7 @@ function sanitizeCardPayload(parsed, query, category, thumbnail, modelLabel) {
 async function callOllamaJson(systemPrompt, userPrompt) {
     const model = getBalancedModel() || getChatModel() || 'qwen2.5:3b';
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 14000);
+    const timer = setTimeout(() => controller.abort(), 22000);
     try {
         const res = await fetch(`${OLLAMA_HOST}/api/chat`, {
             method: 'POST',
@@ -161,19 +162,24 @@ async function callOllamaJson(systemPrompt, userPrompt) {
                 model,
                 stream: false,
                 format: 'json',
-                options: { temperature: 0.2, num_predict: 420 },
+                keep_alive: '24h',
+                options: { temperature: 0.2, num_ctx: 4096, num_predict: 420 },
                 messages: [
                     { role: 'system', content: systemPrompt },
                     { role: 'user', content: userPrompt }
                 ]
             })
         });
-        if (!res.ok) return { ok: false, model };
+        if (!res.ok) {
+            console.warn(`[KnowledgeCard Ollama] ${model} HTTP ${res.status}`);
+            return { ok: false, model };
+        }
         const data = await res.json();
         const text = data?.message?.content || '';
         const parsed = parseJsonSafe(text);
         return { ok: Boolean(parsed), parsed, model };
-    } catch (_) {
+    } catch (err) {
+        console.warn(`[KnowledgeCard Ollama] ${model} 실패 (폴백 전환):`, err.message);
         return { ok: false, model };
     } finally {
         clearTimeout(timer);
@@ -187,7 +193,7 @@ function callGeminiJson(apiKey, modelName, systemPrompt, userPrompt) {
             contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
             generationConfig: {
                 temperature: 0.2,
-                maxOutputTokens: 480,
+                maxOutputTokens: 1024,
                 responseMimeType: 'application/json'
             }
         });
@@ -196,7 +202,7 @@ function callGeminiJson(apiKey, modelName, systemPrompt, userPrompt) {
             path: `/v1beta/models/${encodeURIComponent(modelName)}:generateContent`,
             method: 'POST',
             agent: ipv4HttpsAgent,
-            timeout: 10000,
+            timeout: 12000,
             headers: {
                 'Content-Type': 'application/json',
                 'x-goog-api-key': apiKey,
@@ -206,7 +212,10 @@ function callGeminiJson(apiKey, modelName, systemPrompt, userPrompt) {
             let body = '';
             res.on('data', (c) => { body += c.toString('utf8'); });
             res.on('end', () => {
-                if (res.statusCode < 200 || res.statusCode >= 300) return resolve({ ok: false });
+                if (res.statusCode < 200 || res.statusCode >= 300) {
+                    console.warn(`[KnowledgeCard Gemini] ${modelName} HTTP ${res.statusCode}`);
+                    return resolve({ ok: false });
+                }
                 try {
                     const json = JSON.parse(body);
                     const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
