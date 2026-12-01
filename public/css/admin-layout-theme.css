@@ -22,21 +22,11 @@
     --adm-sidebar-collapsed-w: 70px;
 }
 
-:root:has(> head > meta[name="color-scheme"][content="dark"]) {
-    color-scheme: dark;
-}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
+:root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
 
-:root:has(> head > meta[name="color-scheme"][content="light"]) {
-    color-scheme: light;
-}
-
-/* ==========================================================================
-   1. 전체 워크스페이스 셸 (PC 고정 좌측 사이드바 + 우측 본문 / 모바일 드로어)
-   ========================================================================== */
-body {
-    background: var(--adm-bg);
-    color: var(--adm-text);
-}
+/* 1. 전체 워크스페이스 셸 (PC 고정 좌측 사이드바 + 우측 본문 / 모바일 드로어) */
+body { background: var(--adm-bg); color: var(--adm-text); }
 
 .admin-shell {
     display: block;
@@ -101,9 +91,28 @@ body {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/* 사이드바 스크롤 시 그룹/라벨 찌그러짐 완전 차단 */
+.admin-sidebar-header,
+.admin-sidebar-search-wrap,
+.admin-sidebar-footer,
+.admin-sidebar-section-label,
+.admin-sidebar-group {
+    flex-shrink: 0;
+}
+
+.admin-sidebar-nav {
+    min-height: 0;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+.admin-sidebar-parent {
+    min-height: 40px;
+}
+
 .admin-sidebar-section-label {
-    margin-top: 0.85rem;
-    margin-bottom: 0.25rem;
+    margin-top: 0.7rem;
+    margin-bottom: 0.15rem;
     padding: 0.25rem 0.65rem;
     font-size: 0.68rem;
     font-weight: 800;
@@ -113,7 +122,7 @@ body {
 }
 
 .admin-sidebar-section-label:first-child {
-    margin-top: 0.2rem;
+    margin-top: 0.1rem;
 }
 
 /* PC 데스크톱(>= 1024px) 고정 좌측 사이드바 */
@@ -211,36 +220,68 @@ body {
     }
 }
 
-/* 컴팩트 상단 헤더 & 활성 메뉴 표시 */
+/* 컴팩트 상단 헤더 & 활성 메뉴 표시 (360px 가로 넘침 완전 차단) */
 .admin-header {
     background: var(--adm-surface);
     border-color: var(--adm-border);
     color: var(--adm-text);
     padding: 0.8rem 1.05rem;
     margin-bottom: 0.7rem;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.admin-header-left {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.admin-header-title {
+    min-width: 0;
+    flex: 1;
+}
+
+.admin-header-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    white-space: normal;
+    gap: 0.35rem 0.45rem;
+    min-width: 0;
 }
 
 .admin-header-title h2 {
     color: var(--adm-text);
-    font-size: 1.12rem;
+    font-size: 1.08rem;
 }
 
 .admin-header-title p {
     color: var(--adm-text-muted);
 }
 
+#dualDaemonOverallBadge {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .admin-active-crumb {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    font-size: 0.76rem;
+    gap: 0.3rem;
+    font-size: 0.74rem;
     font-weight: 700;
     color: var(--adm-accent);
     background: var(--adm-accent-soft);
     border: 1px solid var(--adm-accent-border);
     border-radius: 9999px;
-    padding: 0.16rem 0.58rem;
+    padding: 0.14rem 0.52rem;
     white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* 1단 가로 스크롤 대메뉴 제거 후 서브탭 전용 Sticky 바 */
@@ -411,7 +452,7 @@ body {
     gap: 0.5rem;
 }
 
-/* 모바일(360px~) 최적화 */
+/* 모바일(360px~) 최적화: 버튼 4열 고정 그리드로 다크/라이트 전환 시 레이아웃 불변 보장 */
 @media (max-width: 640px) {
     .admin-main-container {
         padding: 0.6rem 0.65rem 2rem;
@@ -419,6 +460,11 @@ body {
 
     .admin-header {
         padding: 0.7rem 0.75rem;
+        gap: 0.6rem;
+    }
+
+    .admin-header-title h2 {
+        font-size: 1rem;
     }
 
     .admin-header-title p {
@@ -426,9 +472,20 @@ body {
     }
 
     .admin-header-actions {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.35rem;
         width: 100%;
-        justify-content: flex-end;
-        flex-wrap: wrap;
+    }
+
+    .admin-header-actions .btn-admin {
+        width: 100%;
+        justify-content: center;
+        padding: 0.42rem 0.25rem;
+        font-size: 0.74rem;
+        white-space: nowrap;
+        min-width: 0;
+        overflow: hidden;
     }
 
     .admin-quickjump-item-meta {
