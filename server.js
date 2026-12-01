@@ -148,6 +148,7 @@ function assembleAdminHtml() {
         'tab-album.html',
         'tab-wiki.html',
         'tab-study.html',
+        'tab-life.html',
         'tab-modules.html',
         'tab-backup.html',
         'tab-database.html',

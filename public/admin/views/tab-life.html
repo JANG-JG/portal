@@ -1,0 +1,144 @@
+        <!-- 🗓️ 탭: 생활·가족 도구 통합 관제 -->
+        <div id="tab-life" class="tab-pane">
+            <!-- 서브패널 1: 가족 캘린더 · 일정 현황 -->
+            <div id="subpane-life-calendar" class="sub-pane">
+                <div class="admin-card">
+                    <div class="admin-card-header">
+                        <h3>📅 가족 캘린더 · 일정 현황</h3>
+                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                            <a href="/calendar" target="_blank" rel="noopener" class="btn-admin btn-admin-outline btn-admin-sm">📅 캘린더 열기</a>
+                            <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadAdminLifeSummary()">🔄 새로고침</button>
+                        </div>
+                    </div>
+                    <p style="font-size:0.84rem; color:#64748b; margin:0 0 1rem 0;">
+                        🔒 가족 구성원의 개인 일정 내용은 암호화되어 보호되며, 아래 목록에는 <strong>가족 공유 일정과 관리자 본인 일정</strong>만 안전하게 표시됩니다.
+                    </p>
+                    <div class="stat-summary-grid" style="margin-bottom:1.25rem;">
+                        <div class="stat-summary-box">
+                            <span class="label">전체 등록 일정</span>
+                            <span class="value" id="lifeCalTotal">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">가족 공유 일정</span>
+                            <span class="value" id="lifeCalFamily" style="color:#2563eb;">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">다가오는 일정</span>
+                            <span class="value" id="lifeCalUpcoming" style="color:#059669;">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">알림 설정 일정</span>
+                            <span class="value" id="lifeCalNotify" style="color:#d97706;">-</span>
+                        </div>
+                    </div>
+                    <div id="lifeCalByUserBadges" style="display:flex; flex-wrap:wrap; gap:0.45rem; margin-bottom:1rem;"></div>
+                    <div class="admin-table-container admin-table-region" tabindex="0" role="region" aria-labelledby="lifeCalTableTitle">
+                        <h4 id="lifeCalTableTitle" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); margin:0;">다가오는 가족 공유 및 본인 일정</h4>
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>날짜 · 시간</th>
+                                    <th>구분</th>
+                                    <th>일정 제목</th>
+                                    <th>알림</th>
+                                    <th>상태</th>
+                                </tr>
+                            </thead>
+                            <tbody id="lifeCalUpcomingBody">
+                                <tr><td colspan="5" style="text-align:center; padding:1.25rem; color:#64748b;">일정 현황을 불러오는 중...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 서브패널 2: 가족 메모 · 카테고리 통계 -->
+            <div id="subpane-life-memo" class="sub-pane hidden-pane">
+                <div class="admin-card">
+                    <div class="admin-card-header">
+                        <h3>📝 가족 메모 · 카테고리 현황</h3>
+                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                            <a href="/memo" target="_blank" rel="noopener" class="btn-admin btn-admin-outline btn-admin-sm">📝 메모장 열기</a>
+                            <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadAdminLifeSummary()">🔄 새로고침</button>
+                        </div>
+                    </div>
+                    <p style="font-size:0.84rem; color:#64748b; margin:0 0 1rem 0;">
+                        🔒 타 가족의 개인 메모 본문은 열람할 수 없으며, 전체 통계와 <strong>관리자 본인 최근 메모</strong>만 표시됩니다.
+                    </p>
+                    <div class="stat-summary-grid" style="margin-bottom:1.25rem;">
+                        <div class="stat-summary-box">
+                            <span class="label">전체 저장 메모</span>
+                            <span class="value" id="lifeMemoTotal">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">상단 고정 메모</span>
+                            <span class="value" id="lifeMemoPinned" style="color:#d97706;">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">사용 중인 카테고리</span>
+                            <span class="value" id="lifeMemoCatCount" style="color:#2563eb;">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">이용 가족 계정</span>
+                            <span class="value" id="lifeMemoUserCount" style="color:#059669;">-</span>
+                        </div>
+                    </div>
+                    <div id="lifeMemoDistribution" style="display:flex; flex-wrap:wrap; gap:0.45rem; margin-bottom:1rem;"></div>
+                    <div class="admin-table-container admin-table-region" tabindex="0" role="region" aria-labelledby="lifeMemoTableTitle">
+                        <h4 id="lifeMemoTableTitle" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); margin:0;">관리자 본인 최근 메모 목록</h4>
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>고정</th>
+                                    <th>카테고리</th>
+                                    <th>메모 제목</th>
+                                    <th>최근 수정</th>
+                                </tr>
+                            </thead>
+                            <tbody id="lifeMemoMyBody">
+                                <tr><td colspan="4" style="text-align:center; padding:1.25rem; color:#64748b;">메모 현황을 불러오는 중...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 서브패널 3: 유치원 사진 수집기 관제 -->
+            <div id="subpane-life-kindergarten" class="sub-pane hidden-pane">
+                <div class="admin-card">
+                    <div class="admin-card-header">
+                        <h3>🏫 유치원 사진 수집기 상태 및 제어</h3>
+                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                            <a href="/kindergarten" target="_blank" rel="noopener" class="btn-admin btn-admin-outline btn-admin-sm">⚙️ 상세 설정 열기</a>
+                            <button type="button" class="btn-admin btn-admin-primary btn-admin-sm" id="lifeKgRunBtn" onclick="runAdminKindergartenCrawl()">▶️ 지금 수집 실행</button>
+                            <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadAdminLifeSummary()">🔄 새로고침</button>
+                        </div>
+                    </div>
+                    <div class="stat-summary-grid" style="margin-bottom:1.25rem;">
+                        <div class="stat-summary-box">
+                            <span class="label">수집기 상태</span>
+                            <span class="value" id="lifeKgRunState">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">연동 계정</span>
+                            <span class="value" id="lifeKgAccount" style="font-size:0.95rem;">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">대상 게시판</span>
+                            <span class="value" id="lifeKgBoardsCount">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">저장 경로</span>
+                            <span class="value" id="lifeKgSavePath" style="font-size:0.82rem; word-break:break-all;">-</span>
+                        </div>
+                    </div>
+                    <div class="admin-card" style="background:var(--admin-sub-bg, #f8fafc); margin-bottom:0;">
+                        <div class="admin-card-header" style="margin-bottom:0.5rem;">
+                            <h4 style="margin:0; font-size:0.92rem;">📋 최근 수집 실행 로그</h4>
+                            <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadAdminKindergartenHistoryLog()">📜 누적 이력 불러오기</button>
+                        </div>
+                        <pre id="lifeKgLogBox" class="pm2-console" style="max-height:260px;">수집기 상태를 불러오는 중...</pre>
+                    </div>
+                </div>
+            </div>
+        </div>

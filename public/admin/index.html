@@ -110,6 +110,7 @@
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-backup" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-backup')"><span>💾</span> 데이터 백업 &amp; CSV 복구</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-threshold" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-threshold')"><span>⚙️</span> 혈압 위험 기준치 설정</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-records" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-records')"><span>🩸</span> 최근 혈압 측정 기록</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-care" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-care')"><span>💊</span> 약 챙겨먹기 · 병원 · 체온</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-events" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-events')"><span>📋</span> 사진 판독·알림 이력</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-logs" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-logs')"><span>💻</span> 런타임 로그 콘솔</button>
                     </div>
@@ -139,6 +140,7 @@
                     <div class="admin-sidebar-sublist">
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-news" data-sub="subpane-news-collect" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-collect')"><span>🚀</span> 즉시 수집 &amp; DB 현황</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-news" data-sub="subpane-news-articles" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-articles')"><span>📑</span> 최근 수집 기사 (10선)</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-news" data-sub="subpane-news-weather" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-weather')"><span>🌤️</span> 날씨 캐시 · 포털 랭킹</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-news" data-sub="subpane-news-history" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-history')"><span>📋</span> 수집 이력 &amp; 로그 콘솔</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-news" data-sub="subpane-news-ai" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-ai')"><span>🤖</span> AI 요약·속보 관제</button>
                     </div>
@@ -152,6 +154,7 @@
                     </button>
                     <div class="admin-sidebar-sublist">
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-summary" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-summary')"><span>📊</span> 사진첩 통계 &amp; 스토리지</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-storage" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-storage')"><span>💿</span> 외장 SSD · 캐시 · HD 화질</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-photos" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-photos')"><span>🖼️</span> 최근 업로드 사진 관리</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-members" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-members')"><span>👥</span> 가족 구성원 활동 현황</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-ai-logs" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-ai-logs')"><span>🤖</span> AI 사진 분석 이력 &amp; 로그</button>
@@ -189,6 +192,19 @@
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-plaza" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-plaza')"><span>🐾</span> 포켓몬 · 광장 · 상점</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-creative" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-creative')"><span>🎨</span> 색칠 작품 · AI 도안</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-kids" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-kids')"><span>📱</span> 아이 전용 계정 발급</button>
+                    </div>
+                </div>
+
+                <!-- 9-1. 생활·가족 도구 -->
+                <div class="admin-sidebar-group" id="sidebar-group-life">
+                    <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('life', 'tab-life')" title="생활·가족 도구">
+                        <span class="admin-sidebar-parent-left"><span>🗓️</span><span>생활·가족 도구</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
+                    </button>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-life" data-sub="subpane-life-calendar" onclick="switchAdminTabAndSub('tab-life', 'subpane-life-calendar')"><span>📅</span> 가족 캘린더 · 일정</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-life" data-sub="subpane-life-memo" onclick="switchAdminTabAndSub('tab-life', 'subpane-life-memo')"><span>📝</span> 가족 메모 · 통계</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-life" data-sub="subpane-life-kindergarten" onclick="switchAdminTabAndSub('tab-life', 'subpane-life-kindergarten')"><span>🏫</span> 유치원 사진 수집기</button>
                     </div>
                 </div>
 
@@ -338,10 +354,13 @@
     <script src="/js/admin-utils.js"></script>
     <script src="/js/admin-theme.js"></script>
     <script src="/js/admin-quick-jump.js"></script>
+    <script src="/js/admin-tabs-config.js"></script>
     <script src="/js/admin-core.js"></script>
     <script src="/js/admin-overview-home.js"></script>
     <script src="/js/admin-schedulers.js"></script>
     <script src="/js/admin-notice.js"></script>
+    <script src="/js/admin-life.js"></script>
+    <script src="/js/admin-service-extras.js"></script>
     <script src="/js/admin-chart.js"></script>
     <script src="/js/admin-monitor.js"></script>
     <script src="/js/admin-server-alerts.js"></script>

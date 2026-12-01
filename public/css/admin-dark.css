@@ -106,3 +106,15 @@
 [data-admin-theme="dark"] .admin-card [style*="color: #334155"] {
     color: #e2e8f0 !important;
 }
+
+[data-admin-theme="dark"] .badge-admin-chip {
+    background: #1e293b;
+    color: #e2e8f0;
+    border-color: #334155;
+}
+
+[data-admin-theme="dark"] .admin-table-region thead th {
+    background: #0f172a;
+    color: #cbd5e1;
+}
+

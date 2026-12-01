@@ -206,4 +206,65 @@ router.get('/events', (req, res) => {
     });
 });
 
+// 8. 약 챙겨먹기 · 병원 일정 · 아이 체온/해열제 통합 현황 조회
+router.get('/care-summary', (req, res) => {
+    const dbAll = (sql, params = []) => new Promise(r => db.all(sql, params, (e, rows) => r(e ? [] : (rows || []))));
+    const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    Promise.all([
+        dbAll(`SELECT id, user_id, target_label, med_name, dosage_note, med_type,
+                      weekday_times, weekend_times, remain_count, refill_warn_threshold,
+                      is_bp_related, is_active, updated_at
+               FROM health_medications
+               WHERE is_active = 1
+               ORDER BY target_label ASC, id DESC LIMIT 40`),
+        dbAll(`SELECT id, medication_id, user_id, checked_by_user_id, log_date, slot_time, status, taken_at
+               FROM health_medication_logs
+               WHERE log_date = ?
+               ORDER BY taken_at DESC LIMIT 60`, [today]),
+        dbAll(`SELECT id, user_id, target_label, visit_date, hospital_name, department,
+                      next_visit_date, reservation_open_date, prescription_days, notified
+               FROM hospital_visits
+               ORDER BY CASE WHEN next_visit_date IS NOT NULL AND next_visit_date >= ? THEN 0 ELSE 1 END,
+                        next_visit_date ASC, visit_date DESC
+               LIMIT 25`, [today]),
+        dbAll(`SELECT child_label, weight_kg, birth_note, updated_at
+               FROM health_child_profiles
+               ORDER BY child_label ASC`),
+        dbAll(`SELECT id, child_label, fever_temp, drug_subtype, drug_name, dosage_ml,
+                      logged_by_user_id, taken_at, memo
+               FROM health_fever_logs
+               ORDER BY taken_at DESC LIMIT 20`)
+    ]).then(([medications, todayMedLogs, hospitalVisits, childProfiles, feverLogs]) => {
+        const refillWarnings = medications.filter(
+            (m) => m.remain_count !== null && m.remain_count !== undefined &&
+                   Number(m.remain_count) <= Number(m.refill_warn_threshold || 3)
+        ).length;
+        const upcomingHospitals = hospitalVisits.filter(
+            (v) => v.next_visit_date && v.next_visit_date >= today
+        ).length;
+
+        res.json({
+            success: true,
+            today,
+            stats: {
+                activeMeds: medications.length,
+                todayTakenCount: todayMedLogs.filter(l => l.status === 'taken').length,
+                refillWarnings,
+                upcomingHospitals,
+                childCount: childProfiles.length,
+                recentFeverCount: feverLogs.length
+            },
+            medications,
+            todayMedLogs,
+            hospitalVisits,
+            childProfiles,
+            feverLogs
+        });
+    }).catch((err) => {
+        console.error('[admin/blood/care-summary] 조회 실패:', err.message);
+        res.status(500).json({ success: false, message: '약 챙겨먹기·병원·아이 체온 현황을 불러오지 못했습니다.' });
+    });
+});
+
 module.exports = router;

@@ -335,4 +335,70 @@
                     </div>
                 </div>
             </div>
+
+            <!-- 서브패널 5: 날씨 캐시 · 포털 랭킹 현황 -->
+            <div id="subpane-news-weather" class="sub-pane hidden-pane">
+                <div class="admin-card">
+                    <div class="admin-card-header">
+                        <h3>🌤️ 날씨 캐시 신선도 · 포털 랭킹 현황</h3>
+                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                            <button type="button" id="newsWeatherRefreshBtn" class="btn-admin btn-admin-primary btn-admin-sm" onclick="triggerNewsWeatherRefresh()">⚡ 날씨 즉시 갱신</button>
+                            <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadNewsWeatherOverview()">🔄 새로고침</button>
+                        </div>
+                    </div>
+                    <div class="stat-summary-grid" style="margin-bottom:1.25rem;">
+                        <div class="stat-summary-box">
+                            <span class="label">날씨 스냅샷 수</span>
+                            <span class="value" id="newsWeatherCacheCount">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">최근 날씨 갱신</span>
+                            <span class="value" id="newsWeatherLatestAt" style="font-size:0.95rem;">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">포털 랭킹 누적</span>
+                            <span class="value" id="newsRankingTotal" style="color:#2563eb;">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">속보 발송 누적</span>
+                            <span class="value" id="newsBreakingHistoryCount" style="color:#d97706;">-</span>
+                        </div>
+                    </div>
+
+                    <h4 style="margin:0 0 0.5rem 0; font-size:0.95rem;">🌤️ 최근 저장된 기상청 날씨 캐시</h4>
+                    <div class="admin-table-container admin-table-region" tabindex="0" role="region" aria-label="기상청 날씨 캐시" style="margin-bottom:1.25rem;">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>지역</th>
+                                    <th>기준일</th>
+                                    <th>기온</th>
+                                    <th>날씨 상태</th>
+                                    <th>갱신 시각</th>
+                                </tr>
+                            </thead>
+                            <tbody id="newsWeatherCacheBody">
+                                <tr><td colspan="5" style="text-align:center; padding:1rem; color:#64748b;">날씨 캐시를 불러오는 중...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h4 style="margin:0 0 0.5rem 0; font-size:0.95rem;">🏆 최근 수집 포털 실시간 랭킹</h4>
+                    <div class="admin-table-container admin-table-region" tabindex="0" role="region" aria-label="포털 실시간 랭킹">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>포털 · 순위</th>
+                                    <th>기사 제목</th>
+                                    <th>언론사</th>
+                                    <th>수집 시각</th>
+                                </tr>
+                            </thead>
+                            <tbody id="newsPortalRankingBody">
+                                <tr><td colspan="4" style="text-align:center; padding:1rem; color:#64748b;">랭킹 정보를 불러오는 중...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>

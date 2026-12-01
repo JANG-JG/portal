@@ -269,4 +269,86 @@
                     </div>
                 </div>
             </div>
+
+            <!-- 서브패널 6: 약 챙겨먹기 · 병원 일정 · 아이 체온/해열제 현황 -->
+            <div id="subpane-blood-care" class="sub-pane hidden-pane">
+                <div class="admin-card">
+                    <div class="admin-card-header">
+                        <h3>💊 약 챙겨먹기 · 병원 일정 · 아이 체온 현황</h3>
+                        <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadBloodCareSummary()">🔄 새로고침</button>
+                    </div>
+                    <div class="stat-summary-grid" style="margin-bottom:1.25rem;">
+                        <div class="stat-summary-box">
+                            <span class="label">등록된 복약 일정</span>
+                            <span class="value" id="bloodCareActiveMeds">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">오늘 약 복용 완료</span>
+                            <span class="value" id="bloodCareTodayTaken" style="color:#059669;">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">잔여량 부족 주의</span>
+                            <span class="value" id="bloodCareRefillWarn" style="color:#d97706;">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">예정 병원 일정</span>
+                            <span class="value" id="bloodCareUpcomingHosp" style="color:#2563eb;">-</span>
+                        </div>
+                    </div>
+
+                    <h4 style="margin:0 0 0.5rem 0; font-size:0.95rem;">💊 약 챙겨먹기 현황</h4>
+                    <div class="admin-table-container admin-table-region" tabindex="0" role="region" aria-label="약 챙겨먹기 현황" style="margin-bottom:1.25rem;">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>대상</th>
+                                    <th>약 이름</th>
+                                    <th>복용 메모</th>
+                                    <th>남은 약</th>
+                                    <th>오늘 복용</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bloodCareMedsBody">
+                                <tr><td colspan="5" style="text-align:center; padding:1rem; color:#64748b;">복약 현황을 불러오는 중...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h4 style="margin:0 0 0.5rem 0; font-size:0.95rem;">🏥 병원 진료 일정</h4>
+                    <div class="admin-table-container admin-table-region" tabindex="0" role="region" aria-label="병원 진료 일정" style="margin-bottom:1.25rem;">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>대상</th>
+                                    <th>병원 · 진료과</th>
+                                    <th>최근 진료일</th>
+                                    <th>다음 방문 예정</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bloodCareHospBody">
+                                <tr><td colspan="4" style="text-align:center; padding:1rem; color:#64748b;">병원 일정을 불러오는 중...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h4 style="margin:0 0 0.5rem 0; font-size:0.95rem;">🌡️ 아이 체중 프로필 &amp; 최근 체온·해열제 기록</h4>
+                    <div id="bloodCareChildBadges" style="display:flex; flex-wrap:wrap; gap:0.45rem; margin-bottom:0.75rem;"></div>
+                    <div class="admin-table-container admin-table-region" tabindex="0" role="region" aria-label="아이 체온 및 해열제 기록">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>기록 시각</th>
+                                    <th>아이</th>
+                                    <th>체온</th>
+                                    <th>해열제 · 용량</th>
+                                    <th>메모</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bloodCareFeverBody">
+                                <tr><td colspan="5" style="text-align:center; padding:1rem; color:#64748b;">체온 기록을 불러오는 중...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>

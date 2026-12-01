@@ -270,4 +270,66 @@ router.get('/ai-logs', (req, res) => {
     });
 });
 
+/**
+ * 7. 외장 SSD · 로컬 핫 캐시 · HD 화질 백필 상태 조회 (family-album :3005 연동)
+ * GET /api/admin/album/storage-status
+ */
+router.get('/storage-status', async (req, res) => {
+    const albumBase = process.env.ALBUM_INTERNAL_URL || 'http://127.0.0.1:3005';
+    try {
+        const resp = await fetch(`${albumBase}/api/photos/admin/storage`, {
+            method: 'GET',
+            headers: req.headers.cookie ? { cookie: req.headers.cookie } : {},
+            signal: AbortSignal.timeout(3500)
+        });
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data || !data.success) {
+            return res.json({
+                success: true,
+                albumReachable: false,
+                message: (data && data.message) || `사진첩 스토리지 응답 오류 (HTTP ${resp.status})`
+            });
+        }
+        return res.json({
+            success: true,
+            albumReachable: true,
+            ...data
+        });
+    } catch (err) {
+        return res.json({
+            success: true,
+            albumReachable: false,
+            message: '가족 사진첩 서버(3005) 또는 외장 SSD 상태 응답이 지연되고 있습니다.'
+        });
+    }
+});
+
+/**
+ * 8. 누락된 고화질(_hd.webp) 일괄 백그라운드 생성 실행
+ * POST /api/admin/album/prewarm-hd
+ */
+router.post('/prewarm-hd', async (req, res) => {
+    const albumBase = process.env.ALBUM_INTERNAL_URL || 'http://127.0.0.1:3005';
+    try {
+        const resp = await fetch(`${albumBase}/api/photos/admin/storage/prewarm-hd`, {
+            method: 'POST',
+            headers: req.headers.cookie ? { cookie: req.headers.cookie } : {},
+            signal: AbortSignal.timeout(5000)
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+            return res.status(502).json({
+                success: false,
+                message: data.message || `HD 화질 생성 요청 오류 (HTTP ${resp.status})`
+            });
+        }
+        return res.json(data);
+    } catch (err) {
+        return res.status(502).json({
+            success: false,
+            message: '가족 사진첩 서버(3005)에 연결할 수 없어 HD 생성을 시작하지 못했습니다.'
+        });
+    }
+});
+
 module.exports = router;

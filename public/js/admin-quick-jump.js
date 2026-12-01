@@ -15,6 +15,7 @@
         'tab-album': { label: '가족 사진첩', section: '우리 가족 서비스', icon: '📸', keywords: '사진 앨범 스토리지 ssd 캐시 구성원 ai 분석' },
         'tab-wiki': { label: '가족 위키', section: '우리 가족 서비스', icon: '📖', keywords: '위키 퀵카드 루틴 할일 dday 소모품 와이파이 wifi 의료 문서' },
         'tab-study': { label: '아이 학습실', section: '우리 가족 서비스', icon: '🎒', keywords: '학습지 아이 태블릿 도장 오답 미션 포켓몬 광장 색칠 계정' },
+        'tab-life': { label: '생활·가족 도구', section: '우리 가족 서비스', icon: '🗓️', keywords: '캘린더 일정 알림 메모 장보기 유치원 사진 수집기' },
         'tab-modules': { label: '서비스·위젯 관리', section: '데이터 & 보안', icon: '🧩', keywords: '모듈 플러그인 위젯 배치 대시보드 공지 배너' },
         'tab-backup': { label: '통합 백업 센터', section: '데이터 & 보안', icon: '💾', keywords: '백업 zip 정기백업 db 복원 로그' },
         'tab-database': { label: '데이터베이스', section: '데이터 & 보안', icon: '🗄️', keywords: 'sqlite db 테이블 sql 쿼리 콘솔 스키마 브라우징' },

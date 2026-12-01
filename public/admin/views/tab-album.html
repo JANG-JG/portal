@@ -244,6 +244,40 @@
                     </div>
                 </div>
             </div>
+
+            <!-- 서브패널 6: 외장 SSD · 로컬 핫 캐시 · HD 화질 백필 -->
+            <div id="subpane-album-storage" class="sub-pane hidden-pane">
+                <div class="admin-card">
+                    <div class="admin-card-header">
+                        <h3>💿 외장 SSD · 로컬 캐시 · HD 화질 관제</h3>
+                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                            <button type="button" id="albumHdBackfillBtn" class="btn-admin btn-admin-primary btn-admin-sm" onclick="triggerAlbumHdBackfill()">✨ 누락 HD 일괄 생성</button>
+                            <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadAlbumStorageStatus()">🔄 새로고침</button>
+                        </div>
+                    </div>
+                    <div class="stat-summary-grid" style="margin-bottom:1rem;">
+                        <div class="stat-summary-box">
+                            <span class="label">HP15 외장 SSD 연결</span>
+                            <span class="value" id="albumSsdStatus" style="font-size:1rem;">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">로컬 핫 캐시 사용량</span>
+                            <span class="value" id="albumCacheUsage" style="font-size:1rem;">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">HD 화질 준비 현황</span>
+                            <span class="value" id="albumHdProgress" style="font-size:1rem; color:#2563eb;">-</span>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="label">로컬 대기 원본</span>
+                            <span class="value" id="albumPendingOriginals" style="font-size:1rem;">-</span>
+                        </div>
+                    </div>
+                    <p id="albumStorageNotice" style="font-size:0.84rem; color:#64748b; margin:0; padding:0.75rem 1rem; border-radius:0.65rem; background:var(--admin-sub-bg, #f8fafc); border:1px solid var(--admin-border, #e2e8f0);">
+                        스토리지 상태를 확인하는 중...
+                    </p>
+                </div>
+            </div>
         </div>
 
         <!-- AI 분석 상세 모달 -->
