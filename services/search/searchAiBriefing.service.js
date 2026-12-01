@@ -24,7 +24,7 @@ const searchContextCache = new Map();
 const publicSummaryCache = new Map();
 
 const GEMINI_SUMMARY_MODELS = [
-    'gemini-3.1-flash-lite',
+    'gemini-4-hydrogen',
     'gemini-3.5-flash-lite',
     'gemini-3.8-flash'
 ];
@@ -196,13 +196,17 @@ function streamGeminiModelSse(apiKey, modelName, systemPrompt, userPrompt, signa
     return new Promise((resolve, reject) => {
         if (signal.aborted) return reject(new Error('ABORTED'));
 
+        const generationConfig = {
+            temperature: 0.3,
+            maxOutputTokens: 450
+        };
+        if (modelName.startsWith('gemini-4')) {
+            generationConfig.thinkingConfig = { thinkingLevel: 'low' };
+        }
         const payload = JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            generationConfig: {
-                temperature: 0.3,
-                maxOutputTokens: 450
-            }
+            generationConfig
         });
 
         const urlPath = `/v1beta/models/${encodeURIComponent(modelName)}:streamGenerateContent?alt=sse`;

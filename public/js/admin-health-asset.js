@@ -432,7 +432,13 @@ async function loadAssetAiCheckupAdmin() {
 
         const st = data.stats || {};
         const cfg = data.settings || {};
-        const geminiModels = data.supportedGeminiModels || ['gemini-3.1-flash-lite'];
+        const geminiModels = data.supportedGeminiModels || ['gemini-4-hydrogen'];
+        const geminiLabelMap = {
+            'gemini-4-hydrogen': '🚀 Gemini 4 Hydrogen (무료 티어 · 최신 권장)',
+            'gemini-3.5-flash-lite': '⚡ Gemini 3.5 Flash-Lite (초고속 경량 백업)',
+            'gemini-3.8-flash': '🧠 Gemini 3.8 Flash (레거시 플래시)',
+            'gemini-4-neon': '💎 Gemini 4 Neon (유료 티어 고성능)'
+        };
         const localModels = data.localModels || ['exaone4:opt', 'exaone3.5:7.8b'];
         const rows = (data.reports || []).slice(0, 10).map((r) => {
             const tr = r.trace || {};
@@ -476,7 +482,7 @@ async function loadAssetAiCheckupAdmin() {
 
         const geminiOpts = [
             `<option value="">기본 자동 선택 (${escapeHtml(geminiModels[0])})</option>`,
-            ...geminiModels.map((m) => `<option value="${escapeHtml(m)}" ${cfg.geminiModel === m ? 'selected' : ''}>${escapeHtml(m)}</option>`)
+            ...geminiModels.map((m) => `<option value="${escapeHtml(m)}" ${cfg.geminiModel === m ? 'selected' : ''}>${escapeHtml(geminiLabelMap[m] || m)}</option>`)
         ].join('');
 
         const localOpts = [

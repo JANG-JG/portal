@@ -244,10 +244,10 @@ router.get('/ai-checkup', async (req, res) => {
                 cachedDividendSymbols: divYieldRow?.cached_div_count || 0
             },
             supportedGeminiModels: [
-                'gemini-3.1-flash-lite',
+                'gemini-4-hydrogen',
                 'gemini-3.5-flash-lite',
-                'gemini-3.0-flash',
-                'gemini-2.5-flash'
+                'gemini-3.8-flash',
+                'gemini-4-neon'
             ],
             localModels,
             settings: {
@@ -255,7 +255,9 @@ router.get('/ai-checkup', async (req, res) => {
                 scheduleEnabled: settings.schedule_enabled !== 'false',
                 telegramReportEnabled: settings.telegram_report_enabled !== 'false',
                 shockAlertEnabled: settings.shock_alert_enabled !== 'false',
-                geminiModel: settings.gemini_model || '',
+                geminiModel: ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-neon'].includes(settings.gemini_model)
+                    ? settings.gemini_model
+                    : '',
                 localModel: settings.local_model || ''
             },
             reports

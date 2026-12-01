@@ -34,7 +34,8 @@ router.get('/stats', async (req, res) => {
         }
 
         const modelRow = await new Promise(r => newsDb.get("SELECT value FROM system_settings WHERE key = 'news_ai_summary_model'", (e, row) => r(row || null)));
-        const summaryModel = (modelRow && modelRow.value) ? modelRow.value.trim() : 'gemini-3.1-flash-lite';
+        const rawSummaryModel = (modelRow && modelRow.value) ? modelRow.value.trim() : '';
+        const summaryModel = ALLOWED_SUMMARY_MODELS.some(m => m.id === rawSummaryModel) ? rawSummaryModel : 'gemini-4-hydrogen';
 
         let dbSizeKb = 0;
         try {
@@ -139,18 +140,23 @@ router.post('/exclude-keywords', (req, res) => {
 
 // 3-1. 뉴스 AI 요약 모델 조회 및 설정 API
 const ALLOWED_SUMMARY_MODELS = [
-    { id: 'gemini-3.1-flash-lite', name: 'Gemini 3.1 Flash-Lite (초경량 · 최저비용 권장)', desc: '구글 최저비용 초고속 요약 모델' },
-    { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite (요약 특화 경량)', desc: '문맥 이해력 강화 차세대 경량 모델' },
-    { id: 'gemini-3.0-flash', name: 'Gemini 3 Flash (고성능 표준)', desc: '심층 문맥 이해 및 고품질 요약' },
-    { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash (최신 플래그십 플래시)', desc: '최고 성능의 최신 범용 플래시 모델' }
+    { id: 'gemini-4-hydrogen', name: '🚀 Gemini 4 Hydrogen (무료 티어 · 최신 권장)', desc: '최신 무료 티어 권장 모델' },
+    { id: 'gemini-3.5-flash-lite', name: '⚡ Gemini 3.5 Flash-Lite (초고속 경량 백업)', desc: '초고속 경량 백업 모델' },
+    { id: 'gemini-3.8-flash', name: '🧠 Gemini 3.8 Flash (레거시 플래시)', desc: '레거시 범용 플래시 모델' },
+    { id: 'gemini-4-neon', name: '💎 Gemini 4 Neon (유료 티어 고성능)', desc: '유료 티어 고성능 모델' }
 ];
 
 router.get('/summary-model', async (req, res) => {
     try {
-        let currentModel = 'gemini-3.1-flash-lite';
+        let currentModel = 'gemini-4-hydrogen';
         if (newsDb) {
             const row = await new Promise(r => newsDb.get("SELECT value FROM system_settings WHERE key = 'news_ai_summary_model'", (e, rRow) => r(rRow || null)));
-            if (row && row.value) currentModel = row.value.trim();
+            if (row && row.value) {
+                const candidate = row.value.trim();
+                if (ALLOWED_SUMMARY_MODELS.some(m => m.id === candidate)) {
+                    currentModel = candidate;
+                }
+            }
         }
         res.json({ success: true, currentModel, supportedModels: ALLOWED_SUMMARY_MODELS });
     } catch (e) {
