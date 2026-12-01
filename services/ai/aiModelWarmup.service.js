@@ -6,12 +6,14 @@
  */
 
 const { portalDb } = require('../db');
+const { getAiConfig } = require('../aiConfig.service');
 const { OLLAMA_HOST, getBalancedModel, getChatModel } = require('../aiModelRouter.service');
 
 const WARMUP_INTERVAL_MS = 10 * 60 * 1000; // 10분마다 VRAM 상주 상태 점검
-const IDLE_GUARD_SEC = 180; // 최근 3분 이내 다른 모델 사용 중이면 교체 방해 안 함
-const SINGLE_MODEL_MAX_MB = 3600; // 4GB VRAM 단일 모델 파일 크기 상한
-const DUAL_MODELS_MAX_MB = 2950; // 2개 동시 상주 시 파일 크기 합계 상한 (KV 캐시 여유 확보)
+const IDLE_GUARD_SEC = 300; // 최근 5분 이내 4B/비전 모델 사용 중이면 자동 복구 대기 (keep_alive 5m 동기화)
+const CO_RESIDENT_MODEL_MAX_MB = 2200; // 상시 프리워밍은 2개 동시 상주 가능한 주력 모델(gemma3:1b, qwen2.5:3b, exaone4:opt)로 한정
+const DUAL_MODELS_MAX_MB = 2950; // 2개 동시 상주 시 파일 크기 합계 상한 (4GB VRAM + q8_0 기준)
+const DEFAULT_WARMUP_NUM_CTX = 4096;
 const CONFIG_KEY_ENABLED = 'autoWarmupEnabled';
 
 let warmupTimer = null;
@@ -191,7 +193,7 @@ function selectWarmupTargets(installedModels, usageStats) {
     const candidates = candidateNames
         .map(name => findInstalled(name))
         .filter(Boolean)
-        .filter(m => m.sizeMb > 0 && m.sizeMb <= SINGLE_MODEL_MAX_MB);
+        .filter(m => m.sizeMb > 0 && m.sizeMb <= CO_RESIDENT_MODEL_MAX_MB);
 
     if (candidates.length === 0) return [];
 
@@ -208,10 +210,27 @@ function selectWarmupTargets(installedModels, usageStats) {
     return targets;
 }
 
+function resolveWarmupNumCtx(modelName) {
+    try {
+        const cfg = getAiConfig() || {};
+        if (isSameModel(modelName, getChatModel())) {
+            const c = parseInt(cfg.chatNumCtx, 10);
+            if (!isNaN(c) && c >= 2048) return c;
+        }
+        if (isSameModel(modelName, getBalancedModel())) {
+            const b = parseInt(cfg.balancedNumCtx, 10);
+            if (!isNaN(b) && b >= 2048) return b;
+        }
+    } catch (_) {}
+    if (/gemma3:4b/i.test(String(modelName || ''))) return 2048;
+    return DEFAULT_WARMUP_NUM_CTX;
+}
+
 /**
- * 🔥 단일 모델 빈 프롬프트 워밍업 (토큰 생성 없이 VRAM 적재)
+ * 🔥 단일 모델 빈 프롬프트 워밍업 (토큰 생성 없이 VRAM 적재, 실호출과 동일한 num_ctx 지정)
  */
 async function warmSingleModel(modelName) {
+    const numCtx = resolveWarmupNumCtx(modelName);
     const res = await fetch(new URL('/api/generate', OLLAMA_HOST), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -219,7 +238,8 @@ async function warmSingleModel(modelName) {
             model: modelName,
             prompt: '',
             stream: false,
-            keep_alive: '24h'
+            keep_alive: '24h',
+            options: { num_ctx: numCtx }
         }),
         signal: AbortSignal.timeout(90000)
     });
@@ -345,7 +365,7 @@ async function getWarmupDashboardStatus() {
     return {
         enabled,
         inProgress: warmupInProgress,
-        vramBudgetDesc: `단일 ${SINGLE_MODEL_MAX_MB}MB 이하 / 2개 동시 ${DUAL_MODELS_MAX_MB}MB 이하`,
+        vramBudgetDesc: `상시 공존 후보 ${CO_RESIDENT_MODEL_MAX_MB}MB 이하 / 2개 동시 ${DUAL_MODELS_MAX_MB}MB 이하 (4B 모델은 5분 온디맨드)`,
         usageStats,
         recommendedTargets: targets,
         loadedModels: inventory.loaded,

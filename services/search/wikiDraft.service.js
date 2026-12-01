@@ -147,7 +147,8 @@ async function callLocalOllamaForWikiDraft({ title, url, content }) {
             body: JSON.stringify({
                 model,
                 stream: false,
-                options: { temperature: 0.25, num_predict: 1100 },
+                keep_alive: '24h',
+                options: { temperature: 0.25, num_predict: 1100, num_ctx: 4096 },
                 messages: [
                     { role: 'system', content: systemPrompt },
                     { role: 'user', content: userPrompt }

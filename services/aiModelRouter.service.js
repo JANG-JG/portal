@@ -16,12 +16,12 @@ const OLLAMA_HOST = (process.env.OLLAMA_HOST || '').trim() || 'http://localhost:
 const LEGACY_MODEL = (process.env.OLLAMA_MODEL || '').trim();
 const CHAT_MODEL = (process.env.OLLAMA_CHAT_MODEL || '').trim() || 'gemma3:1b';
 const BALANCED_MODEL = (process.env.OLLAMA_BALANCED_MODEL || '').trim() || 'qwen2.5:3b';
-const REASONING_MODEL = (process.env.OLLAMA_REASONING_MODEL || '').trim() || LEGACY_MODEL || 'exaone4:opt';
+const REASONING_MODEL = (process.env.OLLAMA_REASONING_MODEL || '').trim() || LEGACY_MODEL || 'qwen3:4b';
 
-// 상주 시간: 24시간 VRAM 상주
+// 상주 시간: 주력 2개(대화/균형)는 24시간 동시 상주, 4B 심층 추론 모델은 5분 후 자동 반납
 const CHAT_KEEP_ALIVE = '24h';
 const BALANCED_KEEP_ALIVE = '24h';
-const REASONING_KEEP_ALIVE = '24h';
+const REASONING_KEEP_ALIVE = '5m';
 
 // 컨텍스트 창 기본값: 4096 (VRAM 최적화 및 쾌속 응답)
 const DEFAULT_NUM_CTX = 4096;
@@ -29,22 +29,18 @@ const CHAT_NUM_CTX = parseInt(process.env.OLLAMA_CHAT_NUM_CTX || '', 10) || DEFA
 const BALANCED_NUM_CTX = parseInt(process.env.OLLAMA_BALANCED_NUM_CTX || '', 10) || DEFAULT_NUM_CTX;
 const REASONING_NUM_CTX = parseInt(process.env.OLLAMA_REASONING_NUM_CTX || '', 10) || DEFAULT_NUM_CTX;
 
-// 추론이 필요한 질문 패턴 (원인/분석/비교/계산/계획/판단/영향 등)
+// 심층 추론(4B 단독 전환)이 꼭 필요한 복합 분석·비교·설계 요청 패턴
 const REASONING_REGEX = new RegExp([
-    '왜\\s', '왜요', '왜$', '이유', '원인', '근거',
-    '분석', '비교', '차이(점)?', '장단점', '장점.*단점', '어느\\s*(게|것이|쪽)', '뭐가\\s*(더|나아)',
-    '영향', '효과', '파급', '상관관계', '인과관계', '결과',
-    '계산', '얼마(나|인지)?\\s*(들|될|되|나와)', '몇\\s*(퍼센트|%|배)', '평균', '추세', '추이', '증가', '감소',
-    '추론', '판단', '예측', '전망', '시나리오', '진단',
-    '계획\\s*(세워|짜)', '일정\\s*짜', '전략', '방안', '해결\\s*(방법|책)', '어떻게', '어떨까', '어떠할',
-    '단계별', '자세히', '깊게', '꼼꼼히', '논리', '설명해\\s*(줘|주세요|봐)', '풀어\\s*(줘|주세요)',
-    '코드', '스크립트', '수식', '증명'
+    '심층\\s*분석', '비교\\s*분석', '장단점\\s*비교', '장점.*단점',
+    '원인\\s*분석', '인과관계', '상관관계', '시나리오',
+    '전략\\s*(세워|짜|수립)', '장기\\s*계획', '단계별로\\s*자세히', '깊게\\s*분석',
+    '수식\\s*증명', '코드\\s*(리뷰|분석|설계)'
 ].join('|'), 'i');
 
-// 짧은 인사/잡담은 무조건 대화 모델
-const SMALLTALK_REGEX = /^(안녕|하이|ㅎㅇ|고마워|감사|ㅋㅋ|ㅎㅎ|좋아|굿|오케이|ok|네|응|그래)[\s!.~?ㅋㅎ]*$/i;
+// 짧은 인사/잡담은 무조건 상주 경량 대화 모델(gemma3:1b)로 즉시 응답
+const SMALLTALK_REGEX = /^(안녕|안녕하세요|하이|ㅎㅇ|고마워|고맙습니다|감사|감사합니다|ㅋㅋ+|ㅎㅎ+|좋아|굿|오케이|ok|네|응|그래|수고했어|잘자)[\s!.~?ㅋㅎ]*$/i;
 
-const LONG_PROMPT_THRESHOLD = 220; // 긴 질문은 추론 모델로
+const LONG_PROMPT_THRESHOLD = 350; // 장문 복합 질문은 심층 추론 모델로
 
 // 관리자 페이지(DB ai_config) 설정 우선, 비어 있으면 .env 값 사용 → 재시작 없이 즉시 반영
 const { getAiConfig } = require('./aiConfig.service');
@@ -114,10 +110,13 @@ function selectChatModel(prompt = '', preference = 'auto') {
     if (preference === 'balanced') return balanced;
     if (preference === 'reasoning') return reasoning;
 
+    if (SMALLTALK_REGEX.test(text)) {
+        return chat;
+    }
     if (REASONING_REGEX.test(text) || text.length >= LONG_PROMPT_THRESHOLD) {
         return reasoning;
     }
-    // 스마트 자동 모드에서는 상주 모델(qwen2.5:3b) 중심으로 통일해 모델 전환 지연(30~50초) 방지
+    // 스마트 자동 모드에서는 상주 모델(qwen2.5:3b) 중심으로 통일해 모델 전환 지연 방지
     return balanced;
 }
 
