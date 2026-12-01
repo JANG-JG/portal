@@ -214,7 +214,7 @@ async function findAdminHolding(user, resolvedSymbol, displayName) {
 
 async function resolveCryptoWidget(rawQuery) {
     const q = String(rawQuery || '').trim();
-    const cleaned = q.replace(/(시세|가격|얼마|코인|차트|현재가|원화|달러|오늘)/gi, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    const cleaned = q.replace(/(시세|가격|얼마|차트|현재가|원화|달러|오늘)/gi, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
     const hit = CRYPTO_MAP[cleaned] || CRYPTO_MAP[q.toLowerCase()];
     if (!hit) return null;
 
