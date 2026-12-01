@@ -2,7 +2,7 @@
  * JG Portal 통합 관리자 센터 - 대메뉴별 서브탭 구성 명세
  * admin-tabs-config.js (admin-core.js 전단 로드)
  */
-const SUBTABS_CONFIG = {
+window.ADMIN_SUBTABS_CONFIG = {
     'tab-overview': [
         { id: 'subpane-overview-home', label: '한눈 요약 & 이상징후', icon: '🚦' },
         { id: 'subpane-overview-processes', label: '듀얼 서버 & 프로세스', icon: '🚀' },
@@ -94,4 +94,3 @@ const SUBTABS_CONFIG = {
         { id: 'subpane-notify-schedulers', label: '백그라운드 스케줄러', icon: '⏱️' }
     ]
 };
-window.ADMIN_SUBTABS_CONFIG = SUBTABS_CONFIG;
