@@ -135,6 +135,36 @@
                         <button type="submit" class="btn-admin btn-admin-primary" style="width:100%; min-height:40px;">🧭 오늘의 미션 테마·과목 적용</button>
                     </div>
                 </form>
+
+                ${(() => {
+                    const stOv = data.subjectThemesOverview || {};
+                    const topCats = Array.isArray(stOv.topCategories) ? stOv.topCategories : [];
+                    const recs = Array.isArray(stOv.recommendations) ? stOv.recommendations : [];
+                    const SUBJ_MAP = {
+                        korean: '🇰🇷 한글', math: '🔢 수학', english: '🔤 영어', science: '🌱 과학',
+                        history: '🏛️ 역사', reading: '📖 동화', logic: '🧩 퍼즐', music: '🎹 피아노'
+                    };
+                    const kidNameMap = new Map(kids.map((c) => [c.childId, `${c.avatarEmoji} ${c.displayName}`]));
+                    const topPills = topCats.length
+                        ? topCats.map((c) => `<span style="display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; background:#fff; border:1px solid #e2e8f0; font-size:0.76rem; font-weight:700;">${esc(SUBJ_MAP[c.subject] || c.subject)} · ${esc(c.theme)} <strong style="color:#0284c7;">${c.doneCount}/${c.totalCount}</strong></span>`).join('')
+                        : '<span style="font-size:0.78rem; color:#64748b;">최근 14일 카테고리 학습 기록이 아직 없습니다.</span>';
+                    const recRows = recs.length
+                        ? recs.slice(0, 16).map((r) => {
+                            const status = r.completedToday
+                                ? '<span style="color:#15803d; font-weight:800;">✅ 완료</span>'
+                                : (r.carriedOver ? '<span style="color:#c2410c; font-weight:800;">🔄 이월</span>' : '<span style="color:#0369a1; font-weight:700;">⭐ 진행</span>');
+                            return `<span style="display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:8px; background:#fff; border:1px solid #e2e8f0; font-size:0.74rem;"><strong>${esc(kidNameMap.get(r.childId) || r.childId)}</strong> ${esc(SUBJ_MAP[r.subject] || r.subject)}: ${esc(r.emoji)} ${esc(r.theme)} ${status}</span>`;
+                        }).join('')
+                        : '<span style="font-size:0.78rem; color:#64748b;">아이가 학습실에 접속하면 과목별 오늘추천이 자동 생성됩니다.</span>';
+                    return `
+                        <div style="margin-top:0.85rem; padding:0.8rem; border-radius:0.75rem; background:#f8fafc; border:1px solid #e2e8f0; box-sizing:border-box;">
+                            <div style="font-weight:800; font-size:0.84rem; color:#0f172a; margin-bottom:0.45rem;">📚 최근 14일 인기 학습 카테고리 (완료/생성)</div>
+                            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:0.7rem;">${topPills}</div>
+                            <div style="font-weight:800; font-size:0.84rem; color:#0f172a; margin-bottom:0.45rem;">⭐ 아이별·과목별 오늘추천 현황 (${esc(stOv.date || '')})</div>
+                            <div style="display:flex; flex-wrap:wrap; gap:5px;">${recRows}</div>
+                        </div>
+                    `;
+                })()}
             </div>
         `;
     }

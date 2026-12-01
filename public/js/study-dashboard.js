@@ -115,8 +115,18 @@
             }
         }
 
-        // 매일 1개 오늘의 주제 배너 (안 풀면 다음 날로 이월)
-        renderDailyTheme(data.dailyTheme);
+        // 과목별 오늘추천 + 완료 카테고리 카드 렌더링
+        state.subjectThemes = data.subjectThemes || null;
+        if (window.StudyThemePicker && typeof window.StudyThemePicker.render === 'function') {
+            state.selectedTheme = window.StudyThemePicker.render({
+                subject: state.selectedSubject,
+                subjectThemes: state.subjectThemes,
+                selectedTheme: state.selectedTheme,
+                keepSelected: Boolean(state._userPickedTheme)
+            });
+        } else {
+            renderDailyTheme(data.dailyTheme);
+        }
 
         // Gemini 남은 횟수
         const qBadge = document.getElementById('quotaBadge');
@@ -306,8 +316,12 @@
 
     function selectSubjectChip(subject, byUser = true) {
         if (!['korean', 'math', 'english', 'logic', 'reading', 'science', 'history', 'music'].includes(subject)) return;
+        const subjectChanged = state.selectedSubject !== subject;
         state.selectedSubject = subject;
-        if (byUser) state._userPickedSubject = true;
+        if (byUser) {
+            state._userPickedSubject = true;
+            if (subjectChanged) state._userPickedTheme = false;
+        }
         document.querySelectorAll('.subject-chip').forEach((btn) => {
             const isSel = btn.dataset.subject === subject;
             btn.classList.toggle('active', isSel);
@@ -317,6 +331,15 @@
         if (guideEl && SUBJECT_GUIDES[subject]) guideEl.textContent = SUBJECT_GUIDES[subject];
         const playRow = document.getElementById('playMissionRow');
         if (playRow) playRow.hidden = ['logic', 'reading', 'science', 'music'].includes(subject);
+
+        if (window.StudyThemePicker && typeof window.StudyThemePicker.render === 'function') {
+            state.selectedTheme = window.StudyThemePicker.render({
+                subject,
+                subjectThemes: state.subjectThemes,
+                selectedTheme: state.selectedTheme,
+                keepSelected: !subjectChanged && Boolean(state._userPickedTheme)
+            });
+        }
     }
 
     function bindEvents() {
@@ -327,6 +350,7 @@
                 if (!btn) return;
                 state.childId = btn.dataset.child;
                 state._userPickedSubject = false;
+                state._userPickedTheme = false;
                 loadDashboard();
             });
         }
@@ -356,6 +380,16 @@
 
         document.querySelectorAll('.subject-chip').forEach((btn) => {
             btn.addEventListener('click', () => selectSubjectChip(btn.dataset.subject, true));
+        });
+
+        window.StudyThemePicker?.bindEvents?.({
+            getSubject: () => state.selectedSubject,
+            getSelectedTheme: () => state.selectedTheme,
+            onSelect: (theme, byUser) => {
+                state.selectedTheme = theme;
+                if (byUser) state._userPickedTheme = true;
+            },
+            showToast
         });
 
         // 부모 잠금 해제 상태 동기화 & 3분 미활동 자동 재잠금

@@ -267,6 +267,13 @@ async function getAdminOpsOverview() {
         });
     }
 
+    const { getAdminSubjectThemesOverview } = require('./studyDailyTheme.service');
+    const subjectThemesOverview = await getAdminSubjectThemesOverview().catch(() => ({
+        date: today,
+        recommendations: [],
+        topCategories: []
+    }));
+
     return {
         today,
         flags,
@@ -279,7 +286,8 @@ async function getAdminOpsOverview() {
         customColoringStats: {
             totalToday: Number(colorStatsRow?.totalToday || 0),
             blockedToday: Number(colorStatsRow?.blockedToday || 0)
-        }
+        },
+        subjectThemesOverview
     };
 }
 

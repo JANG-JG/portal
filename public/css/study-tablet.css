@@ -28,6 +28,8 @@ body {
 .coloring-cat-tab,
 .subject-chip,
 .theme-pill,
+.theme-card-btn,
+.theme-random-btn,
 .coloring-tpl-pill,
 .trace-wrap,
 .coloring-stage,
@@ -52,6 +54,8 @@ body {
 .coloring-cat-tab,
 .subject-chip,
 .theme-pill,
+.theme-card-btn,
+.theme-random-btn,
 .coloring-tpl-pill,
 .choice-btn,
 .match-node,
@@ -139,9 +143,14 @@ body {
 
     .study-dashboard-main {
         display: grid;
-        grid-template-columns: minmax(0, 1.04fr) minmax(0, 1.06fr);
+        grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.14fr);
         gap: 18px;
         align-items: start;
+    }
+
+    #btnGenerateSheet {
+        min-height: 54px;
+        font-size: 1.04rem;
     }
 
     .study-dashboard-main > .child-tabs,

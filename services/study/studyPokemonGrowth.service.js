@@ -204,7 +204,7 @@ async function getSubjectSynergyOverview(childId, partnerTypeKey = 'normal') {
     };
 }
 
-async function grantStudyPokemonXp(childId, pokemonId, partnerTypeKey, subjectKey, score = 0) {
+async function grantStudyPokemonXp(childId, pokemonId, partnerTypeKey, subjectKey, score = 0, options = {}) {
     const cid = String(childId || 'first').trim() || 'first';
     const pid = Number(pokemonId || 0);
     if (!pid) return null;
@@ -212,7 +212,9 @@ async function grantStudyPokemonXp(childId, pokemonId, partnerTypeKey, subjectKe
     const overview = await getSubjectSynergyOverview(cid, partnerTypeKey || 'normal');
     const subInfo = overview.bySubject[String(subjectKey || '').toLowerCase()] || { xpMultiplier: 1, badgeText: '' };
     const baseXp = Number(score || 0) >= 100 ? 25 : 20;
-    const gainedXp = Math.round(baseXp * Number(subInfo.xpMultiplier || 1));
+    const extraBonusXp = Math.max(0, Number(options?.extraBonusXp || 0));
+    const extraBonusLabel = String(options?.extraBonusLabel || '').trim();
+    const gainedXp = Math.round(baseXp * Number(subInfo.xpMultiplier || 1)) + extraBonusXp;
 
     const existing = await dbGet(
         'SELECT exp, level FROM study_pokemon_affection WHERE child_id = ? AND pokemon_id = ?',
@@ -237,12 +239,14 @@ async function grantStudyPokemonXp(childId, pokemonId, partnerTypeKey, subjectKe
     const newlyUnlockedSkills = newLevel > prevLevel
         ? skills.filter((s) => s.minLevel > prevLevel && s.minLevel <= newLevel)
         : [];
+    const combinedBonusLabel = [subInfo.badgeText, extraBonusLabel].filter(Boolean).join(' · ');
 
     return {
         pokemonId: pid,
         gainedXp,
+        extraBonusXp,
         xpMultiplier: subInfo.xpMultiplier,
-        bonusLabel: subInfo.badgeText,
+        bonusLabel: combinedBonusLabel,
         exp: newExp,
         prevLevel,
         level: newLevel,

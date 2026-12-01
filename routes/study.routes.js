@@ -120,9 +120,15 @@ router.get('/api/study/dashboard', authenticateToken, async (req, res) => {
         }
         if (state?.childId) {
             const { getDailyMissionsState } = require('../services/study/studyMissions.service');
-            const { getDailyThemeState } = require('../services/study/studyDailyTheme.service');
-            state.missions = await getDailyMissionsState(state.childId).catch(() => null);
-            state.dailyTheme = await getDailyThemeState(state.childId).catch(() => null);
+            const { getDailyThemeState, getSubjectDailyThemesState } = require('../services/study/studyDailyTheme.service');
+            const [missions, dailyTheme, subjectThemes] = await Promise.all([
+                getDailyMissionsState(state.childId).catch(() => null),
+                getDailyThemeState(state.childId).catch(() => null),
+                getSubjectDailyThemesState(state.childId).catch(() => null)
+            ]);
+            state.missions = missions;
+            state.dailyTheme = dailyTheme;
+            state.subjectThemes = subjectThemes;
         }
         state.featureFlags = await getStudyFeatureFlags().catch(() => ({}));
         res.json({
@@ -418,9 +424,15 @@ router.post('/api/study/sheets/generate', authenticateToken, async (req, res) =>
         const subj = normalizeSubject(subject);
         let resolvedTheme = typeof theme === 'string' ? theme.trim().slice(0, 24) : '';
         if (!resolvedTheme && subj !== 'coloring') {
-            const { getDailyThemeState } = require('../services/study/studyDailyTheme.service');
-            const dt = await getDailyThemeState(cid).catch(() => null);
-            resolvedTheme = dt?.theme || '동물 친구';
+            const { getSubjectDailyThemesState, getDailyThemeState } = require('../services/study/studyDailyTheme.service');
+            const st = await getSubjectDailyThemesState(cid).catch(() => null);
+            const subjRec = st?.bySubject?.[subj];
+            if (subjRec?.theme) {
+                resolvedTheme = subjRec.theme;
+            } else {
+                const dt = await getDailyThemeState(cid).catch(() => null);
+                resolvedTheme = dt?.theme || '동물 친구';
+            }
         }
         const opts = {
             childId: cid,
@@ -571,6 +583,20 @@ router.post('/api/study/sheets/:id/complete', authenticateToken, async (req, res
             const { evaluateLevelPromotion } = require('../services/study/studyPromotion.service');
             levelPromotion = await evaluateLevelPromotion(sheet.child_id, sheet.subject).catch(() => null);
         }
+        let dailyThemeBonus = null;
+        const { markDailyThemeCompleted, markSubjectDailyThemeCompleted } = require('../services/study/studyDailyTheme.service');
+        if (result.stampAwarded && !result.alreadyAwarded && sheet.subject !== 'coloring') {
+            const subjRecRes = await markSubjectDailyThemeCompleted(sheet.child_id, sheet.subject, sheet.theme).catch(() => null);
+            if (subjRecRes?.matchedRecommended && subjRecRes.firstTimeToday) {
+                dailyThemeBonus = {
+                    awarded: true,
+                    bonusXp: 15,
+                    theme: sheet.theme,
+                    subject: sheet.subject,
+                    message: `⭐ 오늘추천 '${sheet.theme}' 완료 보너스! 단짝 포켓몬 경험치 +15 XP!`
+                };
+            }
+        }
         let pokemonXpGain = null;
         if (result.stampAwarded && !result.alreadyAwarded) {
             try {
@@ -586,13 +612,22 @@ router.post('/api/study/sheets/:id/complete', authenticateToken, async (req, res
                     const { getPokemonById } = require('../services/study/pokemonCatalog.data');
                     const { grantStudyPokemonXp } = require('../services/study/studyPokemonGrowth.service');
                     const pMeta = getPokemonById(partnerRow.pokemon_id);
-                    pokemonXpGain = await grantStudyPokemonXp(sheet.child_id, partnerRow.pokemon_id, pMeta?.typeKey || 'normal', sheet.subject, result.score || 0);
+                    const xpOpts = dailyThemeBonus?.awarded
+                        ? { extraBonusXp: dailyThemeBonus.bonusXp, extraBonusLabel: '⭐ 오늘추천 보너스 +15 XP' }
+                        : {};
+                    pokemonXpGain = await grantStudyPokemonXp(
+                        sheet.child_id,
+                        partnerRow.pokemon_id,
+                        pMeta?.typeKey || 'normal',
+                        sheet.subject,
+                        result.score || 0,
+                        xpOpts
+                    );
                 }
             } catch (_) {}
         }
-        const { markDailyThemeCompleted } = require('../services/study/studyDailyTheme.service');
         const dailyTheme = await markDailyThemeCompleted(sheet.child_id).catch(() => null);
-        res.json({ success: true, earnedSnacks, missionProgress, earnedPoints, levelPromotion, pokemonXpGain, dailyTheme, ...result });
+        res.json({ success: true, earnedSnacks, missionProgress, earnedPoints, levelPromotion, pokemonXpGain, dailyTheme, dailyThemeBonus, ...result });
     } catch (err) {
         const status = err.statusCode || 500;
         console.error('학습지 완료 처리 오류:', err);

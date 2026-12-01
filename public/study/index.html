@@ -212,12 +212,18 @@
                     </div>
                     <p id="subjectFeatureGuide" style="margin: 8px 0 10px; padding: 8px 12px; border-radius: 10px; background: #f0f9ff; color: #0369a1; font-size: 0.84rem; font-weight: 700;">📕 국립국어원 우리말샘·표준국어대사전 어휘와 픽토그램 그림으로 배워요!</p>
                     <div id="dailyThemeBanner" class="daily-theme-banner" aria-live="polite">
-                        <div class="daily-theme-main">
-                            <span class="daily-theme-kicker">🎯 오늘의 주제</span>
-                            <strong id="dailyThemeTitle" class="daily-theme-title">🐾 동물 친구</strong>
+                        <div class="daily-theme-head">
+                            <div class="daily-theme-main">
+                                <span id="dailyThemeKicker" class="daily-theme-kicker">⭐ 오늘추천</span>
+                                <strong id="dailyThemeTitle" class="daily-theme-title">🐾 동물 친구</strong>
+                            </div>
+                            <button type="button" id="btnRandomTheme" class="theme-random-btn" aria-label="주제 랜덤 뽑기">
+                                🎲 랜덤 뽑기
+                            </button>
                         </div>
-                        <span id="dailyThemeStatus" class="daily-theme-status">매일 새로운 주제 1가지가 자동으로 정해져요</span>
+                        <span id="dailyThemeStatus" class="daily-theme-status">완료하면 단짝 포켓몬 보너스 +15 XP! (원하는 주제를 골라도 돼요)</span>
                     </div>
+                    <div id="themePillsGroup" class="theme-cards-grid" role="group" aria-label="과목별 학습 카테고리 선택"></div>
                     <div class="theme-custom-row">
                         <details id="dailyThemeOverride" class="daily-theme-override">
                             <summary class="daily-theme-override-summary">✏️ 다른 주제로 직접 바꾸기 (선택)</summary>
@@ -497,7 +503,9 @@
     <script src="/js/study-pokemon.js" defer></script>
     <script src="/js/study-pokemon-coloring.js" defer></script>
     <script src="/js/study-missions.js" defer></script>
-    <script src="/js/study-curriculum.js" defer></script><script src="/js/study-subjects.data.js" defer></script>
+    <script src="/js/study-curriculum.js" defer></script>
+    <script src="/js/study-subjects.data.js" defer></script>
+    <script src="/js/study-theme-picker.js" defer></script>
     <script src="/js/study-dashboard.js" defer></script>
     <script src="/api/jg-ui" data-nav="false" data-ticker="false" defer></script>
 </body>

@@ -63,7 +63,10 @@
                 : '';
             const bonusTxt = data.missionProgress?.bonusMessage ? ` ${data.missionProgress.bonusMessage}` : '';
             const ptsTxt = data.earnedPoints?.totalAwarded > 0 ? ` [⭐ +${data.earnedPoints.totalAwarded}P 적립!]` : '';
-            descEl.textContent = `${data.message || ''}${snackTxt}${bonusTxt}${ptsTxt}`.trim();
+            const recBonusTxt = data.dailyThemeBonus?.awarded && data.dailyThemeBonus?.message
+                ? ` ${data.dailyThemeBonus.message}`
+                : (data.pokemonXpGain?.gainedXp > 0 ? ` [🐾 단짝 포켓몬 +${data.pokemonXpGain.gainedXp} XP]` : '');
+            descEl.textContent = `${data.message || ''}${snackTxt}${bonusTxt}${ptsTxt}${recBonusTxt}`.trim();
         }
 
         if (chipsEl) {
