@@ -51,12 +51,11 @@ router.get('/summary', async (req, res) => {
             dbAll(`SELECT user_id as userId, COUNT(*) as cnt
                    FROM calendar_events
                    GROUP BY user_id ORDER BY cnt DESC`),
-            // 🛡️ 엄격한 프라이버시 보호: 가족 공유 일정 + 관리자 본인 일정만 복호화하여 표시
+            // 🛡️ 엄격한 프라이버시 보호: 가족 공유 일정 + 관리자 본인 일정만 복호화하여 표시 (예정 일정 우선, 최근 일정 포함)
             dbAll(`SELECT id, user_id, title, event_date, event_time, category, is_completed, is_all_day, is_family, notify_timing
                    FROM calendar_events
                    WHERE (is_family = 1 OR category = '가족' OR user_id = ?)
-                     AND event_date >= ?
-                   ORDER BY event_date ASC, event_time ASC
+                   ORDER BY CASE WHEN event_date >= ? THEN 0 ELSE 1 END, event_date DESC, event_time ASC
                    LIMIT 30`, [adminUser, today]),
             dbGet(`SELECT
                     COUNT(*) as total,
@@ -68,8 +67,8 @@ router.get('/summary', async (req, res) => {
             dbAll(`SELECT user_id as userId, COUNT(*) as cnt
                    FROM user_memos
                    GROUP BY user_id ORDER BY cnt DESC`),
-            // 🛡️ 엄격한 프라이버시 보호: 관리자 본인 메모만 복호화 표시
-            dbAll(`SELECT id, user_id, title, category, is_pinned, updated_at
+            // 🛡️ 엄격한 프라이버시 보호: 관리자 본인 메모만 복호화 표시 (제목 없을 시 본문 첫 줄 미리보기)
+            dbAll(`SELECT id, user_id, title, content, category, is_pinned, updated_at
                    FROM user_memos
                    WHERE user_id = ?
                    ORDER BY is_pinned DESC, updated_at DESC, id DESC
@@ -92,17 +91,26 @@ router.get('/summary', async (req, res) => {
                 category: r.category || '일반',
                 isFamily: isFam,
                 isCompleted: Boolean(r.is_completed),
+                isPast: Boolean(r.event_date && r.event_date < today),
                 notifyTiming: r.notify_timing || ''
             };
         });
 
-        const myMemos = myMemosRows.map((m) => ({
-            id: m.id,
-            title: decryptMemoText(m.title, m.user_id) || '(제목 없음)',
-            category: m.category || '일반',
-            isPinned: Boolean(m.is_pinned),
-            updatedAt: m.updated_at || ''
-        }));
+        const myMemos = myMemosRows.map((m) => {
+            const decTitle = String(decryptMemoText(m.title, m.user_id) || '').trim();
+            const decContent = String(decryptMemoText(m.content, m.user_id) || '')
+                .replace(/<[^>]*>/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+            const preview = decTitle || (decContent ? (decContent.length > 48 ? `${decContent.slice(0, 48)}…` : decContent) : '(내용 없음)');
+            return {
+                id: m.id,
+                title: preview,
+                category: m.category || '일반',
+                isPinned: Boolean(m.is_pinned),
+                updatedAt: m.updated_at || ''
+            };
+        });
 
         return res.json({
             success: true,

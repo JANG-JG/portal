@@ -44,7 +44,7 @@
         if (!tbody) return;
         const rows = cal.upcomingEvents || [];
         if (!rows.length) {
-            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.25rem; color:#64748b;">다가오는 가족 공유 또는 본인 일정이 없습니다.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.25rem; color:#64748b;">등록된 가족 공유 또는 본인 일정이 없습니다.</td></tr>';
             return;
         }
         tbody.innerHTML = rows.map((ev) => {
@@ -52,7 +52,7 @@
                 ? '<span class="badge-online">가족 공유</span>'
                 : '<span class="badge-admin-chip">본인</span>';
             const notifyLabel = ev.notifyTiming && ev.notifyTiming !== 'none' ? `🔔 ${esc(ev.notifyTiming)}` : '없음';
-            const stateLabel = ev.isCompleted ? '✅ 완료' : '⏳ 예정';
+            const stateLabel = ev.isCompleted ? '✅ 완료' : (ev.isPast ? '📅 지난 일정' : '⏳ 예정');
             return `<tr>
                 <td><strong>${esc(ev.date)}</strong> ${ev.time ? `<span style="color:#64748b; font-size:0.8rem;">${esc(ev.time)}</span>` : ''}</td>
                 <td>${scopeBadge} <span style="font-size:0.78rem; color:#64748b;">${esc(ev.category)}</span></td>
@@ -61,6 +61,20 @@
                 <td style="font-size:0.82rem;">${stateLabel}</td>
             </tr>`;
         }).join('');
+    }
+
+    function formatMemoCategory(cat) {
+        const map = {
+            idea: '💡 아이디어',
+            todo: '✅ 할 일',
+            important: '⭐ 중요',
+            scrap: '📰 스크랩',
+            news: '📰 뉴스 스크랩',
+            shopping: '🛒 장보기',
+            general: '📝 일반'
+        };
+        const key = String(cat || '').trim().toLowerCase();
+        return map[key] || String(cat || '일반');
     }
 
     function renderMemoSection(memo) {
@@ -75,7 +89,7 @@
         const distWrap = document.getElementById('lifeMemoDistribution');
         if (distWrap) {
             const chips = [
-                ...cats.map((c) => `<span class="badge-admin-chip">🏷️ ${esc(c.category)}: <strong>${Number(c.cnt || 0)}</strong></span>`),
+                ...cats.map((c) => `<span class="badge-admin-chip">${esc(formatMemoCategory(c.category))}: <strong>${Number(c.cnt || 0)}</strong></span>`),
                 ...users.map((u) => `<span class="badge-admin-chip">👤 ${esc(u.userId)}: <strong>${Number(u.cnt || 0)}건</strong></span>`)
             ];
             distWrap.innerHTML = chips.length ? chips.join('') : '<span style="font-size:0.82rem; color:#64748b;">메모 분포 데이터가 없습니다.</span>';
@@ -90,7 +104,7 @@
         }
         tbody.innerHTML = rows.map((m) => `<tr>
             <td>${m.isPinned ? '📌 고정' : '-'}</td>
-            <td><span class="badge-admin-chip">${esc(m.category)}</span></td>
+            <td><span class="badge-admin-chip">${esc(formatMemoCategory(m.category))}</span></td>
             <td><strong>${esc(m.title)}</strong></td>
             <td style="font-size:0.82rem; color:#64748b;">${esc((m.updatedAt || '').slice(0, 16))}</td>
         </tr>`).join('');

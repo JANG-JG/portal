@@ -118,3 +118,16 @@
     color: #cbd5e1;
 }
 
+[data-admin-theme="dark"] .stat-summary-box {
+    background: #0f172a;
+    border-color: #334155;
+}
+
+[data-admin-theme="dark"] .stat-summary-box .label {
+    color: #94a3b8;
+}
+
+[data-admin-theme="dark"] .stat-summary-box .value {
+    color: #f8fafc;
+}
+
