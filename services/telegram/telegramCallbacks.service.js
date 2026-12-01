@@ -36,6 +36,7 @@ const {
 const { approveEggReward } = require('../study/studyPokemon.service');
 const { generateAndSaveWorksheet } = require('../study/geminiWorksheet.service');
 const { undoRecentAction } = require('../ai/aiActionUndo.service');
+const { handleVisionCallback } = require('./telegramVision.service');
 
 function escapeHtml(str) {
     return String(str || '')
@@ -258,6 +259,8 @@ async function handleTelegramCallbackQuery(token, cbQuery) {
             outcome = await handleWikiCallback(token, cbQuery, action, arg1, arg2);
         } else if (domain === 'study') {
             outcome = await handleStudyCallback(token, cbQuery, action, arg1, arg2, authUser);
+        } else if (domain === 'vision') {
+            outcome = await handleVisionCallback(token, cbQuery, action, arg1, authUser);
         } else if (domain === 'ai' && action === 'undo') {
             const undoUser = { username: authUser.portalUsername || 'upt0731', role: authUser.role || 'family' };
             const undoRes = await undoRecentAction({ user: undoUser, undoToken: arg1 || null });

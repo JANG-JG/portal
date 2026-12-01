@@ -250,5 +250,7 @@ async function handleNaturalTelegramMessage({ token, chatId, senderId, text, aut
 }
 
 module.exports = {
+    resolveTelegramPortalUser,
+    isTelegramAiEnabled,
     handleNaturalTelegramMessage
 };

@@ -162,9 +162,58 @@ async function sendAssistantTelegramToAdmins(htmlText, extra = {}) {
     return { sentCount };
 }
 
+/**
+ * 📥 텔레그램 파일(사진 등) 메모리 버퍼 다운로드 (디스크 미저장, 크기 제한 보호)
+ */
+async function downloadTelegramFileBuffer(token, fileId, maxBytes = 6 * 1024 * 1024, timeoutMs = 20000) {
+    if (!token || !fileId) throw new Error('MISSING_FILE_ID');
+    const infoRes = await callTelegramApi(token, 'getFile', { file_id: String(fileId) }, 12000);
+    const filePath = infoRes?.data?.ok ? String(infoRes.data.result?.file_path || '') : '';
+    const fileSize = Number(infoRes?.data?.result?.file_size || 0);
+    if (!filePath || filePath.includes('..') || !/^[A-Za-z0-9_./-]+$/.test(filePath)) {
+        throw new Error('INVALID_TELEGRAM_FILE_PATH');
+    }
+    if (fileSize > maxBytes) {
+        throw new Error('TELEGRAM_FILE_TOO_LARGE');
+    }
+
+    return new Promise((resolve, reject) => {
+        const req = https.request(
+            {
+                hostname: 'api.telegram.org',
+                path: `/file/bot${token}/${filePath}`,
+                method: 'GET',
+                agent: ipv4HttpsAgent,
+                timeout: timeoutMs
+            },
+            (res) => {
+                if (res.statusCode !== 200) {
+                    res.resume();
+                    return reject(new Error(`TELEGRAM_FILE_HTTP_${res.statusCode || 500}`));
+                }
+                const chunks = [];
+                let total = 0;
+                res.on('data', (chunk) => {
+                    total += chunk.length;
+                    if (total > maxBytes) {
+                        req.destroy(new Error('TELEGRAM_FILE_TOO_LARGE'));
+                        return;
+                    }
+                    chunks.push(chunk);
+                });
+                res.on('end', () => resolve(Buffer.concat(chunks)));
+            }
+        );
+        req.on('timeout', () => req.destroy(new Error('TELEGRAM_FILE_TIMEOUT')));
+        req.on('error', reject);
+        req.end();
+    });
+}
+
 module.exports = {
     getAssistantBotToken,
     callTelegramApi,
+    downloadTelegramFileBuffer,
     sendTelegramReply,
     editTelegramMessage,
     answerCallbackQuery,

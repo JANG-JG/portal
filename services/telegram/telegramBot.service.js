@@ -9,6 +9,7 @@
 const { isAuthorizedTelegramUser, logTelegramCommand } = require('./telegramAuth.service');
 const { executeTelegramCommand } = require('./telegramCommands.service');
 const { handleNaturalTelegramMessage } = require('./telegramAi.service');
+const { handleTelegramPhotoMessage } = require('./telegramVision.service');
 const { handleTelegramCallbackQuery } = require('./telegramCallbacks.service');
 const {
     getAssistantBotToken,
@@ -52,18 +53,19 @@ async function pollLoop(token) {
                     }
 
                     const msg = update.message;
-                    if (!msg || !msg.text || !msg.from) continue;
+                    const hasPhoto = Boolean(msg && Array.isArray(msg.photo) && msg.photo.length > 0);
+                    if (!msg || !msg.from || (!msg.text && !hasPhoto)) continue;
 
                     const senderId = String(msg.from.id);
                     const chatId = String(msg.chat.id);
                     const text = String(msg.text || '').trim();
-                    if (!text) continue;
+                    if (!hasPhoto && !text) continue;
 
                     const authUser = await isAuthorizedTelegramUser(senderId);
                     if (!authUser) {
                         await logTelegramCommand({
                             senderId,
-                            command: text.startsWith('/') ? text.split(/\s+/)[0] : 'natural_denied',
+                            command: hasPhoto ? 'photo_denied' : (text.startsWith('/') ? text.split(/\s+/)[0] : 'natural_denied'),
                             status: 'denied',
                             detail: 'unauthorized_sender'
                         });
@@ -72,6 +74,20 @@ async function pollLoop(token) {
                             chatId,
                             '🔒 등록된 가족 계정만 이용할 수 있어요. 관리자 페이지에서 텔레그램 ID를 먼저 등록해 주세요.'
                         );
+                        continue;
+                    }
+
+                    if (hasPhoto) {
+                        handleTelegramPhotoMessage({
+                            token,
+                            chatId,
+                            senderId,
+                            photos: msg.photo,
+                            caption: String(msg.caption || '').trim(),
+                            authUser
+                        }).catch((vErr) => {
+                            console.warn('⚠️ [Telegram Bot] 사진 분석 비동기 오류:', vErr.message);
+                        });
                         continue;
                     }
 

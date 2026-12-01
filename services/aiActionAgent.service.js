@@ -565,5 +565,6 @@ module.exports = {
     parseCalendarAction,
     parseBloodAction,
     parseMemoAction,
+    executeAction,
     handleActionIntent
 };
