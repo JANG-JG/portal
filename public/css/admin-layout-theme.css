@@ -452,8 +452,8 @@ body { background: var(--adm-bg); color: var(--adm-text); }
     gap: 0.5rem;
 }
 
-/* 모바일(360px~) 최적화: 버튼 4열 고정 그리드로 다크/라이트 전환 시 레이아웃 불변 보장 */
-@media (max-width: 640px) {
+/* 모바일·태블릿(<= 768px) 최적화: 헤더 넘침 차단 + 버튼 4열 고정 그리드 */
+@media (max-width: 768px) {
     .admin-main-container {
         padding: 0.6rem 0.65rem 2rem;
     }
@@ -463,8 +463,15 @@ body { background: var(--adm-bg); color: var(--adm-text); }
         gap: 0.6rem;
     }
 
+    .admin-header-title-row {
+        flex-wrap: wrap !important;
+        white-space: normal !important;
+        justify-content: flex-start !important;
+        gap: 0.3rem 0.4rem !important;
+    }
+
     .admin-header-title h2 {
-        font-size: 1rem;
+        font-size: 1rem !important;
     }
 
     .admin-header-title p {
