@@ -226,29 +226,58 @@ async function resolveCryptoWidget(rawQuery) {
     try {
         const res = await axios.get('https://api.upbit.com/v1/ticker', {
             params: { markets: hit.market },
-            headers: { Accept: 'application/json' },
+            headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0' },
             timeout: 2500
         });
         const row = Array.isArray(res.data) ? res.data[0] : null;
-        if (!row || !row.trade_price) return null;
+        if (row && row.trade_price) {
+            const data = {
+                name: hit.name,
+                symbol: hit.symbol,
+                market: hit.market,
+                price: Number(row.trade_price),
+                changePrice: Number(row.signed_change_price || 0),
+                changePercent: Number(((row.signed_change_rate || 0) * 100).toFixed(2)),
+                highPrice: Number(row.high_price || 0),
+                lowPrice: Number(row.low_price || 0),
+                accTradePrice24h: Math.round(Number(row.acc_trade_price_24h || 0)),
+                source: '업비트 KRW 마켓'
+            };
+            cryptoCache.set(hit.market, { ts: Date.now(), data });
+            return { type: 'cryptoQuote', data };
+        }
+    } catch (_) {}
 
-        const data = {
-            name: hit.name,
-            symbol: hit.symbol,
-            market: hit.market,
-            price: Number(row.trade_price),
-            changePrice: Number(row.signed_change_price || 0),
-            changePercent: Number(((row.signed_change_rate || 0) * 100).toFixed(2)),
-            highPrice: Number(row.high_price || 0),
-            lowPrice: Number(row.low_price || 0),
-            accTradePrice24h: Math.round(Number(row.acc_trade_price_24h || 0)),
-            source: '업비트 KRW 마켓'
-        };
-        cryptoCache.set(hit.market, { ts: Date.now(), data });
-        return { type: 'cryptoQuote', data };
-    } catch (_) {
-        return null;
-    }
+    // 폴백: 빗썸 공개 KRW 시세 API
+    try {
+        const res = await axios.get(`https://api.bithumb.com/public/ticker/${encodeURIComponent(hit.symbol)}_KRW`, {
+            headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0' },
+            timeout: 2500
+        });
+        const d = res.data?.data;
+        if (res.data?.status === '0000' && d && d.closing_price) {
+            const price = Number(d.closing_price);
+            const prev = Number(d.prev_closing_price || price);
+            const changePrice = price - prev;
+            const changePercent = Number(d.fluctate_rate_24H || (prev > 0 ? ((changePrice / prev) * 100) : 0));
+            const data = {
+                name: hit.name,
+                symbol: hit.symbol,
+                market: `${hit.symbol}-KRW`,
+                price,
+                changePrice: Math.round(changePrice),
+                changePercent: Number(changePercent.toFixed(2)),
+                highPrice: Number(d.max_price || 0),
+                lowPrice: Number(d.min_price || 0),
+                accTradePrice24h: Math.round(Number(d.acc_trade_value_24H || 0)),
+                source: '빗썸 KRW 마켓'
+            };
+            cryptoCache.set(hit.market, { ts: Date.now(), data });
+            return { type: 'cryptoQuote', data };
+        }
+    } catch (_) {}
+
+    return { type: '__crypto_miss__' };
 }
 
 async function resolveStockCryptoWidget(rawQuery, user) {
@@ -257,7 +286,9 @@ async function resolveStockCryptoWidget(rawQuery, user) {
 
     // 1) 암호화폐 시세
     const crypto = await resolveCryptoWidget(q);
-    if (crypto) return crypto;
+    if (crypto) {
+        return crypto.type === '__crypto_miss__' ? null : crypto;
+    }
 
     // 2) 지수 전용 질의("코스피 증시" 등)는 기존 market 지수 위젯에 위임
     if (INDEX_ONLY_RE.test(q)) return null;
