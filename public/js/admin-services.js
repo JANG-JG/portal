@@ -76,10 +76,16 @@ async function loadNewsData() {
         if (data.summaryModel) {
             const selectEl = document.getElementById('adminSelectNewsSummaryModel');
             const badgeEl = document.getElementById('adminCurrentNewsModelBadge');
-            if (selectEl) selectEl.value = data.summaryModel;
+            if (selectEl) {
+                selectEl.value = data.summaryModel;
+                if (!selectEl.value && selectEl.options.length > 0) selectEl.selectedIndex = 0;
+            }
             if (badgeEl) badgeEl.textContent = data.summaryModel;
             const aiTabSelect = document.getElementById('inputAiNewsSummaryModel');
-            if (aiTabSelect) aiTabSelect.value = data.summaryModel;
+            if (aiTabSelect) {
+                aiTabSelect.value = data.summaryModel;
+                if (!aiTabSelect.value && aiTabSelect.options.length > 0) aiTabSelect.selectedIndex = 0;
+            }
         }
     } catch (err) {
         console.error('뉴스 데이터 로드 오류:', err);

@@ -60,13 +60,23 @@
                 updateAiWelcomePreview();
                 updateAiHeroPreview();
 
-                // 뉴스 AI 요약 모델 동기화
+                // 뉴스 AI 요약 모델 동기화 (서버 최신 supportedModels 기준으로 옵션 동적 갱신)
                 try {
                     const newsModelRes = await fetch('/api/admin/news/summary-model');
                     const newsModelData = await newsModelRes.json();
-                    if (newsModelData.success && newsModelData.currentModel) {
-                        const newsSel = document.getElementById('inputAiNewsSummaryModel');
-                        if (newsSel) newsSel.value = newsModelData.currentModel;
+                    const newsSel = document.getElementById('inputAiNewsSummaryModel');
+                    if (newsSel && newsModelData.success) {
+                        if (Array.isArray(newsModelData.supportedModels) && newsModelData.supportedModels.length > 0) {
+                            newsSel.innerHTML = newsModelData.supportedModels.map((m) =>
+                                `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name || m.id)}</option>`
+                            ).join('');
+                        }
+                        if (newsModelData.currentModel) {
+                            newsSel.value = newsModelData.currentModel;
+                        }
+                        if (!newsSel.value && newsSel.options.length > 0) {
+                            newsSel.selectedIndex = 0;
+                        }
                     }
                 } catch (e) {}
             }
