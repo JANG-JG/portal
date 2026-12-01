@@ -8,7 +8,7 @@
 
 const { executeTool } = require('./aiTools.registry');
 const { isAdmin } = require('./aiDataFetchers.service');
-const { buildSystemPrompt, formatToolDataToContext } = require('./aiPromptBuilder.service');
+const { buildSystemPrompt, formatToolDataToContext, getKstContext } = require('./aiPromptBuilder.service');
 const {
     DEFAULT_OLLAMA_HOST,
     streamChatToClient,
@@ -200,6 +200,10 @@ async function prepareOrchestrationContext({ prompt, history = [], user, prefere
     const { text: safePrompt, scrubbed: piiScrubbed } = scrubPromptPii(prompt, 2000);
     let finalUserMessage = safePrompt;
     const contextBlocks = [];
+    if (/(20\d{2}\s*년|올해|내년|작년|몇\s*년|몇\s*달|몇\s*개월|며칠|남았|남은|디데이|d-?day|무슨\s*요일|오늘\s*날짜|내일\s*날짜)/i.test(safePrompt)) {
+        const kstNow = getKstContext();
+        contextBlocks.push(`[현재 시각 기준]\n지금은 ${kstNow.fullString}이며, 올해는 ${kstNow.year}년입니다. 연도·날짜·남은 기간은 반드시 ${kstNow.year}년(${kstNow.todayDate}) 기준으로 계산하세요.`);
+    }
     if (toolResults.length > 0) {
         contextBlocks.push(`[참고용 실시간 포털 데이터]\n${toolResults.join('\n\n')}`);
     }
@@ -327,7 +331,9 @@ async function orchestrateChatRequest({ req, res, prompt, history = [], user, pr
     try {
         const slotResult = await ensureModelSlot(activeModel);
         if (slotResult && slotResult.isAlreadyLoaded === false) {
-            const friendlyName = (activeModel.includes('qwen') || activeModel.includes('3b') || activeModel.includes('4b') ? '⚖️ 균형 대화 (Qwen)' : activeModel.includes('1b') ? '⚡ 빠른 대화 (1B)' : '🧠 깊은 생각 (EXAONE)');
+            const friendlyName = picked.mode === 'gemma4b' || activeModel.includes('gemma3:4b')
+                ? '💎 정밀 대화 (Gemma 4B)'
+                : (activeModel.includes('qwen') || activeModel.includes('3b') || activeModel.includes('4b') ? '⚖️ 균형 대화 (Qwen)' : activeModel.includes('1b') ? '⚡ 빠른 대화 (1B)' : '🧠 깊은 생각 (EXAONE)');
             res.write(`data: ${JSON.stringify({
                 type: 'thinking',
                 delta: `[안내] ${friendlyName} 모델을 메모리에 새로 불러오는 중입니다... ⏳\n(모델 전환 시 약 30~50초 소요됩니다. 잠시만 기다려 주세요 😊)\n\n`,

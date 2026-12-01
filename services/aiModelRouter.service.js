@@ -16,17 +16,20 @@ const OLLAMA_HOST = (process.env.OLLAMA_HOST || '').trim() || 'http://localhost:
 const LEGACY_MODEL = (process.env.OLLAMA_MODEL || '').trim();
 const CHAT_MODEL = (process.env.OLLAMA_CHAT_MODEL || '').trim() || 'gemma3:1b';
 const BALANCED_MODEL = (process.env.OLLAMA_BALANCED_MODEL || '').trim() || 'qwen2.5:3b';
+const GEMMA4B_MODEL = (process.env.OLLAMA_GEMMA4B_MODEL || '').trim() || 'gemma3:4b';
 const REASONING_MODEL = (process.env.OLLAMA_REASONING_MODEL || '').trim() || LEGACY_MODEL || 'qwen3:4b';
 
-// 상주 시간: 주력 2개(대화/균형)는 24시간 동시 상주, 4B 심층 추론 모델은 5분 후 자동 반납
+// 상주 시간: 주력 2개(대화/균형)는 24시간 동시 상주, 4B 모델은 5분 후 자동 반납
 const CHAT_KEEP_ALIVE = '24h';
 const BALANCED_KEEP_ALIVE = '24h';
+const GEMMA4B_KEEP_ALIVE = '5m';
 const REASONING_KEEP_ALIVE = '5m';
 
-// 컨텍스트 창 기본값: 4096 (VRAM 최적화 및 쾌속 응답)
+// 컨텍스트 창 기본값: 4096 (Gemma 4B는 VRAM 절약을 위해 절반 2048 기본)
 const DEFAULT_NUM_CTX = 4096;
 const CHAT_NUM_CTX = parseInt(process.env.OLLAMA_CHAT_NUM_CTX || '', 10) || DEFAULT_NUM_CTX;
 const BALANCED_NUM_CTX = parseInt(process.env.OLLAMA_BALANCED_NUM_CTX || '', 10) || DEFAULT_NUM_CTX;
+const GEMMA4B_NUM_CTX = parseInt(process.env.OLLAMA_GEMMA4B_NUM_CTX || '', 10) || 2048;
 const REASONING_NUM_CTX = parseInt(process.env.OLLAMA_REASONING_NUM_CTX || '', 10) || DEFAULT_NUM_CTX;
 
 // 심층 추론(4B 단독 전환)이 꼭 필요한 복합 분석·비교·설계 요청 패턴
@@ -52,6 +55,9 @@ function getChatModel() {
 }
 function getBalancedModel() {
     return adminCfg().balancedModel || BALANCED_MODEL;
+}
+function getGemma4bModel() {
+    return adminCfg().gemma4bModel || GEMMA4B_MODEL;
 }
 function getReasoningModel() {
     return adminCfg().reasoningModel || REASONING_MODEL;
@@ -91,8 +97,8 @@ async function ensureModelSlot(targetModel) {
 /**
  * 질문 내용(또는 사용자 선택)에 따라 사용할 모델 선택
  * @param {string} prompt
- * @param {'auto'|'chat'|'balanced'|'reasoning'} preference 사용자 선택 (auto: 질문 내용 기반 자동 분기)
- * @returns {{ model: string, mode: 'chat'|'balanced'|'reasoning', keepAlive: string, timeoutMs: number, numCtx: number }}
+ * @param {'auto'|'chat'|'balanced'|'gemma4b'|'reasoning'} preference 사용자 선택 (auto: 질문 내용 기반 자동 분기)
+ * @returns {{ model: string, mode: 'chat'|'balanced'|'gemma4b'|'reasoning', keepAlive: string, timeoutMs: number, numCtx: number }}
  */
 function selectChatModel(prompt = '', preference = 'auto') {
     const text = String(prompt || '').trim();
@@ -104,10 +110,12 @@ function selectChatModel(prompt = '', preference = 'auto') {
     };
     const chat = { model: getChatModel(), mode: 'chat', keepAlive: CHAT_KEEP_ALIVE, timeoutMs: 300000, numCtx: resolveCtx(cfg.chatNumCtx, CHAT_NUM_CTX) };
     const balanced = { model: getBalancedModel(), mode: 'balanced', keepAlive: BALANCED_KEEP_ALIVE, timeoutMs: 360000, numCtx: resolveCtx(cfg.balancedNumCtx, BALANCED_NUM_CTX) };
+    const gemma4b = { model: getGemma4bModel(), mode: 'gemma4b', keepAlive: GEMMA4B_KEEP_ALIVE, timeoutMs: 360000, numCtx: resolveCtx(cfg.gemma4bNumCtx, GEMMA4B_NUM_CTX) };
     const reasoning = { model: getReasoningModel(), mode: 'reasoning', keepAlive: REASONING_KEEP_ALIVE, timeoutMs: 420000, numCtx: resolveCtx(cfg.reasoningNumCtx, REASONING_NUM_CTX) };
 
     if (preference === 'chat') return chat;
     if (preference === 'balanced') return balanced;
+    if (preference === 'gemma4b') return gemma4b;
     if (preference === 'reasoning') return reasoning;
 
     if (SMALLTALK_REGEX.test(text)) {
@@ -124,14 +132,17 @@ module.exports = {
     OLLAMA_HOST,
     CHAT_MODEL,
     BALANCED_MODEL,
+    GEMMA4B_MODEL,
     REASONING_MODEL,
     CHAT_KEEP_ALIVE,
     BALANCED_KEEP_ALIVE,
+    GEMMA4B_KEEP_ALIVE,
     REASONING_KEEP_ALIVE,
     isDualMode,
     selectChatModel,
     getChatModel,
     getBalancedModel,
+    getGemma4bModel,
     getReasoningModel,
     ensureModelSlot
 };

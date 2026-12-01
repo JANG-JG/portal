@@ -17,17 +17,20 @@ const DEFAULT_AI_CONFIG = {
     heroIcon: '🤖',
     heroTitle: 'AI 비서에게 무엇이든 물어보세요',
     heroDescription: 'JG 포털 로컬 AI가 질문에 친절하고 안전하게 답변해 드립니다.',
-    // 모델 설정 (빈 값 = .env OLLAMA_CHAT_MODEL / OLLAMA_BALANCED_MODEL / OLLAMA_REASONING_MODEL 사용)
+    // 모델 설정 (빈 값 = .env OLLAMA_CHAT_MODEL / OLLAMA_BALANCED_MODEL / OLLAMA_GEMMA4B_MODEL / OLLAMA_REASONING_MODEL 사용)
     chatModel: '',
     balancedModel: '',
+    gemma4bModel: 'gemma3:4b',
     reasoningModel: '',
     // 컨텍스트 창 (토큰 수)
     chatNumCtx: 4096,
     balancedNumCtx: 4096,
+    gemma4bNumCtx: 2048,
     reasoningNumCtx: 4096,
     // 화면 표시용 친화적 모델 라벨 (비어있으면 기본 한글 라벨 사용)
     chatModelLabel: '⚡ 빠른 대화 (1B)',
     balancedModelLabel: '⚖️ 균형 대화 (3B)',
+    gemma4bModelLabel: '💎 정밀 대화 (Gemma 4B)',
     reasoningModelLabel: '🧠 깊은 생각 (EXAONE)',
     // 대화창 영역별 데이터 생성 허용 스위치
     actionCalendarEnabled: true,
@@ -38,9 +41,9 @@ const DEFAULT_AI_CONFIG = {
 
 const MODEL_NAME_REGEX = /^[A-Za-z0-9._:\/-]{1,100}$/;
 const MODEL_KEYS = [
-    'chatModel', 'balancedModel', 'reasoningModel',
-    'chatNumCtx', 'balancedNumCtx', 'reasoningNumCtx',
-    'chatModelLabel', 'balancedModelLabel', 'reasoningModelLabel'
+    'chatModel', 'balancedModel', 'gemma4bModel', 'reasoningModel',
+    'chatNumCtx', 'balancedNumCtx', 'gemma4bNumCtx', 'reasoningNumCtx',
+    'chatModelLabel', 'balancedModelLabel', 'gemma4bModelLabel', 'reasoningModelLabel'
 ];
 const ACTION_TOGGLE_KEYS = [
     'actionCalendarEnabled', 'actionMemoEnabled', 'actionHealthEnabled', 'actionWikiEnabled'
@@ -175,24 +178,24 @@ function sanitizeConfig(input = {}) {
         output.heroDescription = input.heroDescription.trim().slice(0, 300);
     }
 
-    ['chatModel', 'balancedModel', 'reasoningModel'].forEach((k) => {
+    ['chatModel', 'balancedModel', 'gemma4bModel', 'reasoningModel'].forEach((k) => {
         const v = typeof input[k] === 'string' ? input[k].trim() : '';
         output[k] = MODEL_NAME_REGEX.test(v) ? v : '';
     });
 
-    ['chatNumCtx', 'balancedNumCtx', 'reasoningNumCtx'].forEach((k) => {
+    ['chatNumCtx', 'balancedNumCtx', 'gemma4bNumCtx', 'reasoningNumCtx'].forEach((k) => {
         const n = parseInt(input[k], 10);
         // 🛡️ 컨텍스트 창 최소 2048 보장 (1024 등 과소 설정 시 답변 조기 중단 방지)
         if (!isNaN(n) && n >= 2048 && n <= 131072) {
             output[k] = n;
         } else if (n > 0 && n < 2048) {
-            output[k] = 4096;
+            output[k] = k === 'gemma4bNumCtx' ? 2048 : 4096;
         } else {
             output[k] = 0;
         }
     });
 
-    ['chatModelLabel', 'balancedModelLabel', 'reasoningModelLabel'].forEach((k) => {
+    ['chatModelLabel', 'balancedModelLabel', 'gemma4bModelLabel', 'reasoningModelLabel'].forEach((k) => {
         if (typeof input[k] === 'string') {
             output[k] = input[k].trim().slice(0, 50);
         }

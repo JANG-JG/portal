@@ -37,19 +37,24 @@
                 setVal('inputAiChatModelLabel', data.config.chatModelLabel || '');
                 setVal('inputAiBalancedModel', data.config.balancedModel || '');
                 setVal('inputAiBalancedModelLabel', data.config.balancedModelLabel || '');
+                setVal('inputAiGemma4bModel', data.config.gemma4bModel || '');
+                setVal('inputAiGemma4bModelLabel', data.config.gemma4bModelLabel || '');
                 setVal('inputAiReasoningModel', data.config.reasoningModel || '');
                 setVal('inputAiReasoningModelLabel', data.config.reasoningModelLabel || '');
                 setVal('inputAiChatNumCtx', data.config.chatNumCtx || 0);
                 setVal('inputAiBalancedNumCtx', data.config.balancedNumCtx || 0);
+                setVal('inputAiGemma4bNumCtx', data.config.gemma4bNumCtx || 2048);
                 setVal('inputAiReasoningNumCtx', data.config.reasoningNumCtx || 0);
                 const chatModelEl = document.getElementById('inputAiChatModel');
                 const balancedModelEl = document.getElementById('inputAiBalancedModel');
+                const gemma4bModelEl = document.getElementById('inputAiGemma4bModel');
                 const reasonModelEl = document.getElementById('inputAiReasoningModel');
                 if (chatModelEl && env.chatModel) chatModelEl.placeholder = `기본값: ${env.chatModel}`;
                 if (balancedModelEl && env.balancedModel) balancedModelEl.placeholder = `기본값: ${env.balancedModel}`;
+                if (gemma4bModelEl && env.gemma4bModel) gemma4bModelEl.placeholder = `기본값: ${env.gemma4bModel}`;
                 if (reasonModelEl && env.reasoningModel) reasonModelEl.placeholder = `기본값: ${env.reasoningModel}`;
                 const hintEl = document.getElementById('aiEnvModelHint');
-                if (hintEl && env.chatModel) hintEl.textContent = `${env.chatModel} / ${env.balancedModel || 'qwen2.5:3b'} / ${env.reasoningModel || env.chatModel}`;
+                if (hintEl && env.chatModel) hintEl.textContent = `${env.chatModel} / ${env.balancedModel || 'qwen2.5:3b'} / ${env.gemma4bModel || 'gemma3:4b'} / ${env.reasoningModel || env.chatModel}`;
 
                 const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = (v !== false); };
                 setChk('toggleAiActionCalendar', data.config.actionCalendarEnabled);
@@ -148,10 +153,13 @@
                     chatModelLabel: (document.getElementById('inputAiChatModelLabel') || {}).value?.trim() ?? undefined,
                     balancedModel: (document.getElementById('inputAiBalancedModel') || {}).value?.trim() ?? undefined,
                     balancedModelLabel: (document.getElementById('inputAiBalancedModelLabel') || {}).value?.trim() ?? undefined,
+                    gemma4bModel: (document.getElementById('inputAiGemma4bModel') || {}).value?.trim() ?? undefined,
+                    gemma4bModelLabel: (document.getElementById('inputAiGemma4bModelLabel') || {}).value?.trim() ?? undefined,
                     reasoningModel: (document.getElementById('inputAiReasoningModel') || {}).value?.trim() ?? undefined,
                     reasoningModelLabel: (document.getElementById('inputAiReasoningModelLabel') || {}).value?.trim() ?? undefined,
                     chatNumCtx: parseInt((document.getElementById('inputAiChatNumCtx') || {}).value, 10) || 0,
                     balancedNumCtx: parseInt((document.getElementById('inputAiBalancedNumCtx') || {}).value, 10) || 0,
+                    gemma4bNumCtx: parseInt((document.getElementById('inputAiGemma4bNumCtx') || {}).value, 10) || 0,
                     reasoningNumCtx: parseInt((document.getElementById('inputAiReasoningNumCtx') || {}).value, 10) || 0,
                     actionCalendarEnabled: document.getElementById('toggleAiActionCalendar') ? document.getElementById('toggleAiActionCalendar').checked : true,
                     actionMemoEnabled: document.getElementById('toggleAiActionMemo') ? document.getElementById('toggleAiActionMemo').checked : true,
