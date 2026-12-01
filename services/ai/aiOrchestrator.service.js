@@ -202,7 +202,23 @@ async function prepareOrchestrationContext({ prompt, history = [], user, prefere
     const contextBlocks = [];
     if (/(20\d{2}\s*년|올해|내년|작년|몇\s*년|몇\s*달|몇\s*개월|며칠|남았|남은|디데이|d-?day|무슨\s*요일|오늘\s*날짜|내일\s*날짜)/i.test(safePrompt)) {
         const kstNow = getKstContext();
-        contextBlocks.push(`[현재 시각 기준]\n지금은 ${kstNow.fullString}이며, 올해는 ${kstNow.year}년입니다. 연도·날짜·남은 기간은 반드시 ${kstNow.year}년(${kstNow.todayDate}) 기준으로 계산하세요.`);
+        let extraCalc = '';
+        const yearMatch = safePrompt.match(/(20\d{2})\s*년/);
+        if (yearMatch) {
+            const targetYear = parseInt(yearMatch[1], 10);
+            const curYear = parseInt(kstNow.year, 10);
+            const todayUtc = Date.parse(`${kstNow.todayDate}T00:00:00Z`);
+            const targetStartUtc = Date.parse(`${targetYear}-01-01T00:00:00Z`);
+            const diffDays = Math.round((targetStartUtc - todayUtc) / 86400000);
+            if (diffDays > 0) {
+                extraCalc = `\n- 사전 계산 결과: 오늘(${kstNow.todayDate}) 기준 ${targetYear}년 1월 1일까지 정확히 ${diffDays}일 남았습니다. (연도 차이: ${targetYear - curYear}년)`;
+            } else if (targetYear === curYear) {
+                extraCalc = `\n- 사전 계산 결과: ${targetYear}년은 바로 올해입니다.`;
+            } else {
+                extraCalc = `\n- 사전 계산 결과: ${targetYear}년은 올해(${curYear}년)보다 ${curYear - targetYear}년 전입니다.`;
+            }
+        }
+        contextBlocks.push(`[현재 시각 기준]\n지금은 ${kstNow.fullString}이며, 올해는 ${kstNow.year}년입니다. 연도·날짜·남은 기간은 반드시 아래 현재 시각과 사전 계산 결과를 그대로 사용해 답변하세요.${extraCalc}`);
     }
     if (toolResults.length > 0) {
         contextBlocks.push(`[참고용 실시간 포털 데이터]\n${toolResults.join('\n\n')}`);
