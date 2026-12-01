@@ -28,7 +28,10 @@
         get_blood_records: '혈압·복약',
         get_asset_summary: '금융 자산',
         get_system_status: '서버 상태',
-        memo_to_wiki: '메모→위키'
+        memo_to_wiki: '메모→위키',
+        search_ai_summary: '검색 AI 요약',
+        gemini_fallback: 'Gemini 폴백',
+        local_fallback: '로컬 폴백'
     };
 
     function formatToolLabels(rawTools) {
@@ -206,7 +209,10 @@
                 balanced: '<span style="background:#dbeafe; color:#1e40af; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:700;">⚖️ 균형 3B</span>',
                 reasoning: '<span style="background:#ede9fe; color:#5b21b6; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:700;">🧠 깊은 생각</span>',
                 action_agent: '<span style="background:#ecfeff; color:#0e7490; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:700;">⚡ 자동 생성</span>',
-                policy: '<span style="background:#fee2e2; color:#991b1b; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:700;">🛡️ 권한 보호</span>'
+                policy: '<span style="background:#fee2e2; color:#991b1b; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:700;">🛡️ 권한 보호</span>',
+                search_local: '<span style="background:#e0f2fe; color:#0369a1; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:700;">🔍 검색 로컬</span>',
+                search_cloud: '<span style="background:#fef3c7; color:#92400e; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:700;">☁️ 검색 Gemini</span>',
+                search_instant: '<span style="background:#f1f5f9; color:#334155; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:700;">⚡ 검색 즉시요약</span>'
             };
 
             const fmtAudit = typeof window.formatAdminKst === 'function'
@@ -221,7 +227,11 @@
                         ? '<span style="background:#f1f5f9; color:#334155; padding:2px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">등록 취소</span>'
                         : (r.status === 'BLOCKED'
                             ? '<span style="background:#fef3c7; color:#92400e; padding:2px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">권한 차단</span>'
-                            : '<span style="background:#fee2e2; color:#b91c1c; padding:2px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">오류</span>'));
+                            : (r.status === 'FALLBACK'
+                                ? '<span style="background:#fef3c7; color:#92400e; padding:2px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">폴백 전환</span>'
+                                : (r.status === 'PARTIAL'
+                                    ? '<span style="background:#e0f2fe; color:#0369a1; padding:2px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">부분 응답</span>'
+                                    : '<span style="background:#fee2e2; color:#b91c1c; padding:2px 6px; border-radius:4px; font-size:0.72rem; font-weight:700;">오류</span>'))));
                 return `
                     <tr>
                         <td style="font-size:0.77rem; color:#64748b; white-space:nowrap;">${safeEsc(fmtAudit(r.created_at))}</td>

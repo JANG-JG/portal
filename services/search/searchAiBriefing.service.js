@@ -13,6 +13,7 @@ const { searchAllInternal } = require('./internalSearch.service');
 const { searchExternal, isEngineEnabled, incrementUsage } = require('./externalSearch.service');
 const { enrichBriefingContextWithLiveBody } = require('./webBotLiveReader.service');
 const { OLLAMA_HOST, getBalancedModel, getChatModel } = require('../aiModelRouter.service');
+const { recordAiAuditLog } = require('../aiAuditLog.service');
 
 const ipv4HttpsAgent = new https.Agent({ family: 4 });
 
@@ -297,7 +298,7 @@ async function tryGeminiStream(query, publicContext, internalSkippedCount, signa
     if (cached && Date.now() - cached.ts < SUMMARY_CACHE_TTL_MS) {
         sendEvent({ meta: { mode: 'cloud', cached: true, internalSkippedCount } });
         sendEvent({ token: cached.text });
-        return { ok: true };
+        return { ok: true, cached: true, model: 'gemini-cache' };
     }
 
     const { systemPrompt, userPrompt } = buildPrompts(query, publicContext, false);
@@ -312,13 +313,13 @@ async function tryGeminiStream(query, publicContext, internalSkippedCount, signa
             });
             setBoundedCache(publicSummaryCache, cacheKey, { ts: Date.now(), text });
             incrementUsage('geminiSummary', false).catch(() => {});
-            return { ok: true };
+            return { ok: true, model: modelName };
         } catch (err) {
             if (signal.aborted || err.message === 'ABORTED') return { ok: false, aborted: true };
             console.warn(`[Search AI Gemini] ${modelName} 실패:`, err.message);
             if (emittedAny) {
                 incrementUsage('geminiSummary', true).catch(() => {});
-                return { ok: false, partial: true };
+                return { ok: false, partial: true, model: modelName };
             }
         }
     }
@@ -513,6 +514,7 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
             : [publicContext, internalContext]
         ).filter(Boolean).join('\n\n').slice(0, 1800);
 
+        const aiStartMs = Date.now();
         if (localContext) {
             let sentMeta = false;
             const localRes = await streamLocalOllamaSummary(q, localContext, controller.signal, (tok) => {
@@ -527,6 +529,16 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
                 return;
             }
             if (localRes.ok || localRes.partial) {
+                recordAiAuditLog({
+                    user: req.user,
+                    requestType: 'search_summary',
+                    routedMode: 'search_local',
+                    model: localRes.model || localModel,
+                    toolsUsed: ['search_ai_summary'],
+                    prompt: q,
+                    durationMs: Date.now() - aiStartMs,
+                    status: localRes.ok ? 'SUCCESS' : 'PARTIAL'
+                });
                 sendEvent({ done: true });
                 return res.end();
             }
@@ -535,12 +547,25 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
         // 로컬 Ollama 오프라인/실패 시: 공개 검색은 Gemini로 안전 폴백
         let fallbackFromCloud = false;
         if (canUseCloud) {
+            const cloudStartMs = Date.now();
             const cloudRes = await tryGeminiStream(q, publicContext, internalTotal, controller.signal, sendEvent);
             if (cloudRes.aborted) {
                 if (!res.writableEnded) res.end();
                 return;
             }
             if (cloudRes.ok || cloudRes.partial) {
+                if (!cloudRes.cached) {
+                    recordAiAuditLog({
+                        user: req.user,
+                        requestType: 'search_summary',
+                        routedMode: 'search_cloud',
+                        model: cloudRes.model || 'gemini',
+                        toolsUsed: ['search_ai_summary', 'gemini_fallback'],
+                        prompt: q,
+                        durationMs: Date.now() - cloudStartMs,
+                        status: cloudRes.ok ? 'SUCCESS' : 'PARTIAL'
+                    });
+                }
                 sendEvent({ done: true });
                 return res.end();
             }
@@ -549,6 +574,16 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
 
         // 최종 안전 폴백: 즉시 구조화 요약
         const instantText = buildInstantInternalSummary(q, ctx);
+        recordAiAuditLog({
+            user: req.user,
+            requestType: 'search_summary',
+            routedMode: 'search_instant',
+            model: 'instant-fallback',
+            toolsUsed: ['search_ai_summary', 'local_fallback'],
+            prompt: q,
+            durationMs: Date.now() - aiStartMs,
+            status: 'FALLBACK'
+        });
         sendEvent({ meta: { mode: 'instant', internalTotal, fallbackFromCloud } });
         sendEvent({
             token: instantText || `'${q}'에 대해 요약할 검색 결과가 충분하지 않습니다.`
@@ -557,6 +592,16 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
         res.end();
     } catch (err) {
         if (err.name !== 'AbortError' && err.message !== 'ABORTED') {
+            recordAiAuditLog({
+                user: req.user,
+                requestType: 'search_summary',
+                routedMode: 'search_local',
+                model: getBalancedModel() || getChatModel() || 'qwen2.5:3b',
+                toolsUsed: ['search_ai_summary'],
+                prompt: q,
+                durationMs: 0,
+                status: 'ERROR'
+            });
             sendEvent({ error: 'AI 요약 생성 중 오류가 발생했습니다.' });
         }
         if (!res.writableEnded) res.end();
