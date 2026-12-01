@@ -19,6 +19,50 @@ const newsGet = (sql, params = []) => new Promise((resolve) => {
     newsDb.get(sql, params, (err, row) => resolve(err ? null : row));
 });
 
+const RANKING_CATEGORY_LABELS = {
+    all: '종합',
+    pol: '정치',
+    eco: '경제',
+    soc: '사회',
+    lif: '생활',
+    wor: '세계',
+    it: 'IT/과학',
+    spo: '스포츠',
+    ent: '연예'
+};
+
+function parseWeatherRow(w) {
+    let details = null;
+    if (w.details_json) {
+        try {
+            details = JSON.parse(w.details_json);
+        } catch (_) {}
+    }
+    const cur = (details && details.current) || {};
+    const info = String(w.weather_info || '');
+    const tempMatch = info.match(/현재\s*(-?\d+(?:\.\d+)?)\s*°?C/i);
+    const city = (details && (details.city_display || details.city)) || '충남 계룡시';
+    const temp = cur.temp !== undefined && cur.temp !== null && cur.temp !== ''
+        ? cur.temp
+        : (tempMatch ? tempMatch[1] : null);
+    const conditionText = cur.condition
+        ? `${cur.icon ? cur.icon + ' ' : ''}${cur.condition}`
+        : (info ? info.slice(0, 36) : '-');
+    const updatedAt = (details && details.updated_at) || w.created_at || w.date || '';
+
+    return {
+        id: w.date,
+        city,
+        date: w.date || '',
+        temp,
+        minTemp: cur.min_temp ?? null,
+        maxTemp: cur.max_temp ?? null,
+        condition: conditionText,
+        pm10: cur.pm10 ?? null,
+        updatedAt
+    };
+}
+
 // GET /api/admin/news/weather-overview — 날씨 캐시 · 포털 랭킹 현황
 router.get('/weather-overview', async (req, res) => {
     try {
@@ -29,38 +73,36 @@ router.get('/weather-overview', async (req, res) => {
             rankingRows,
             breakingCountRow
         ] = await Promise.all([
-            newsAll(`SELECT * FROM daily_weather ORDER BY id DESC LIMIT 12`),
+            newsAll(`SELECT date, weather_info, created_at, details_json FROM daily_weather ORDER BY date DESC LIMIT 12`),
             newsGet(`SELECT COUNT(*) as cnt FROM daily_weather`),
-            newsGet(`SELECT COUNT(*) as total, MAX(created_at) as latestAt FROM portal_ranking`),
-            newsAll(`SELECT id, portal_name, rank_order, title, media_name, created_at
+            newsGet(`SELECT COUNT(*) as total, MAX(collected_at) as latestAt FROM portal_ranking`),
+            newsAll(`SELECT id, category, rank, title, media_name, collected_at
                      FROM portal_ranking
-                     ORDER BY id DESC LIMIT 20`),
+                     ORDER BY collected_at DESC, rank ASC LIMIT 20`),
             newsGet(`SELECT COUNT(*) as cnt FROM pushed_breaking_history`)
         ]);
 
-        const weatherItems = weatherRows.map((w) => ({
-            id: w.id,
-            city: w.city || w.region || w.location || '기본 지역',
-            date: w.date || w.target_date || '',
-            temp: w.current_temp ?? w.temp ?? w.temperature ?? null,
-            minTemp: w.min_temp ?? null,
-            maxTemp: w.max_temp ?? null,
-            condition: w.condition || w.sky_status || w.weather_desc || '-',
-            pm10: w.pm10 ?? w.fine_dust ?? null,
-            updatedAt: w.updated_at || w.created_at || ''
+        const weatherItems = weatherRows.map(parseWeatherRow);
+        const mappedRankings = rankingRows.map((r) => ({
+            id: r.id,
+            portal_name: RANKING_CATEGORY_LABELS[r.category] || r.category || '포털',
+            rank_order: r.rank,
+            title: r.title,
+            media_name: r.media_name || '-',
+            created_at: r.collected_at || ''
         }));
 
         return res.json({
             success: true,
             weather: {
                 totalCount: weatherCountRow?.cnt || 0,
-                latestUpdatedAt: weatherItems[0]?.updatedAt || '',
+                latestUpdatedAt: weatherItems[0]?.updatedAt || weatherRows[0]?.created_at || '',
                 items: weatherItems
             },
             ranking: {
                 totalCount: rankingMeta?.total || 0,
                 latestAt: rankingMeta?.latestAt || '',
-                items: rankingRows
+                items: mappedRankings
             },
             breakingTotal: breakingCountRow?.cnt || 0
         });
@@ -74,10 +116,10 @@ router.get('/weather-overview', async (req, res) => {
 router.post('/weather-refresh', async (req, res) => {
     try {
         const base = process.env.NEWS_INTERNAL_URL || 'http://127.0.0.1:5050';
-        const resp = await fetch(`${base}/api/internal/weather/refresh`, {
-            method: 'POST',
+        const resp = await fetch(`${base}/api/weather/ai-context`, {
+            method: 'GET',
             headers: JWT_SECRET ? { 'X-Internal-Secret': JWT_SECRET } : {},
-            signal: AbortSignal.timeout(6000)
+            signal: AbortSignal.timeout(12000)
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok) {
@@ -88,8 +130,8 @@ router.post('/weather-refresh', async (req, res) => {
         }
         return res.json({
             success: true,
-            message: data.message || '날씨 캐시 갱신 요청이 정상 완료되었습니다.',
-            detail: data
+            message: '기상청·에어코리아 날씨 캐시를 최신 데이터로 갱신했습니다.',
+            detail: { city: data.city || '', updatedAt: data.updated_at || '' }
         });
     } catch (err) {
         console.error('[admin/news/weather-refresh] 실패:', err.message);
