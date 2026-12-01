@@ -304,9 +304,10 @@ function callGeminiJson(apiKey, modelName, systemPrompt, userPrompt) {
                 'Content-Length': Buffer.byteLength(payload)
             }
         }, (res) => {
-            let body = '';
-            res.on('data', (c) => { body += c.toString('utf8'); });
+            const chunks = [];
+            res.on('data', (c) => { chunks.push(c); });
             res.on('end', () => {
+                const body = Buffer.concat(chunks).toString('utf8');
                 if (res.statusCode < 200 || res.statusCode >= 300) {
                     console.warn(`[KnowledgeCard Gemini] ${modelName} HTTP ${res.statusCode}`);
                     return resolve({ ok: false });

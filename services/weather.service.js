@@ -110,7 +110,7 @@ function formatCityDisplayName(rawCity) {
 const weatherCacheMap = new Map();
 const inFlightWeatherFetches = new Map();
 const WEATHER_CACHE_TTL_MS = 10 * 60 * 1000;
-const { kickNewsWeatherRefreshIfStale } = require('./weatherRefreshKick.service');
+const { kickNewsWeatherRefreshIfStale, fetchNewsKmaCityWeather } = require('./weatherRefreshKick.service');
 
 // Open-Meteo daily 응답 → [{ date, label, condition, min, max, rain }] (오늘/내일/모레 예보)
 function buildDailyForecast(daily) {
@@ -240,6 +240,8 @@ function getSavedKmaWeather(cityKey) {
                             pm25_status: air.pm25_status || parsedText.air_quality?.pm25_status || '보통',
                             station_name: air.station_name || ''
                         },
+                        pm10_grade: air.pm10_status || parsedText.air_quality?.pm10_status || null,
+                        pm25_grade: air.pm25_status || parsedText.air_quality?.pm25_status || null,
                         guide: guideText,
                         lifestyle: Array.isArray(lifestyle.guides) ? lifestyle.guides : [],
                         data_source: 'kma',
@@ -286,6 +288,15 @@ async function refreshWeatherInBackground(rawCity, korCityName) {
     const fetchPromise = (async () => {
         try {
             const coords = CITY_COORDS[cityKey] || CITY_COORDS['Seoul'];
+            const displayName = formatCityDisplayName(korCityName || CITY_KO_MAP[cityKey] || cityKey);
+
+            // 1순위: news-dashboard 기상청 + 에어코리아 내부 API 조회
+            const kmaData = await fetchNewsKmaCityWeather(cityKey, coords.lat, coords.lon, displayName);
+            if (kmaData) {
+                weatherCacheMap.set(cityKey, { timestamp: Date.now(), data: kmaData });
+                return kmaData;
+            }
+
             const openMeteoUrl = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,cloud_cover,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=3&timezone=Asia%2FTokyo`;
 
             const controller = new AbortController();

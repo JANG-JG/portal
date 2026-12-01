@@ -25,4 +25,70 @@ function kickNewsWeatherRefreshIfStale(updatedAt) {
     return true;
 }
 
-module.exports = { kickNewsWeatherRefreshIfStale };
+async function fetchNewsKmaCityWeather(cityCode, lat, lon, displayName = '') {
+    if (!JWT_SECRET) return null;
+    const base = process.env.NEWS_INTERNAL_URL || 'http://127.0.0.1:5050';
+    const qs = new URLSearchParams({ city: String(cityCode || 'Seoul').slice(0, 40) });
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        qs.set('lat', lat.toFixed(4));
+        qs.set('lon', lon.toFixed(4));
+    }
+    try {
+        const resp = await fetch(`${base}/api/internal/weather/city?${qs.toString()}`, {
+            method: 'GET',
+            headers: { 'X-Internal-Secret': JWT_SECRET },
+            signal: AbortSignal.timeout(4500)
+        });
+        if (!resp.ok) return null;
+        const json = await resp.json();
+        const kma = (json && json.success && json.data && json.data.data_source === 'kma') ? json.data : null;
+        if (!kma || !kma.current) return null;
+        const curr = kma.current;
+        const air = kma.air_quality || {};
+        const fmtTemp = (v) => (v !== undefined && v !== null && String(v).trim() !== ''
+            ? `${String(v).replace('°C', '').trim()}°C` : '');
+        const iconSlug = curr.icon_slug || 'clear-day';
+        const pm10Grade = air.pm10_status && air.pm10_status !== '-' ? air.pm10_status : null;
+        const pm25Grade = air.pm25_status && air.pm25_status !== '-' ? air.pm25_status : null;
+        return {
+            city: displayName || kma.city_display || cityCode,
+            city_code: cityCode,
+            temp: fmtTemp(curr.temp) || '-',
+            feels_like: fmtTemp(curr.feels_like) || fmtTemp(curr.temp) || '-',
+            min_temp: fmtTemp(curr.min_temp),
+            max_temp: fmtTemp(curr.max_temp),
+            condition: curr.condition || '맑음',
+            icon: curr.icon || '🌤️',
+            icon_slug: iconSlug,
+            icon_url: `https://cdn.jsdelivr.net/gh/basmilius/weather-icons@dev/production/fill/svg/${iconSlug}.svg`,
+            is_day: curr.is_day !== undefined ? Number(curr.is_day) : 1,
+            humidity: curr.humidity ? `${String(curr.humidity).replace('%', '')}%` : '',
+            wind_speed: curr.wind_speed ? `${String(curr.wind_speed).replace('km/h', '')}km/h` : '',
+            wind_dir: curr.wind_dir || '',
+            air_quality: {
+                pm10: air.pm10 || '-',
+                pm10_status: pm10Grade || '보통',
+                pm25: air.pm2_5 || air.pm25 || '-',
+                pm25_status: pm25Grade || '보통',
+                station_name: air.station_name || ''
+            },
+            pm10_grade: pm10Grade,
+            pm25_grade: pm25Grade,
+            data_source: 'kma',
+            source_label: '기상청·에어코리아',
+            updated_at: kma.updated_at || '',
+            forecast: Array.isArray(kma.daily) ? kma.daily.slice(0, 3).map((d, i) => ({
+                date: d.date || '',
+                label: d.day_label || (i === 0 ? '오늘' : (i === 1 ? '내일' : '모레')),
+                condition: d.condition || '-',
+                min: fmtTemp(d.min_temp) || '-',
+                max: fmtTemp(d.max_temp) || '-',
+                rain: d.rain_prob !== undefined ? `${d.rain_prob}%` : '-'
+            })) : []
+        };
+    } catch (_) {
+        return null;
+    }
+}
+
+module.exports = { kickNewsWeatherRefreshIfStale, fetchNewsKmaCityWeather };

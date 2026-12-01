@@ -42,7 +42,10 @@
         if (widget.type === 'weather') {
             const w = widget.data;
             card.style.containerType = 'inline-size';
-            card.appendChild(makeEl('span', 'jg-smart-badge', w.isGlobal ? '🌍 해외 날씨 · 주간예보' : '🌤️ 실시간 날씨 · 7일 주간예보'));
+            const wxBadge = w.isGlobal
+                ? '🌍 해외 날씨 · 주간예보'
+                : (w.data_source === 'kma' ? '🌤️ 기상청 · 에어코리아 실시간 날씨' : '🌤️ 실시간 날씨 · 7일 주간예보');
+            card.appendChild(makeEl('span', 'jg-smart-badge', wxBadge));
 
             const main = makeEl('div', 'jg-weather-main');
             const left = makeEl('div', 'jg-weather-left');

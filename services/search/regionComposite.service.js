@@ -142,29 +142,34 @@ async function fetchCoord7DayWeather(lat, lng, baseWeather = null, cityLabel = '
     const key = `${lat.toFixed(3)},${lng.toFixed(3)}`;
     let rawWx = getMapBounded(coordWeatherCache, key, REGION_CACHE_TTL_MS);
 
-    if (!rawWx) {
-        try {
-            const res = await axios.get('https://api.open-meteo.com/v1/forecast', {
-                params: {
-                    latitude: lat,
-                    longitude: lng,
-                    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m',
-                    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
-                    timezone: 'auto',
-                    forecast_days: 7
-                },
-                timeout: 3500
-            });
-            if (res.data?.current) {
-                rawWx = res.data;
-                setMapBounded(coordWeatherCache, key, rawWx, 200);
-            }
-        } catch (_) {
-            rawWx = null;
-        }
-    }
+    const needsKma = !baseWeather?.isGlobal && baseWeather?.data_source !== 'kma'
+        && lat >= 33.0 && lat <= 38.9 && lng >= 124.5 && lng <= 132.0;
+    const { fetchNewsKmaCityWeather } = require('../weatherRefreshKick.service');
 
-    if (!rawWx?.current) return baseWeather;
+    const [omRes, kmaWx] = await Promise.all([
+        rawWx ? Promise.resolve(rawWx) : axios.get('https://api.open-meteo.com/v1/forecast', {
+            params: {
+                latitude: lat,
+                longitude: lng,
+                current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m',
+                daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+                timezone: 'auto',
+                forecast_days: 7
+            },
+            timeout: 3500
+        }).then((res) => {
+            if (res.data?.current) {
+                setMapBounded(coordWeatherCache, key, res.data, 200);
+                return res.data;
+            }
+            return null;
+        }).catch(() => null),
+        needsKma ? fetchNewsKmaCityWeather(baseWeather?.city_code || cityLabel || 'Seoul', lat, lng, cityLabel) : Promise.resolve(null)
+    ]);
+
+    rawWx = omRes;
+    const effectiveBase = kmaWx || baseWeather;
+    if (!rawWx?.current) return effectiveBase;
     const cur = rawWx.current;
     const daily = rawWx.daily || {};
     const forecast7d = (daily.time || []).slice(0, 7).map((date, idx) => {
@@ -185,17 +190,23 @@ async function fetchCoord7DayWeather(lat, lng, baseWeather = null, cityLabel = '
         };
     });
 
+    const pm10Grade = effectiveBase?.pm10_grade || effectiveBase?.air_quality?.pm10_status || null;
+    const pm25Grade = effectiveBase?.pm25_grade || effectiveBase?.air_quality?.pm25_status || null;
+
     return {
-        city: cityLabel || baseWeather?.city || '현재 지역',
-        isGlobal: Boolean(baseWeather?.isGlobal),
-        temp: baseWeather?.temp || `${cur.temperature_2m.toFixed(1)}°C`,
-        feels_like: baseWeather?.feels_like || `${cur.apparent_temperature.toFixed(1)}°C`,
-        condition: baseWeather?.condition || WMO_KO[cur.weather_code] || '맑음',
-        icon: baseWeather?.icon || wmoToIcon(cur.weather_code, cur.is_day),
-        humidity: baseWeather?.humidity || `${cur.relative_humidity_2m}%`,
-        wind_speed: baseWeather?.wind_speed || `${cur.wind_speed_10m}km/h`,
-        pm10_grade: baseWeather?.pm10_grade || null,
-        pm25_grade: baseWeather?.pm25_grade || null,
+        city: cityLabel || effectiveBase?.city || '현재 지역',
+        isGlobal: Boolean(effectiveBase?.isGlobal),
+        data_source: effectiveBase?.data_source || 'open-meteo',
+        source_label: effectiveBase?.source_label || '',
+        temp: effectiveBase?.temp || `${cur.temperature_2m.toFixed(1)}°C`,
+        feels_like: effectiveBase?.feels_like || `${cur.apparent_temperature.toFixed(1)}°C`,
+        condition: effectiveBase?.condition || WMO_KO[cur.weather_code] || '맑음',
+        icon: effectiveBase?.icon || wmoToIcon(cur.weather_code, cur.is_day),
+        humidity: effectiveBase?.humidity || `${cur.relative_humidity_2m}%`,
+        wind_speed: effectiveBase?.wind_speed || `${cur.wind_speed_10m}km/h`,
+        air_quality: effectiveBase?.air_quality || null,
+        pm10_grade: pm10Grade,
+        pm25_grade: pm25Grade,
         forecast: forecast7d
     };
 }
