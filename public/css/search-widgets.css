@@ -4,8 +4,8 @@
 
 /* 스마트 즉답 카드 */
 .jg-smart-card {
-    background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
-    border: 1px solid #bfdbfe;
+    background: var(--jgs-card, #ffffff);
+    border: 1px solid var(--jgs-border, #e2e8f0);
     border-radius: 16px;
     padding: 1rem 1.1rem;
     margin-bottom: 1rem;
@@ -16,8 +16,8 @@
     display: inline-block;
     font-size: 0.72rem;
     font-weight: 700;
-    color: #1d4ed8;
-    background: #dbeafe;
+    color: var(--jgs-muted, #475569);
+    background: #f1f5f9;
     padding: 0.15rem 0.55rem;
     border-radius: 999px;
     margin-bottom: 0.5rem;
@@ -68,7 +68,7 @@
     gap: 0.45rem;
     margin-top: 0.85rem;
     padding-top: 0.75rem;
-    border-top: 1px solid #dbeafe;
+    border-top: 1px solid var(--jgs-border, #e2e8f0);
 }
 
 .jg-forecast-item {
@@ -401,9 +401,9 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    border: 1px solid #c7d2fe;
-    background: linear-gradient(135deg, #eef2ff 0%, #e0f2fe 100%);
-    color: #3730a3;
+    border: 1px solid var(--jgs-border, #e2e8f0);
+    background: var(--jgs-card, #ffffff);
+    color: var(--jgs-text, #1e293b);
     font-weight: 700;
     font-size: 0.83rem;
     padding: 0.42rem 0.8rem;
@@ -412,14 +412,19 @@
     flex-shrink: 0;
 }
 
+.jg-ai-summary-btn:hover:not(:disabled) {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+
 .jg-ai-summary-btn:disabled {
     opacity: 0.65;
     cursor: wait;
 }
 
 .jg-ai-summary-card {
-    background: linear-gradient(135deg, #f5f3ff 0%, #ffffff 100%);
-    border: 1px solid #ddd6fe;
+    background: var(--jgs-card, #ffffff);
+    border: 1px solid var(--jgs-border, #e2e8f0);
     border-radius: 14px;
     padding: 0.95rem 1.05rem;
     margin-bottom: 1rem;
