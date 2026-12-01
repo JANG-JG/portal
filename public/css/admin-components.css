@@ -309,6 +309,10 @@
     gap: 0.75rem;
 }
 
+.stat-summary-grid.cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .stat-summary-box {
     display: flex;
     flex-direction: column;
@@ -320,14 +324,16 @@
     min-width: 0;
 }
 
-.stat-summary-box .label {
+.stat-summary-box .label,
+.stat-summary-box .stat-summary-label {
     font-size: 0.76rem;
     font-weight: 600;
     color: #64748b;
     line-height: 1.3;
 }
 
-.stat-summary-box .value {
+.stat-summary-box .value,
+.stat-summary-box .stat-summary-value {
     font-size: 1.18rem;
     font-weight: 800;
     color: #0f172a;
@@ -335,18 +341,71 @@
     word-break: break-word;
 }
 
+.admin-input {
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: #1e293b;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.5rem;
+    padding: 0.42rem 0.7rem;
+    line-height: 1.4;
+    box-sizing: border-box;
+    max-width: 100%;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-input:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.security-check-item {
+    border: 1px solid #e2e8f0;
+    border-left-width: 4px;
+    border-radius: 0.75rem;
+    padding: 0.95rem 1.1rem;
+    background: #ffffff;
+    color: #0f172a;
+    box-sizing: border-box;
+}
+
+.security-check-item-title {
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.security-check-item-detail {
+    font-size: 0.85rem;
+    color: #334155;
+    margin-bottom: 0.35rem;
+    line-height: 1.5;
+}
+
+.security-check-item-rec {
+    font-size: 0.79rem;
+    color: #64748b;
+    line-height: 1.45;
+}
+
 @media (max-width: 768px) {
-    .stat-summary-grid {
+    .stat-summary-grid,
+    .stat-summary-grid.cols-3 {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.6rem;
     }
     .stat-summary-box {
         padding: 0.75rem 0.85rem;
     }
-    .stat-summary-box .value {
+    .stat-summary-box .value,
+    .stat-summary-box .stat-summary-value {
         font-size: 1.05rem;
     }
 }
+
 
 
 

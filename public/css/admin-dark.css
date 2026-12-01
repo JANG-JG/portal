@@ -123,11 +123,32 @@
     border-color: #334155;
 }
 
-[data-admin-theme="dark"] .stat-summary-box .label {
+[data-admin-theme="dark"] .stat-summary-box .label,
+[data-admin-theme="dark"] .stat-summary-box .stat-summary-label {
     color: #94a3b8;
 }
 
-[data-admin-theme="dark"] .stat-summary-box .value {
+[data-admin-theme="dark"] .stat-summary-box .value,
+[data-admin-theme="dark"] .stat-summary-box .stat-summary-value {
     color: #f8fafc;
 }
+
+[data-admin-theme="dark"] .security-check-item {
+    background: #0f172a;
+    border-color: #334155;
+    color: #f1f5f9;
+}
+
+[data-admin-theme="dark"] .security-check-item-title {
+    color: #f8fafc;
+}
+
+[data-admin-theme="dark"] .security-check-item-detail {
+    color: #cbd5e1;
+}
+
+[data-admin-theme="dark"] .security-check-item-rec {
+    color: #94a3b8;
+}
+
 

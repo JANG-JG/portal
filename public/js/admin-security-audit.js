@@ -39,7 +39,7 @@
         const status = statusSel ? statusSel.value : 'all';
         const q = searchInput ? searchInput.value.trim() : '';
 
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1.5rem; color:#64748b;">관리자 작업 감사 로그를 불러오는 중...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color:#64748b;">관리자 작업 감사 로그를 불러오는 중...</td></tr>';
 
         try {
             const params = new URLSearchParams({ limit: '60', status });
@@ -47,7 +47,7 @@
             const res = await fetch('/api/admin/security/audit-logs?' + params.toString(), { credentials: 'include' });
             const data = await res.json();
             if (!res.ok || !data.success) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1.5rem; color:#dc2626;">' + esc(data.message || '조회 실패') + '</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color:#dc2626;">' + esc(data.message || '조회 실패') + '</td></tr>';
                 return;
             }
 
@@ -58,7 +58,7 @@
 
             const logs = Array.isArray(data.logs) ? data.logs : [];
             if (logs.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1.75rem; color:#64748b;">조건에 맞는 관리자 작업 기록이 없습니다. 설정 변경이나 백업 실행 시 자동으로 기록됩니다.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.75rem; color:#64748b;">조건에 맞는 관리자 작업 기록이 없습니다. 설정 변경이나 백업 실행 시 자동으로 기록됩니다.</td></tr>';
                 return;
             }
 
@@ -81,7 +81,7 @@
                 `;
             }).join('');
         } catch (err) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1.5rem; color:#dc2626;">감사 로그를 불러오는 중 네트워크 오류가 발생했습니다.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color:#dc2626;">감사 로그를 불러오는 중 네트워크 오류가 발생했습니다.</td></tr>';
         }
     }
 
@@ -121,16 +121,16 @@
             listEl.innerHTML = items.map((item) => {
                 const borderLeft = item.status === 'pass' ? '#10b981' : (item.status === 'fail' ? '#ef4444' : '#f59e0b');
                 return `
-                    <div style="border:1px solid #e2e8f0; border-left:4px solid ${borderLeft}; border-radius:0.75rem; padding:0.95rem 1.1rem; background:var(--admin-card-bg, #ffffff);">
+                    <div class="security-check-item" style="border-left-color:${borderLeft};">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.4rem;">
                             <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
                                 <span class="badge-admin-chip">${esc(item.category || '보안')}</span>
-                                <strong style="font-size:0.94rem;">${esc(item.title || '')}</strong>
+                                <strong class="security-check-item-title">${esc(item.title || '')}</strong>
                             </div>
                             ${checkBadge(item.status)}
                         </div>
-                        <div style="font-size:0.86rem; color:#334155; margin-bottom:0.35rem; line-height:1.5;">${esc(item.detail || '')}</div>
-                        <div style="font-size:0.8rem; color:#64748b;">💡 권장 조치: ${esc(item.recommendation || '')}</div>
+                        <div class="security-check-item-detail">${esc(item.detail || '')}</div>
+                        <div class="security-check-item-rec">💡 권장 조치: ${esc(item.recommendation || '')}</div>
                     </div>
                 `;
             }).join('');
