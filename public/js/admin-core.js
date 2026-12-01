@@ -201,6 +201,8 @@ function switchAdminSubTab(subId, btn, shouldScroll = false, slideDirection = nu
         'subpane-modules-widgets': 'loadDashboardWidgetsList',
         'subpane-modules-notice': 'loadAdminNoticeConfig',
         'subpane-security-push': 'loadAdminPushSubscriptions',
+        'subpane-security-audit': 'loadAdminAuditLogs',
+        'subpane-security-check': 'runAdminSecuritySelfCheck',
         'subpane-notify-server-alerts': 'loadServerAlertConfig',
         'subpane-notify-schedulers': 'loadAdminSchedulers',
         'subpane-blood-care': 'loadBloodCareSummary',

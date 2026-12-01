@@ -184,4 +184,102 @@
                     </div>
                 </div>
             </div>
+
+            <!-- 서브 4: 관리자 작업 감사 로그 -->
+            <div id="subpane-security-audit" class="admin-sub-pane hidden-pane">
+                <div class="admin-card">
+                    <div class="admin-card-header" style="flex-wrap:wrap; gap:0.5rem;">
+                        <div>
+                            <h3 id="adminAuditTableHeading">📜 관리자 작업 감사 로그</h3>
+                            <p style="font-size:0.8rem; color:#64748b; margin:0.25rem 0 0;">
+                                설정 변경·권한 수정·백업 실행 등 모든 관리자 상태 변경 이력을 자동 기록합니다. (비밀번호·토큰은 자동 마스킹)
+                            </p>
+                        </div>
+                        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+                            <select id="adminAuditStatusFilter" class="admin-input" style="width:auto; min-width:110px; padding:0.35rem 0.6rem; font-size:0.82rem;" onchange="loadAdminAuditLogs()">
+                                <option value="all">전체 상태</option>
+                                <option value="ok">성공만</option>
+                                <option value="fail">실패만</option>
+                            </select>
+                            <input id="adminAuditSearchInput" type="search" class="admin-input" placeholder="작업·경로 검색..." style="width:160px; padding:0.35rem 0.65rem; font-size:0.82rem;" onkeydown="if(event.key==='Enter') loadAdminAuditLogs()">
+                            <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadAdminAuditLogs()">🔄 새로고침</button>
+                        </div>
+                    </div>
+
+                    <div class="stat-summary-grid" style="margin-top:0.85rem;">
+                        <div class="stat-summary-box">
+                            <span class="stat-summary-label">누적 기록 (최근 1,000건 보관)</span>
+                            <strong id="auditSummaryTotal" class="stat-summary-value">-</strong>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="stat-summary-label">오늘 관리자 작업</span>
+                            <strong id="auditSummaryToday" class="stat-summary-value">-</strong>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="stat-summary-label">오류·차단 응답 (4xx/5xx)</span>
+                            <strong id="auditSummaryFail" class="stat-summary-value">-</strong>
+                        </div>
+                    </div>
+
+                    <div class="admin-table-region" tabindex="0" role="region" aria-labelledby="adminAuditTableHeading" style="margin-top:1rem;">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">일시</th>
+                                    <th scope="col">관리자</th>
+                                    <th scope="col">작업 내용 및 경로</th>
+                                    <th scope="col">결과</th>
+                                    <th scope="col">접속 IP</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminAuditLogsTableBody">
+                                <tr><td colspan="5" style="text-align:center; padding:1.5rem; color:#64748b;">감사 로그를 불러오는 중...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 서브 5: 원클릭 보안 자가점검 -->
+            <div id="subpane-security-check" class="admin-sub-pane hidden-pane">
+                <div class="admin-card">
+                    <div class="admin-card-header" style="flex-wrap:wrap; gap:0.5rem;">
+                        <div>
+                            <h3>🔎 원클릭 보안·인프라 자가점검</h3>
+                            <p style="font-size:0.8rem; color:#64748b; margin:0.25rem 0 0;">
+                                파일 권한(.env·DB), 서명키 강도, 최근 로그인 실패 추이, 백업 최신성을 읽기 전용으로 안전하게 점검합니다.
+                            </p>
+                        </div>
+                        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+                            <span id="selfCheckTime" style="font-size:0.78rem; color:#64748b;"></span>
+                            <button type="button" id="btnRunSecuritySelfCheck" class="btn-admin btn-admin-primary btn-admin-sm" onclick="runAdminSecuritySelfCheck()">
+                                🛡️ 지금 보안 자가점검 실행
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="stat-summary-grid" style="margin-top:0.85rem;">
+                        <div class="stat-summary-box">
+                            <span class="stat-summary-label">종합 보안 점수</span>
+                            <strong id="selfCheckScore" class="stat-summary-value">-</strong>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="stat-summary-label">정상 항목</span>
+                            <strong id="selfCheckPass" class="stat-summary-value" style="color:#059669;">-</strong>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="stat-summary-label">주의 권장</span>
+                            <strong id="selfCheckWarn" class="stat-summary-value" style="color:#d97706;">-</strong>
+                        </div>
+                        <div class="stat-summary-box">
+                            <span class="stat-summary-label">즉시 조치 필요</span>
+                            <strong id="selfCheckFail" class="stat-summary-value" style="color:#dc2626;">-</strong>
+                        </div>
+                    </div>
+
+                    <div id="securitySelfCheckList" style="display:flex; flex-direction:column; gap:0.75rem; margin-top:1rem;">
+                        <div style="text-align:center; padding:1.5rem; color:#64748b;">보안 자가점검 결과를 불러오는 중입니다...</div>
+                    </div>
+                </div>
+            </div>
         </div>

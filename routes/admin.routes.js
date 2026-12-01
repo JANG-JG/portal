@@ -23,6 +23,11 @@ const schedulerAdminRoutes = require('./admin/scheduler.admin.routes');
 const noticeAdminRoutes = require('./admin/notice.admin.routes');
 const lifeAdminRoutes = require('./admin/life.admin.routes');
 const newsWeatherAdminRoutes = require('./admin/newsWeather.admin.routes');
+const securityAuditAdminRoutes = require('./admin/securityAudit.admin.routes');
+const { adminAuditMiddleware } = require('../services/adminAudit.service');
+
+// 관리자 상태 변경 작업 자동 감사 로그 미들웨어
+router.use(adminAuditMiddleware);
 
 router.use('/blood', bloodAdminRoutes);
 router.use('/news', newsAdminRoutes);
@@ -40,6 +45,7 @@ router.use('/search', searchAdminRoutes);
 router.use('/schedulers', schedulerAdminRoutes);
 router.use('/notice', noticeAdminRoutes);
 router.use('/life', lifeAdminRoutes);
+router.use('/security', securityAuditAdminRoutes);
 router.use('/', overviewHomeAdminRoutes);
 router.use('/', systemAdminRoutes);
 router.use('/', serverAlertsAdminRoutes);
