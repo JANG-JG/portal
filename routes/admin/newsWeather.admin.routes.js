@@ -66,22 +66,36 @@ function parseWeatherRow(w) {
 // GET /api/admin/news/weather-overview — 날씨 캐시 · 포털 랭킹 현황
 router.get('/weather-overview', async (req, res) => {
     try {
+        const fetchLatestCategoryTop = (cat, limit = 5) => newsAll(
+            `SELECT MAX(id) AS id, category, rank, title, media_name, MAX(collected_at) AS collected_at
+             FROM portal_ranking
+             WHERE category = ?
+               AND collected_at = (SELECT MAX(collected_at) FROM portal_ranking WHERE category = ?)
+             GROUP BY rank
+             ORDER BY rank ASC
+             LIMIT ?`,
+            [cat, cat, limit]
+        );
+
         const [
             weatherRows,
             weatherCountRow,
             rankingMeta,
-            rankingRows,
+            allTop,
+            entTop,
+            spoTop,
             breakingCountRow
         ] = await Promise.all([
             newsAll(`SELECT date, weather_info, created_at, details_json FROM daily_weather ORDER BY date DESC LIMIT 12`),
             newsGet(`SELECT COUNT(*) as cnt FROM daily_weather`),
             newsGet(`SELECT COUNT(*) as total, MAX(collected_at) as latestAt FROM portal_ranking`),
-            newsAll(`SELECT id, category, rank, title, media_name, collected_at
-                     FROM portal_ranking
-                     ORDER BY collected_at DESC, rank ASC LIMIT 20`),
+            fetchLatestCategoryTop('all', 5),
+            fetchLatestCategoryTop('ent', 5),
+            fetchLatestCategoryTop('spo', 5),
             newsGet(`SELECT COUNT(*) as cnt FROM pushed_breaking_history`)
         ]);
 
+        const rankingRows = [...allTop, ...entTop, ...spoTop];
         const weatherItems = weatherRows.map(parseWeatherRow);
         const mappedRankings = rankingRows.map((r) => ({
             id: r.id,
