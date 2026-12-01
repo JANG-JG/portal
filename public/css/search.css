@@ -4,14 +4,14 @@
    ========================================================================== */
 
 :root {
-    --jgs-bg: #f8fafc;
+    --jgs-bg: #ffffff;
     --jgs-card: #ffffff;
     --jgs-border: #e2e8f0;
     --jgs-text: #0f172a;
     --jgs-muted: #64748b;
     --jgs-primary: #2563eb;
     --jgs-primary-soft: #eff6ff;
-    --jgs-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    --jgs-shadow: none;
 }
 
 *, *::before, *::after {
@@ -40,20 +40,21 @@ html, body {
 
 .jg-search-shell {
     width: 100%;
-    max-width: 960px;
+    max-width: 860px;
     margin: 0 auto;
-    padding: 1rem 0.85rem 3rem;
+    padding: 0.9rem 1.25rem 3rem;
     min-width: 0;
 }
 
 /* 헤더 & 검색 폼 */
 .jg-search-hero {
     background: var(--jgs-card);
-    border: 1px solid var(--jgs-border);
-    border-radius: 16px;
-    padding: 1rem;
-    box-shadow: var(--jgs-shadow);
-    margin-bottom: 1rem;
+    border: none;
+    border-bottom: 1px solid var(--jgs-border);
+    border-radius: 0;
+    padding: 0.35rem 0 0;
+    box-shadow: none;
+    margin-bottom: 0.65rem;
 }
 
 .jg-search-brand-row {
@@ -333,13 +334,13 @@ html, body {
     background: #d1fae5;
 }
 
-/* 카테고리 탭 */
+/* 카테고리 탭 (밑줄형) */
 .jg-search-tabs {
     display: flex;
-    gap: 0.4rem;
-    margin-top: 0.85rem;
+    gap: 0.2rem;
+    margin-top: 0.65rem;
     overflow-x: auto;
-    padding-bottom: 2px;
+    padding-bottom: 0;
     scrollbar-width: none;
 }
 
@@ -350,37 +351,49 @@ html, body {
 .jg-tab-btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    border: 1px solid var(--jgs-border);
-    background: #f8fafc;
+    gap: 0.3rem;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
     color: var(--jgs-muted);
-    border-radius: 999px;
-    padding: 0.4rem 0.8rem;
-    font-size: 0.84rem;
+    border-radius: 0;
+    padding: 0.55rem 0.65rem;
+    font-size: 0.86rem;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
     flex-shrink: 0;
+    transition: color 0.14s ease, border-color 0.14s ease;
+}
+
+.jg-tab-btn:hover {
+    color: var(--jgs-text);
 }
 
 .jg-tab-btn.active {
-    background: var(--jgs-primary);
-    border-color: var(--jgs-primary);
-    color: #ffffff;
+    background: transparent;
+    border-bottom-color: var(--jgs-primary);
+    color: var(--jgs-primary);
+    font-weight: 700;
 }
 
 .jg-tab-count {
-    font-size: 0.75rem;
-    opacity: 0.85;
+    font-size: 0.74rem;
+    opacity: 0.75;
 }
 
-/* 검색 홈 카드 */
+/* 검색 홈 섹션 */
 .jg-home-card {
     background: var(--jgs-card);
-    border: 1px solid var(--jgs-border);
-    border-radius: 14px;
-    padding: 1rem;
-    margin-bottom: 0.9rem;
+    border: none;
+    border-bottom: 1px solid var(--jgs-border);
+    border-radius: 0;
+    padding: 1.1rem 0;
+    margin-bottom: 0;
+}
+
+.jg-home-card:last-child {
+    border-bottom: none;
 }
 
 .jg-home-card-header {

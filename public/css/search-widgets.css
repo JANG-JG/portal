@@ -5,11 +5,12 @@
 /* 스마트 즉답 카드 */
 .jg-smart-card {
     background: var(--jgs-card, #ffffff);
-    border: 1px solid var(--jgs-border, #e2e8f0);
-    border-radius: 16px;
-    padding: 1rem 1.1rem;
-    margin-bottom: 1rem;
-    box-shadow: var(--jgs-shadow);
+    border: none;
+    border-bottom: 1px solid var(--jgs-border, #e2e8f0);
+    border-radius: 0;
+    padding: 1.05rem 0;
+    margin-bottom: 0;
+    box-shadow: none;
 }
 
 .jg-smart-badge {
@@ -72,7 +73,7 @@
 }
 
 .jg-forecast-item {
-    background: #ffffff;
+    background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
     padding: 0.45rem;
@@ -96,7 +97,7 @@
 }
 
 .jg-market-tile {
-    background: #ffffff;
+    background: #f8fafc;
     border: 1px solid var(--jgs-border);
     border-radius: 10px;
     padding: 0.55rem 0.7rem;
@@ -157,16 +158,16 @@
 .jg-search-status-line {
     font-size: 0.82rem;
     color: var(--jgs-muted);
-    margin: 0 0 0.65rem 0.2rem;
+    margin: 0;
 }
 
 .jg-loading-box,
 .jg-empty-box {
     text-align: center;
-    padding: 2.2rem 1rem;
+    padding: 2.4rem 1rem;
     background: var(--jgs-card);
-    border: 1px solid var(--jgs-border);
-    border-radius: 14px;
+    border: none;
+    border-radius: 0;
     color: var(--jgs-muted);
 }
 
@@ -372,28 +373,15 @@
     cursor: pointer;
 }
 
-@media (max-width: 480px) {
-    .jg-search-shell {
-        padding: 0.7rem 0.65rem 2.5rem;
-    }
-    .jg-search-hero {
-        padding: 0.8rem;
-    }
-    .jg-shortcuts-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .jg-album-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
 /* 2단계: AI 요약 & 위키백과 지식 카드 */
 .jg-results-toolbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.6rem;
-    margin-bottom: 0.65rem;
+    padding: 0.25rem 0 0.65rem;
+    margin-bottom: 0;
+    border-bottom: 1px solid #f1f5f9;
     flex-wrap: wrap;
 }
 
@@ -424,11 +412,12 @@
 
 .jg-ai-summary-card {
     background: var(--jgs-card, #ffffff);
-    border: 1px solid var(--jgs-border, #e2e8f0);
-    border-radius: 14px;
-    padding: 0.95rem 1.05rem;
-    margin-bottom: 1rem;
-    box-shadow: var(--jgs-shadow);
+    border: none;
+    border-bottom: 1px solid var(--jgs-border, #e2e8f0);
+    border-radius: 0;
+    padding: 1.05rem 0;
+    margin-bottom: 0;
+    box-shadow: none;
 }
 
 .jg-ai-summary-body {
@@ -436,5 +425,53 @@
     line-height: 1.6;
     color: #1e293b;
     word-break: break-word;
+}
+
+/* 모바일 풀-블리드(좌우 여백 제거 + 네이버식 8px 연회색 띠 구분) */
+@media (max-width: 640px) {
+    html, body {
+        background: #f1f5f9;
+    }
+    .jg-search-shell {
+        padding: 0 0 2.5rem;
+    }
+    .jg-search-hero {
+        padding: 0.75rem 16px 0;
+        margin-bottom: 8px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .jg-search-tabs {
+        margin: 0.6rem -16px 0;
+        padding: 0 12px;
+    }
+    .jg-home-card {
+        padding: 1rem 16px;
+        margin-bottom: 8px;
+        border-bottom: none;
+    }
+    .jg-results-toolbar {
+        background: #ffffff;
+        padding: 0.65rem 16px;
+        margin-bottom: 0;
+        border-bottom: 1px solid #f1f5f9;
+    }
+    .jg-smart-card,
+    .jg-ai-summary-card {
+        padding: 1rem 16px;
+        margin-bottom: 8px;
+        border-bottom: none;
+    }
+    .jg-loading-box,
+    .jg-empty-box {
+        padding: 2.2rem 16px;
+        margin-bottom: 8px;
+    }
+}
+
+@media (max-width: 480px) {
+    .jg-shortcuts-grid,
+    .jg-album-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
