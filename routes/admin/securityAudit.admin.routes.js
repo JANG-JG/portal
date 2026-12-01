@@ -51,6 +51,8 @@ function checkFilePermission(filePath) {
 
 function getLatestBackupAgeHours() {
     const candidateDirs = [
+        path.join(os.homedir(), 'backups', 'local'),
+        path.join(os.homedir(), 'backups', 'jg_server'),
         path.join(os.homedir(), 'backups'),
         path.join(os.homedir(), 'workspace', 'backups'),
         path.join(PORTAL_DIR, 'backups')
