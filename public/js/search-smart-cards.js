@@ -350,16 +350,30 @@
         mount.appendChild(card);
     }
 
-    function renderKnowledgeCard(mount, cardData) {
+    function renderKnowledgeCard(mount, cardData, meta = {}) {
         if (!mount || !cardData) return;
         mount.replaceChildren();
 
         const card = makeEl('section', 'jg-smart-card jg-sc-card jg-sc-knowledge');
         const badgeRow = makeEl('div', 'jg-sc-know-top');
         badgeRow.appendChild(makeEl('span', 'jg-smart-badge', cardData.badge || '📚 AI 지식 패널'));
-        if (cardData.model) {
-            badgeRow.appendChild(makeEl('span', 'jg-sc-pill is-muted', cardData.model));
+        const metaRight = makeEl('div', 'jg-sc-know-meta');
+        if (meta.cached) {
+            metaRight.appendChild(makeEl('span', 'jg-sc-pill is-muted', '💾 저장됨'));
         }
+        if (cardData.model) {
+            metaRight.appendChild(makeEl('span', 'jg-sc-pill is-muted', cardData.model));
+        }
+        const refreshBtn = makeEl('button', 'jg-sc-refresh-btn', '🔄 갱신');
+        refreshBtn.type = 'button';
+        refreshBtn.title = '최신 검색 자료로 다시 정리';
+        refreshBtn.addEventListener('click', () => {
+            refreshBtn.disabled = true;
+            refreshBtn.textContent = '갱신 중...';
+            loadKnowledgeCardAsync(mount, meta.query || cardData.title, { refresh: true });
+        });
+        metaRight.appendChild(refreshBtn);
+        badgeRow.appendChild(metaRight);
         card.appendChild(badgeRow);
 
         const head = makeEl('div', 'jg-sc-know-head');
@@ -408,12 +422,12 @@
     }
 
     let knowledgeAbort = null;
-    async function loadKnowledgeCardAsync(mount, query) {
+    async function loadKnowledgeCardAsync(mount, query, opts = {}) {
         if (!mount) return;
         if (knowledgeAbort) {
             try { knowledgeAbort.abort(); } catch (_) {}
         }
-        mount.replaceChildren();
+        if (!opts.refresh) mount.replaceChildren();
         const q = String(query || '').trim();
         if (!q || q.length < 2) return;
 
@@ -425,13 +439,13 @@
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'same-origin',
                 signal: myController.signal,
-                body: JSON.stringify({ query: q })
+                body: JSON.stringify({ query: q, refresh: Boolean(opts.refresh) })
             });
             if (!res.ok || myController.signal.aborted) return;
             const data = await res.json();
             if (myController.signal.aborted) return;
             if (data && data.eligible && data.card) {
-                renderKnowledgeCard(mount, data.card);
+                renderKnowledgeCard(mount, data.card, { cached: Boolean(data.cached), query: q });
             }
         } catch (_) {}
     }

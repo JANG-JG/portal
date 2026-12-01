@@ -6,15 +6,24 @@
  */
 
 const https = require('https');
+const { portalDb } = require('../db');
 const { getCachedSearchContext, buildPublicContextText, resolveGeminiKey, maskSensitiveInfo } = require('./searchAiBriefing.service');
 const { searchExternal, isEngineEnabled, incrementUsage } = require('./externalSearch.service');
 const { OLLAMA_HOST, getBalancedModel, getChatModel } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 
 const ipv4HttpsAgent = new https.Agent({ family: 4 });
-const CARD_CACHE_TTL_MS = 10 * 60 * 1000;
-const MAX_CACHE_ITEMS = 80;
+const MAX_MEM_CACHE_ITEMS = 80;
+const MAX_DB_CARDS = 2000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const LONG_TTL_MS = 180 * DAY_MS;
+const SHORT_TTL_MS = 30 * DAY_MS;
+const REFRESH_COOLDOWN_MS = 15 * 1000;
+const LONG_TTL_CATEGORIES = new Set(['recipe', 'medicine', 'concept']);
+
 const knowledgeCache = new Map();
+const refreshCooldownMap = new Map();
+let dbTableReady = false;
 
 const SKIP_WIDGET_TYPES = new Set([
     'weather', 'exchange', 'calculator', 'unit', 'market', 'stockQuote', 'cryptoQuote',
@@ -22,7 +31,7 @@ const SKIP_WIDGET_TYPES = new Set([
     'personalHealth', 'personalSchedule', 'personalMemo'
 ]);
 const PRIVATE_QUERY_RE = /(내\s*(메모|일정|혈압|약|복약|자산|계좌|앨범)|우리\s*(집|가족|위키|병원)|가족\s*일정)/i;
-const GEMINI_CARD_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
+const GEMINI_CARD_MODELS = ['gemini-3.5-flash-lite'];
 
 const CATEGORY_META = {
     person: { badge: '👤 인물 정보', icon: '👤', factHint: '직업/신분, 출생·재위, 소속/왕조, 대표 업적·작품 중 확인된 4~5개' },
@@ -33,12 +42,98 @@ const CATEGORY_META = {
     concept: { badge: '📚 지식 카드', icon: '📚', factHint: '분류, 핵심 정의, 주요 특징, 관련 키워드 등 3~4개' }
 };
 
+function ensureKnowledgeTable() {
+    if (dbTableReady || !portalDb) return;
+    dbTableReady = true;
+    portalDb.serialize(() => {
+        portalDb.run(`
+            CREATE TABLE IF NOT EXISTS search_knowledge_cards (
+                query_key TEXT PRIMARY KEY,
+                query_display TEXT NOT NULL,
+                category TEXT NOT NULL,
+                card_json TEXT NOT NULL,
+                model TEXT DEFAULT '',
+                hit_count INTEGER DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                expires_at INTEGER NOT NULL
+            )
+        `);
+        portalDb.run(`CREATE INDEX IF NOT EXISTS idx_knowledge_updated ON search_knowledge_cards (updated_at DESC)`);
+    });
+}
+
+function normalizeQueryKey(q) {
+    return String(q || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function getCategoryTtlMs(category) {
+    return LONG_TTL_CATEGORIES.has(category) ? LONG_TTL_MS : SHORT_TTL_MS;
+}
+
 function setBoundedCache(key, value) {
-    if (knowledgeCache.size >= MAX_CACHE_ITEMS) {
+    if (knowledgeCache.size >= MAX_MEM_CACHE_ITEMS) {
         const oldest = knowledgeCache.keys().next().value;
         if (oldest !== undefined) knowledgeCache.delete(oldest);
     }
     knowledgeCache.set(key, value);
+}
+
+function loadCardFromDb(queryKey) {
+    ensureKnowledgeTable();
+    if (!portalDb) return Promise.resolve(null);
+    return new Promise((resolve) => {
+        const now = Date.now();
+        portalDb.get(
+            `SELECT card_json, updated_at, expires_at FROM search_knowledge_cards WHERE query_key = ? AND expires_at > ?`,
+            [queryKey, now],
+            (err, row) => {
+                if (err || !row || !row.card_json) return resolve(null);
+                try {
+                    const card = JSON.parse(row.card_json);
+                    portalDb.run(
+                        `UPDATE search_knowledge_cards SET hit_count = hit_count + 1 WHERE query_key = ?`,
+                        [queryKey],
+                        () => {}
+                    );
+                    resolve({ card, updatedAt: row.updated_at, expiresAt: row.expires_at });
+                } catch (_) {
+                    resolve(null);
+                }
+            }
+        );
+    });
+}
+
+function saveCardToDb(queryKey, queryDisplay, category, card, ttlMs) {
+    ensureKnowledgeTable();
+    if (!portalDb) return;
+    const now = Date.now();
+    const expiresAt = now + ttlMs;
+    const cardJson = JSON.stringify(card);
+    portalDb.run(
+        `INSERT INTO search_knowledge_cards (query_key, query_display, category, card_json, model, hit_count, created_at, updated_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
+         ON CONFLICT(query_key) DO UPDATE SET
+            query_display = excluded.query_display,
+            category = excluded.category,
+            card_json = excluded.card_json,
+            model = excluded.model,
+            updated_at = excluded.updated_at,
+            expires_at = excluded.expires_at`,
+        [queryKey, queryDisplay, category, cardJson, card.model || '', now, now, expiresAt],
+        (err) => {
+            if (err) return;
+            portalDb.run(`DELETE FROM search_knowledge_cards WHERE expires_at <= ?`, [now], () => {});
+            portalDb.run(
+                `DELETE FROM search_knowledge_cards WHERE query_key IN (
+                    SELECT query_key FROM search_knowledge_cards ORDER BY updated_at DESC LIMIT -1 OFFSET ?
+                )`,
+                [MAX_DB_CARDS],
+                () => {}
+            );
+        }
+    );
 }
 
 function detectKnowledgeCategory(query, external) {
@@ -233,21 +328,39 @@ function callGeminiJson(apiKey, modelName, systemPrompt, userPrompt) {
     });
 }
 
-async function generateKnowledgeCard(user, rawQuery) {
+async function generateKnowledgeCard(user, rawQuery, options = {}) {
     const q = String(rawQuery || '').trim().slice(0, 100);
-    if (!q || q.length < 2) return { eligible: false };
+    if (!q || q.length < 2 || PRIVATE_QUERY_RE.test(q)) return { eligible: false };
 
     const enabled = await isEngineEnabled('smartKnowledge').catch(() => true);
     if (!enabled) return { eligible: false, disabled: true };
 
-    const cacheKey = q.toLowerCase();
-    const cached = knowledgeCache.get(cacheKey);
-    if (cached && Date.now() - cached.ts < CARD_CACHE_TTL_MS) {
-        return { eligible: true, cached: true, card: cached.card };
+    const cacheKey = normalizeQueryKey(q);
+    const now = Date.now();
+    const wantsRefresh = Boolean(options.refresh);
+    const lastRefresh = refreshCooldownMap.get(cacheKey) || 0;
+    const allowRefresh = wantsRefresh && (now - lastRefresh >= REFRESH_COOLDOWN_MS);
+
+    if (!allowRefresh) {
+        const memHit = knowledgeCache.get(cacheKey);
+        if (memHit && memHit.expiresAt > now) {
+            return { eligible: true, cached: true, updatedAt: memHit.updatedAt, card: memHit.card };
+        }
+        const dbHit = await loadCardFromDb(cacheKey);
+        if (dbHit) {
+            setBoundedCache(cacheKey, { expiresAt: dbHit.expiresAt, updatedAt: dbHit.updatedAt, card: dbHit.card });
+            return { eligible: true, cached: true, updatedAt: dbHit.updatedAt, card: dbHit.card };
+        }
+    } else {
+        refreshCooldownMap.set(cacheKey, now);
+        if (refreshCooldownMap.size > 100) {
+            const oldest = refreshCooldownMap.keys().next().value;
+            if (oldest !== undefined) refreshCooldownMap.delete(oldest);
+        }
     }
 
     const userId = user?.username || 'admin';
-    let ctx = getCachedSearchContext(userId, q);
+    let ctx = allowRefresh ? null : getCachedSearchContext(userId, q);
     if (ctx?.smartWidget && SKIP_WIDGET_TYPES.has(ctx.smartWidget.type)) {
         return { eligible: false };
     }
@@ -266,29 +379,27 @@ async function generateKnowledgeCard(user, rawQuery) {
     const thumbnail = pickThumbnail(external);
     const { systemPrompt, userPrompt } = buildKnowledgePrompt(q, category, contextText);
     const startMs = Date.now();
+    const ttlMs = getCategoryTtlMs(category);
 
-    // 1) 로컬 Ollama 우선
-    const localRes = await callOllamaJson(systemPrompt, userPrompt);
-    if (localRes.ok) {
-        const card = sanitizeCardPayload(localRes.parsed, q, category, thumbnail, `로컬 AI (${localRes.model})`);
-        if (card) {
-            setBoundedCache(cacheKey, { ts: Date.now(), card });
-            incrementUsage('smartKnowledge', false).catch(() => {});
-            recordAiAuditLog({
-                user,
-                requestType: 'search_knowledge',
-                routedMode: 'search_local',
-                model: localRes.model,
-                toolsUsed: ['search_knowledge_card'],
-                prompt: q,
-                durationMs: Date.now() - startMs,
-                status: 'SUCCESS'
-            });
-            return { eligible: true, card };
-        }
-    }
+    const persistAndReturn = (card, routedMode, modelName, toolsUsed) => {
+        const savedAt = Date.now();
+        setBoundedCache(cacheKey, { expiresAt: savedAt + ttlMs, updatedAt: savedAt, card });
+        saveCardToDb(cacheKey, q, category, card, ttlMs);
+        incrementUsage('smartKnowledge', false).catch(() => {});
+        recordAiAuditLog({
+            user,
+            requestType: 'search_knowledge',
+            routedMode,
+            model: modelName,
+            toolsUsed,
+            prompt: q,
+            durationMs: savedAt - startMs,
+            status: 'SUCCESS'
+        });
+        return { eligible: true, cached: false, updatedAt: savedAt, card };
+    };
 
-    // 2) 공개 자료 한정 Gemini 폴백
+    // 1) 공개 자료 한정 Gemini (gemini-3.5-flash-lite) 1순위
     const geminiAllowed = await isEngineEnabled('geminiSummary').catch(() => true);
     const apiKey = geminiAllowed ? resolveGeminiKey() : '';
     if (apiKey) {
@@ -297,21 +408,22 @@ async function generateKnowledgeCard(user, rawQuery) {
             if (gRes.ok) {
                 const card = sanitizeCardPayload(gRes.parsed, q, category, thumbnail, `Gemini (${mName})`);
                 if (card) {
-                    setBoundedCache(cacheKey, { ts: Date.now(), card });
-                    incrementUsage('smartKnowledge', false).catch(() => {});
-                    recordAiAuditLog({
-                        user,
-                        requestType: 'search_knowledge',
-                        routedMode: 'search_cloud',
-                        model: mName,
-                        toolsUsed: ['search_knowledge_card', 'gemini_fallback'],
-                        prompt: q,
-                        durationMs: Date.now() - startMs,
-                        status: 'SUCCESS'
-                    });
-                    return { eligible: true, card };
+                    const tools = allowRefresh ? ['search_knowledge_card', 'manual_refresh'] : ['search_knowledge_card'];
+                    return persistAndReturn(card, 'search_cloud', mName, tools);
                 }
             }
+        }
+    }
+
+    // 2) 로컬 Ollama 폴백 (Gemini 미설정·장애·비활성화 시)
+    const localRes = await callOllamaJson(systemPrompt, userPrompt);
+    if (localRes.ok) {
+        const card = sanitizeCardPayload(localRes.parsed, q, category, thumbnail, `로컬 AI (${localRes.model})`);
+        if (card) {
+            const tools = allowRefresh
+                ? ['search_knowledge_card', 'local_fallback', 'manual_refresh']
+                : ['search_knowledge_card', 'local_fallback'];
+            return persistAndReturn(card, 'search_local', localRes.model, tools);
         }
     }
 

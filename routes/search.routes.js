@@ -393,12 +393,13 @@ router.post('/ai-summary', authenticateToken, (req, res) => {
 
 router.post('/knowledge-card', authenticateToken, async (req, res) => {
     const q = (req.body?.query || '').trim().slice(0, 100);
+    const refresh = Boolean(req.body?.refresh);
     if (!q || q.length < 2) {
         return res.json({ success: true, eligible: false });
     }
     try {
         const { generateKnowledgeCard } = require('../services/search/smartKnowledgeCard.service');
-        const result = await generateKnowledgeCard(req.user, q);
+        const result = await generateKnowledgeCard(req.user, q, { refresh });
         res.json({ success: true, ...result });
     } catch (_) {
         res.json({ success: false, eligible: false });
