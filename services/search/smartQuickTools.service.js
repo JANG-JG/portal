@@ -267,12 +267,13 @@ function resolveDateHolidayWidget(rawQuery) {
                 };
             });
         if (list.length > 0) {
+            const nextUp = list.find((h) => h.dday !== '지남') || list[0];
             return {
                 type: 'dateCalc',
                 data: {
                     mode: 'holidays',
                     title: `${targetYear}년 주요 공휴일`,
-                    highlight: list[0] ? `다음 휴일: ${list[0].name} (${list[0].dday})` : `${targetYear}년 공휴일`,
+                    highlight: nextUp.dday !== '지남' ? `다음 휴일: ${nextUp.name} (${nextUp.dday})` : `${targetYear}년 공휴일 목록`,
                     items: list
                 }
             };
@@ -356,40 +357,36 @@ async function resolveLottoWidget(rawQuery) {
     if (!/(로또|lotto)/i.test(q)) return null;
 
     const roundMatch = q.match(/(\d{3,4})\s*회/);
-    const baseMs = Date.parse('2002-12-07T20:45:00+09:00');
-    const estRound = Math.max(1, Math.floor((Date.now() - baseMs) / (7 * 86400000)) + 1);
-    const targetRound = roundMatch ? parseInt(roundMatch[1], 10) : estRound;
+    const reqRound = roundMatch ? parseInt(roundMatch[1], 10) : null;
 
-    if (!roundMatch && lottoCache.data && Date.now() - lottoCache.ts < LOTTO_TTL_MS) {
+    if (!reqRound && lottoCache.data && Date.now() - lottoCache.ts < LOTTO_TTL_MS) {
         return { type: 'lotto', data: lottoCache.data };
     }
 
-    const fetchRound = async (no) => {
-        const res = await axios.get('https://www.dhlottery.co.kr/common.do', {
-            params: { method: 'getLottoNumber', drwNo: no },
-            headers: { 'User-Agent': 'Mozilla/5.0' },
-            timeout: 2500
-        });
-        if (res.data && res.data.returnValue === 'success') return res.data;
-        return null;
-    };
-
     try {
-        let row = await fetchRound(targetRound);
-        if (!row && !roundMatch && targetRound > 1) {
-            row = await fetchRound(targetRound - 1);
-        }
-        if (!row) return null;
+        const res = await axios.get('https://www.dhlottery.co.kr/lt645/selectPstLt645Info.do', {
+            params: { srchLtEpsd: reqRound ? String(reqRound) : 'all' },
+            headers: { 'User-Agent': 'Mozilla/5.0' },
+            timeout: 3500
+        });
+        const list = Array.isArray(res.data?.data?.list) ? res.data.data.list : [];
+        if (!list.length) return null;
+        const row = reqRound
+            ? (list.find((it) => Number(it.ltEpsd) === reqRound) || list[list.length - 1])
+            : list[list.length - 1];
+        if (!row || !row.tm1WnNo) return null;
 
+        const ymd = String(row.ltRflYmd || '');
+        const dateFmt = ymd.length === 8 ? `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}` : ymd;
         const data = {
-            round: row.drwNo,
-            date: row.drwNoDate,
-            numbers: [row.drwtNo1, row.drwtNo2, row.drwtNo3, row.drwtNo4, row.drwtNo5, row.drwtNo6],
-            bonus: row.bnusNo,
-            firstWinAmount: Number(row.firstWinamnt || 0),
-            firstWinners: Number(row.firstPrzwnerCo || 0)
+            round: Number(row.ltEpsd),
+            date: dateFmt,
+            numbers: [row.tm1WnNo, row.tm2WnNo, row.tm3WnNo, row.tm4WnNo, row.tm5WnNo, row.tm6WnNo].map(Number),
+            bonus: Number(row.bnsWnNo),
+            firstWinAmount: Number(row.rnk1WnAmt || 0),
+            firstWinners: Number(row.rnk1WnNope || 0)
         };
-        if (!roundMatch) {
+        if (!reqRound) {
             lottoCache.ts = Date.now();
             lottoCache.data = data;
         }

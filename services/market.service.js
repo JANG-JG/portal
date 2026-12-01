@@ -484,6 +484,8 @@ async function flushMarketCache() {
 
 module.exports = {
     KOREAN_STOCK_MAP,
+    KNOWN_TICKER_MAP,
+    fetchSingleQuote,
     getKoreanStockName,
     getLiveMarketData,
     refreshMarketInBackground,

@@ -105,7 +105,7 @@ function findStaticStockMatch(rawQuery) {
     }
 
     // 2) KNOWN_TICKER_MAP (국내 주식/ETF)
-    for (const [name, sym] of Object.entries(KNOWN_TICKER_MAP)) {
+    for (const [name, sym] of Object.entries(KNOWN_TICKER_MAP || {})) {
         const nl = name.toLowerCase();
         if (lower === nl || rawLower === nl || (STOCK_INTENT_RE.test(rawQuery) && lower.includes(nl))) {
             return { symbol: sym, displayName: name };
@@ -113,7 +113,7 @@ function findStaticStockMatch(rawQuery) {
     }
 
     // 3) KOREAN_STOCK_MAP (미국 주요 종목: 티커 또는 한글명)
-    for (const [ticker, koName] of Object.entries(KOREAN_STOCK_MAP)) {
+    for (const [ticker, koName] of Object.entries(KOREAN_STOCK_MAP || {})) {
         const tl = ticker.toLowerCase();
         const kl = koName.toLowerCase();
         const shortKo = kl.replace(/\s*\([^)]*\)/g, '').trim();
