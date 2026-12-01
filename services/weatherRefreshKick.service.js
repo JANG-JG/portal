@@ -37,7 +37,7 @@ async function fetchNewsKmaCityWeather(cityCode, lat, lon, displayName = '') {
         const resp = await fetch(`${base}/api/internal/weather/city?${qs.toString()}`, {
             method: 'GET',
             headers: { 'X-Internal-Secret': JWT_SECRET },
-            signal: AbortSignal.timeout(4500)
+            signal: AbortSignal.timeout(8500)
         });
         if (!resp.ok) return null;
         const json = await resp.json();
