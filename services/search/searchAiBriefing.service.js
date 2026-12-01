@@ -125,6 +125,24 @@ function buildPublicContextText(smartWidget, external, maxLen = 2200) {
             smartWidget.data.places.slice(0, 3).forEach((p) => {
                 lines.push(`[장소] ${p.name} (${p.category || ''}): ${p.address || ''}`);
             });
+        } else if (smartWidget.type === 'stockQuote') {
+            const s = smartWidget.data;
+            lines.push(`[종목시세] ${s.name} (${s.symbol}): ${s.price} ${s.currency} (${s.changePercent > 0 ? '+' : ''}${s.changePercent}%)`);
+        } else if (smartWidget.type === 'cryptoQuote') {
+            const c = smartWidget.data;
+            lines.push(`[암호화폐] ${c.name} (${c.symbol}): ${c.price}원 (${c.changePercent > 0 ? '+' : ''}${c.changePercent}%)`);
+        } else if (smartWidget.type === 'worldTime') {
+            const wt = smartWidget.data;
+            lines.push(`[세계시간] ${wt.city}: ${wt.localDate} ${wt.localTime} (${wt.diffLabel})`);
+        } else if (smartWidget.type === 'dateCalc') {
+            const dc = smartWidget.data;
+            lines.push(`[날짜계산] ${dc.title}: ${dc.highlight}`);
+        } else if (smartWidget.type === 'lotto') {
+            const lt = smartWidget.data;
+            lines.push(`[로또 ${lt.round}회] 당첨번호 ${(lt.numbers || []).join(', ')} + 보너스 ${lt.bonus} (${lt.date})`);
+        } else if (smartWidget.type === 'dictionary') {
+            const di = smartWidget.data;
+            lines.push(`[사전] ${di.word} → ${di.translated}`);
         }
     }
 
@@ -611,6 +629,10 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
 module.exports = {
     streamSearchAiSummary,
     cacheSearchContext,
+    getCachedSearchContext,
+    buildPublicContextText,
+    resolveGeminiKey,
+    maskSensitiveInfo,
     clearAiSummaryCache,
     hasGeminiKey
 };

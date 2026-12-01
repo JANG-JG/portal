@@ -30,6 +30,7 @@
         get_system_status: '서버 상태',
         memo_to_wiki: '메모→위키',
         search_ai_summary: '검색 AI 요약',
+        search_knowledge_card: '검색 AI 지식카드',
         gemini_fallback: 'Gemini 폴백',
         local_fallback: '로컬 폴백'
     };

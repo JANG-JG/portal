@@ -34,6 +34,9 @@
             global.JGSearchMapWidget.render(mount, widget.data, nav);
             return;
         }
+        if (global.JGSearchSmartCards && global.JGSearchSmartCards.render(mount, widget, nav)) {
+            return;
+        }
 
         const card = makeEl('div', 'jg-smart-card');
         if (widget.type === 'weather') {

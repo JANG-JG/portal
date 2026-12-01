@@ -383,11 +383,29 @@ function resolveCalcOrUnitWidget(rawQuery) {
 
 async function resolveSmartWidget(rawQuery, user) {
     if (!rawQuery || typeof rawQuery !== 'string') return null;
+    const { isEngineEnabled } = require('./externalSearchState.service');
+
     const calcOrUnit = resolveCalcOrUnitWidget(rawQuery);
     if (calcOrUnit) return calcOrUnit;
 
+    const { resolvePersonalCardWidget } = require('./smartPersonalCard.service');
+    const personalCard = await resolvePersonalCardWidget(rawQuery, user).catch(() => null);
+    if (personalCard) return personalCard;
+
+    if (await isEngineEnabled('smartTools').catch(() => true)) {
+        const { resolveQuickToolsWidget } = require('./smartQuickTools.service');
+        const quickTool = await resolveQuickToolsWidget(rawQuery).catch(() => null);
+        if (quickTool) return quickTool;
+    }
+
     const weather = await resolveWeatherWidget(rawQuery, user).catch(() => null);
     if (weather) return weather;
+
+    if (await isEngineEnabled('smartStock').catch(() => true)) {
+        const { resolveStockCryptoWidget } = require('./smartStockCrypto.service');
+        const stockCrypto = await resolveStockCryptoWidget(rawQuery, user).catch(() => null);
+        if (stockCrypto) return stockCrypto;
+    }
 
     const finance = await resolveFinanceWidget(rawQuery).catch(() => null);
     if (finance) return finance;

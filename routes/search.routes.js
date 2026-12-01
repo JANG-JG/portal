@@ -391,6 +391,20 @@ router.post('/ai-summary', authenticateToken, (req, res) => {
     return streamSearchAiSummary(req, res, q, tab);
 });
 
+router.post('/knowledge-card', authenticateToken, async (req, res) => {
+    const q = (req.body?.query || '').trim().slice(0, 100);
+    if (!q || q.length < 2) {
+        return res.json({ success: true, eligible: false });
+    }
+    try {
+        const { generateKnowledgeCard } = require('../services/search/smartKnowledgeCard.service');
+        const result = await generateKnowledgeCard(req.user, q);
+        res.json({ success: true, ...result });
+    } catch (_) {
+        res.json({ success: false, eligible: false });
+    }
+});
+
 router.get('/suggest', authenticateToken, async (req, res) => {
     const prefix = (req.query.q || '').trim().slice(0, 80);
     try {

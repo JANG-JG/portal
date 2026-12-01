@@ -24,7 +24,11 @@ let engineToggles = {
     google: true,
     externalSuggest: true,
     kakaoMap: true,
-    geminiSummary: true
+    geminiSummary: true,
+    smartStock: true,
+    smartTools: true,
+    smartKnowledge: true,
+    smartPersonal: true
 };
 
 const DEFAULT_NAVER_SUBAPIS = [
@@ -293,6 +297,42 @@ async function getSearchEngineStatus() {
                 todayCalls: usage.geminiSummary?.calls || 0,
                 todayErrors: usage.geminiSummary?.errors || 0,
                 dailyLimit: null
+            },
+            {
+                id: 'smartStock',
+                name: '스마트 카드 · 개별 종목/코인 시세 (+ 내 자산 연동)',
+                configured: true,
+                enabled: engineToggles.smartStock !== false,
+                todayCalls: usage.smartStock?.calls || 0,
+                todayErrors: usage.smartStock?.errors || 0,
+                dailyLimit: null
+            },
+            {
+                id: 'smartTools',
+                name: '스마트 카드 · 세계시간/공휴일/로또/사전/변환',
+                configured: true,
+                enabled: engineToggles.smartTools !== false,
+                todayCalls: usage.smartTools?.calls || 0,
+                todayErrors: usage.smartTools?.errors || 0,
+                dailyLimit: null
+            },
+            {
+                id: 'smartKnowledge',
+                name: '스마트 카드 · AI 지식 패널 (인물/TV/레시피/비교/의약)',
+                configured: true,
+                enabled: engineToggles.smartKnowledge !== false,
+                todayCalls: usage.smartKnowledge?.calls || 0,
+                todayErrors: usage.smartKnowledge?.errors || 0,
+                dailyLimit: null
+            },
+            {
+                id: 'smartPersonal',
+                name: '스마트 카드 · 내 건강/일정/메모/가족위키 원샷 카드',
+                configured: true,
+                enabled: engineToggles.smartPersonal !== false,
+                todayCalls: usage.smartPersonal?.calls || 0,
+                todayErrors: usage.smartPersonal?.errors || 0,
+                dailyLimit: null
             }
         ]
     };
@@ -310,7 +350,7 @@ async function isEngineEnabled(engineId) {
 
 async function setEngineToggle(engineId, enabled) {
     await ensureExternalSchema();
-    if (!['wikipedia', 'naver', 'daumSearch', 'webBot', 'google', 'externalSuggest', 'kakaoMap', 'geminiSummary'].includes(engineId)) {
+    if (!['wikipedia', 'naver', 'daumSearch', 'webBot', 'google', 'externalSuggest', 'kakaoMap', 'geminiSummary', 'smartStock', 'smartTools', 'smartKnowledge', 'smartPersonal'].includes(engineId)) {
         return { success: false, message: '지원하지 않는 검색 엔진입니다.' };
     }
     engineToggles[engineId] = Boolean(enabled);

@@ -327,8 +327,18 @@
         };
 
         const showWidget = tab === 'all' && state.page === 1;
-        if (showWidget) R.renderSmartWidget(el('jgSmartWidgetMount'), p.smartWidget, navHandlers);
-        else el('jgSmartWidgetMount').replaceChildren();
+        const knowMount = el('jgKnowledgeCardMount');
+        if (showWidget) {
+            R.renderSmartWidget(el('jgSmartWidgetMount'), p.smartWidget, navHandlers);
+            if (!p.smartWidget && knowMount && window.JGSearchSmartCards && typeof window.JGSearchSmartCards.loadKnowledgeCardAsync === 'function') {
+                window.JGSearchSmartCards.loadKnowledgeCardAsync(knowMount, p.query);
+            } else if (knowMount) {
+                knowMount.replaceChildren();
+            }
+        } else {
+            el('jgSmartWidgetMount').replaceChildren();
+            if (knowMount) knowMount.replaceChildren();
+        }
 
         let shownCount = showWidget && p.smartWidget ? 1 : 0;
         if (tab === 'all' && state.page === 1 && B && typeof B.renderUnifiedAll === 'function') {
