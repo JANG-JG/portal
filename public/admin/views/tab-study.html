@@ -319,68 +319,6 @@
                 <div id="studyOpsAiColorLogsMount"></div>
             </div>
 
-            <!-- 서브 6: 암호화 텔레그램 ID 화이트리스트 & 명령 로그 -->
-            <div id="subpane-study-telegram" class="admin-sub-pane hidden-pane">
-                <div class="admin-card" style="margin-bottom:1rem; box-sizing:border-box; max-width:100%;">
-                    <div class="admin-card-header" style="flex-wrap:wrap; gap:0.5rem;">
-                        <div>
-                            <h3>✈️ 암호화 텔레그램 봇 사용자 화이트리스트</h3>
-                            <p style="font-size:0.8rem; color:#64748b; margin:0.25rem 0 0;">
-                                입력한 텔레그램 Chat ID는 AES-256-GCM 암호화 + HMAC 블라인드 인덱스로 DB에 저장되며 평문은 다시 조회되지 않습니다.
-                                <br>권한 안내: <b>관리자</b>는 약·혈압·자산·시스템 조회 및 보상 승인까지 가능하며, <b>가족</b>은 일정·메모·장보기·학습·일반 대화를 이용할 수 있습니다.
-                            </p>
-                        </div>
-                        <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadAdminStudyOverview()">🔄 새로고침</button>
-                    </div>
-                    <form id="studyTelegramAddForm" onsubmit="addAdminTelegramUser(event)" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(155px, 1fr)); gap:0.7rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.75rem; padding:0.9rem; margin-top:0.75rem; box-sizing:border-box;">
-                        <div style="min-width:0;"><label for="tgUserIdInput" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:0.3rem;">텔레그램 숫자 ID</label><input id="tgUserIdInput" name="telegramId" type="text" inputmode="numeric" required placeholder="예: 123456789" style="width:100%; box-sizing:border-box; padding:0.5rem 0.65rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.88rem;"></div>
-                        <div style="min-width:0;"><label for="tgUserLabelInput" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:0.3rem;">호칭 / 별명</label><input id="tgUserLabelInput" name="label" type="text" required placeholder="예: 아빠, 엄마" style="width:100%; box-sizing:border-box; padding:0.5rem 0.65rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.88rem;"></div>
-                        <div style="min-width:0;"><label for="tgPortalUsernameInput" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:0.3rem;">연결 포털 아이디 (선택)</label><input id="tgPortalUsernameInput" name="portalUsername" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="예: upt0731" style="width:100%; box-sizing:border-box; padding:0.5rem 0.65rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.88rem;"></div>
-                        <div style="min-width:0;">
-                            <label for="tgUserRoleSelect" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:0.3rem;">권한</label>
-                            <select id="tgUserRoleSelect" name="role" style="width:100%; box-sizing:border-box; padding:0.5rem 0.65rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.88rem; background:#fff; min-height:40px;">
-                                <option value="family" selected>👨‍👩‍👧 가족 (일정·학습·일반)</option>
-                                <option value="admin">🛡️ 관리자 (약·혈압·자산·승인)</option>
-                            </select>
-                        </div>
-                        <div style="display:flex; align-items:flex-end;"><button type="submit" class="btn-admin btn-admin-primary" style="width:100%; min-height:40px;">🔐 암호화 등록</button></div>
-                    </form>
-                    <div class="admin-table-container admin-table-scroll" style="margin-top:0.85rem;">
-                        <table class="admin-table">
-                            <thead><tr><th>호칭</th><th>마스킹 ID</th><th>포털 계정</th><th>권한 설정</th><th>상태</th><th>등록일</th><th>관리</th></tr></thead>
-                            <tbody id="adminStudyTelegramUsersBody"><tr><td colspan="7" style="text-align:center; padding:1.2rem; color:#64748b;">허용 목록을 불러오는 중...</td></tr></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div id="studyInteractiveConfigPanel" class="admin-card" style="margin-bottom:1rem; box-sizing:border-box; max-width:100%;">
-                    <div class="admin-card-header" style="flex-wrap:wrap; gap:0.5rem;">
-                        <div>
-                            <h3>🤖 알림 비서 봇 양방향 AI &amp; 가족 위젯 제어</h3>
-                            <p id="studyInteractiveStateBadge" style="font-size:0.8rem; color:#4f46e5; font-weight:700; margin:0.25rem 0 0;">설정 상태를 불러오는 중...</p>
-                        </div>
-                        <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadStudyInteractiveConfig()">🔄 상태 동기화</button>
-                    </div>
-                    <form onsubmit="saveStudyInteractiveConfig(event)" style="display:grid; gap:0.6rem; margin-top:0.75rem; box-sizing:border-box;">
-                        <label style="display:flex; align-items:center; gap:0.6rem; padding:0.65rem 0.8rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.65rem; cursor:pointer; min-width:0;"><input id="studyInteractiveAiChk" type="checkbox" checked style="width:18px; height:18px; flex-shrink:0;"><span style="font-size:0.86rem; color:#1e293b; font-weight:600; min-width:0;">🤖 <b>알림 비서 자연어 AI 대화</b> — <code>/</code> 없는 질문(약 복용, 일정, 장보기 등)에 AI가 바로 응답</span></label>
-                        <label style="display:flex; align-items:center; gap:0.6rem; padding:0.65rem 0.8rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.65rem; cursor:pointer; min-width:0;"><input id="studyInteractiveBloodChk" type="checkbox" checked style="width:18px; height:18px; flex-shrink:0;"><span style="font-size:0.86rem; color:#1e293b; font-weight:600; min-width:0;">💊 <b>약 챙겨먹기 · 혈압 텔레그램 버튼 알림</b> — 정시 알림에 [약 먹었어요 ✅] · [15분 뒤 다시 알림] 버튼 발송</span></label>
-                        <label style="display:flex; align-items:center; gap:0.6rem; padding:0.65rem 0.8rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.65rem; cursor:pointer; min-width:0;"><input id="studyInteractiveStudyChk" type="checkbox" checked style="width:18px; height:18px; flex-shrink:0;"><span style="font-size:0.86rem; color:#1e293b; font-weight:600; min-width:0;">🎒 <b>학습지 완료 · 포켓몬 부화 부모님 알림</b> — 아이 완료/부화 시 텔레그램 알림 및 보상 승인 버튼 발송</span></label>
-                        <label style="display:flex; align-items:center; gap:0.6rem; padding:0.65rem 0.8rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.65rem; cursor:pointer; min-width:0;"><input id="studyInteractiveWidgetChk" type="checkbox" checked style="width:18px; height:18px; flex-shrink:0;"><span style="font-size:0.86rem; color:#1e293b; font-weight:600; min-width:0;">✨ <b>포털 메인 대시보드 &ldquo;오늘의 아이들 단짝 포켓몬&rdquo; 위젯</b> — 메인 화면에 부화 중인 알·단짝 포켓몬 표시</span></label>
-                        <div><button id="studyInteractiveSaveBtn" type="submit" class="btn-admin btn-admin-primary" style="width:100%; min-height:42px;">💾 양방향 비서·위젯 설정 저장</button></div>
-                    </form>
-                </div>
-
-                <div class="admin-card" style="box-sizing:border-box; max-width:100%;">
-                    <div class="admin-card-header"><h3>📋 최근 텔레그램 봇 명령 실행 이력 (최대 25건)</h3></div>
-                    <div class="admin-table-container admin-table-scroll" style="margin-top:0.75rem;">
-                        <table class="admin-table">
-                            <thead><tr><th>실행 시각</th><th>명령</th><th>허용 사용자</th><th>요약</th><th>결과</th></tr></thead>
-                            <tbody id="adminStudyTelegramLogsBody"><tr><td colspan="5" style="text-align:center; padding:1.2rem; color:#64748b;">로그를 불러오는 중...</td></tr></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
             <!-- 서브 7: 아이 전용 태블릿 계정 원클릭 발급 -->
             <div id="subpane-study-kids" class="admin-sub-pane hidden-pane">
                 <div class="admin-card" style="box-sizing:border-box; max-width:100%;">

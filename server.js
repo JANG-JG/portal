@@ -140,17 +140,18 @@ function assembleAdminHtml() {
     const viewsDir = path.join(__dirname, 'public', 'admin', 'views');
     const tabFiles = [
         'tab-overview.html',
+        'tab-ai.html',
+        'tab-notify.html',
         'tab-blood.html',
         'tab-asset.html',
         'tab-news.html',
         'tab-album.html',
         'tab-wiki.html',
+        'tab-study.html',
+        'tab-modules.html',
         'tab-backup.html',
         'tab-database.html',
-        'tab-security.html',
-        'tab-modules.html',
-        'tab-ai.html',
-        'tab-study.html'
+        'tab-security.html'
     ];
 
     const panes = tabFiles.map(file => {

@@ -7,7 +7,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
     <link rel="apple-touch-icon" href="/icon-192.png">
-    <meta name="color-scheme" content="light">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            var _t = localStorage.getItem('admin_theme') === 'dark' ? 'dark' : 'light';
+            document.documentElement.dataset.adminTheme = _t;
+            var _m = document.querySelector('meta[name="color-scheme"]');
+            if (_m) _m.content = _t;
+        } catch (e) {}
+    </script>
     <link rel="stylesheet" href="/css/pretendard.css">
     <link rel="stylesheet" href="/css/style.css">
     <link rel="stylesheet" href="/css/uPlot.min.css">
@@ -17,417 +25,302 @@
     <!-- 🌐 JG 통합 상단 내비게이션 바 (unified-nav.js 동적 주입) -->
     <div id="unified-nav-root" style="min-height: 54px;"></div>
 
-    <!-- 🗂️ 관리자 좌측 슬라이드인 사이드바 & 오버레이 -->
-    <div class="admin-sidebar-overlay" id="adminSidebarOverlay" onclick="toggleAdminSidebar(false)"></div>
-    <aside class="admin-sidebar" id="adminSidebar" aria-label="관리자 메뉴">
-        <div class="admin-sidebar-header">
-            <div class="admin-sidebar-header-title">
-                <span>⚙️ 관리자 제어 센터</span>
-            </div>
-            <button type="button" class="admin-sidebar-close-btn" onclick="toggleAdminSidebar(false)" title="메뉴 닫기">✕</button>
-        </div>
-        <nav class="admin-sidebar-nav" id="adminSidebarNav">
-            <div class="admin-sidebar-section-label">기능별 관리 설정</div>
-
-            <!-- 그룹 1: 전체 모니터링 -->
-            <div class="admin-sidebar-group expanded" id="sidebar-group-overview">
-                <button type="button" class="admin-sidebar-parent active" onclick="toggleSidebarGroup('overview')">
-                    <span class="admin-sidebar-parent-left">
-                        <span>🖥️</span>
-                        <span>전체 모니터링</span>
-                    </span>
-                    <span class="admin-sidebar-parent-chevron">▼</span>
-                </button>
-                <div class="admin-sidebar-sublist">
-                    <button type="button" class="admin-sidebar-sublink active" data-tab="tab-overview" data-sub="subpane-overview-processes" onclick="switchAdminTabAndSub('tab-overview', 'subpane-overview-processes')">
-                        <span>🚀</span> 프로세스 & 핵심 리소스
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-overview" data-sub="subpane-overview-logs" onclick="switchAdminTabAndSub('tab-overview', 'subpane-overview-logs')">
-                        <span>💻</span> 실시간 서버 시스템 로그
-                    </button>
+    <div class="admin-shell">
+        <!-- 🗂️ 관리자 좌측 사이드바 (PC 고정 / 모바일 드로어) -->
+        <div class="admin-sidebar-overlay" id="adminSidebarOverlay" onclick="toggleAdminSidebar(false)"></div>
+        <aside class="admin-sidebar" id="adminSidebar" aria-label="관리자 메뉴">
+            <div class="admin-sidebar-header">
+                <div class="admin-sidebar-header-title">
+                    <span>⚙️</span>
+                    <span>관리자 제어 센터</span>
                 </div>
+                <button type="button" class="admin-sidebar-collapse-btn" id="adminSidebarCollapseBtn" onclick="toggleAdminSidebarCollapse()" title="사이드바 접기" aria-expanded="true">«</button>
+                <button type="button" class="admin-sidebar-close-btn" onclick="toggleAdminSidebar(false)" title="메뉴 닫기">✕</button>
             </div>
 
-            <!-- 그룹 2: 혈압 관리 -->
-            <div class="admin-sidebar-group" id="sidebar-group-blood">
-                <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('blood')">
-                    <span class="admin-sidebar-parent-left">
-                        <span>🩸</span>
-                        <span>혈압 관리 제어</span>
-                    </span>
-                    <span class="admin-sidebar-parent-chevron">▼</span>
+            <div class="admin-sidebar-search-wrap">
+                <button type="button" class="admin-sidebar-search-btn" onclick="openAdminQuickJump()" title="빠른 메뉴·기능 검색 (Ctrl+K)">
+                    <span>🔍</span>
+                    <span style="flex:1; text-align:left;">메뉴·기능 빠른 검색</span>
+                    <span class="admin-sidebar-search-kbd">Ctrl+K</span>
                 </button>
-                <div class="admin-sidebar-sublist">
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-backup" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-backup')">
-                        <span>💾</span> 데이터 백업 & CSV 복구
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-threshold" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-threshold')">
-                        <span>⚙️</span> 혈압 위험 기준치 설정
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-records" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-records')">
-                        <span>🩸</span> 최근 혈압 측정 기록
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-events" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-events')">
-                        <span>📋</span> 사진 판독·알림 이력
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-logs" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-logs')">
-                        <span>💻</span> 런타임 로그 콘솔
-                    </button>
-                </div>
             </div>
 
-            <!-- 그룹 3: 자산 관리 -->
-            <div class="admin-sidebar-group" id="sidebar-group-asset">
-                <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('asset')">
-                    <span class="admin-sidebar-parent-left">
-                        <span>💰</span>
-                        <span>자산 관리 제어</span>
-                    </span>
-                    <span class="admin-sidebar-parent-chevron">▼</span>
-                </button>
-                <div class="admin-sidebar-sublist">
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-asset" data-sub="subpane-asset-summary" onclick="switchAdminTabAndSub('tab-asset', 'subpane-asset-summary')">
-                        <span>📊</span> 포트폴리오 & DB 백업
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-asset" data-sub="subpane-asset-accounts" onclick="switchAdminTabAndSub('tab-asset', 'subpane-asset-accounts')">
-                        <span>📂</span> 증권 계좌별 현황
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-asset" data-sub="subpane-asset-holdings" onclick="switchAdminTabAndSub('tab-asset', 'subpane-asset-holdings')">
-                        <span>💼</span> 보유 종목 상세 (한글명)
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-asset" data-sub="subpane-asset-events" onclick="switchAdminTabAndSub('tab-asset', 'subpane-asset-events')">
-                        <span>📡</span> 알림·OCR·배당 내역
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-asset" data-sub="subpane-asset-logs" onclick="switchAdminTabAndSub('tab-asset', 'subpane-asset-logs')">
-                        <span>💻</span> 런타임 로그 콘솔
-                    </button>
-                </div>
-            </div>
+            <nav class="admin-sidebar-nav" id="adminSidebarNav">
+                <!-- ==========================================
+                     섹션 1: 통합 관제 & 지능 허브
+                     ========================================== -->
+                <div class="admin-sidebar-section-label">관제 &amp; 지능 허브</div>
 
-            <!-- 그룹 4: 뉴스 브리핑 -->
-            <div class="admin-sidebar-group" id="sidebar-group-news">
-                <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('news')">
-                    <span class="admin-sidebar-parent-left">
-                        <span>📰</span>
-                        <span>뉴스 브리핑 제어</span>
-                    </span>
-                    <span class="admin-sidebar-parent-chevron">▼</span>
-                </button>
-                <div class="admin-sidebar-sublist">
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-news" data-sub="subpane-news-collect" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-collect')">
-                        <span>🚀</span> 즉시 수집 & DB 현황
+                <!-- 1. 통합 관제 홈 -->
+                <div class="admin-sidebar-group expanded" id="sidebar-group-overview">
+                    <button type="button" class="admin-sidebar-parent active" onclick="toggleSidebarGroup('overview', 'tab-overview')" title="통합 관제 홈">
+                        <span class="admin-sidebar-parent-left"><span>🖥️</span><span>통합 관제 홈</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
                     </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-news" data-sub="subpane-news-articles" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-articles')">
-                        <span>📑</span> 최근 수집 기사 (10선)
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-news" data-sub="subpane-news-history" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-history')">
-                        <span>📋</span> 수집 이력 & 로그 콘솔
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-news" data-sub="subpane-news-ai" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-ai')">
-                        <span>🤖</span> AI 요약·속보 관제
-                    </button>
-                </div>
-            </div>
-
-            <!-- 그룹 5: 가족 사진첩 -->
-            <div class="admin-sidebar-group" id="sidebar-group-album">
-                <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('album')">
-                    <span class="admin-sidebar-parent-left">
-                        <span>📸</span>
-                        <span>가족 사진첩 제어</span>
-                    </span>
-                    <span class="admin-sidebar-parent-chevron">▼</span>
-                </button>
-                <div class="admin-sidebar-sublist">
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-summary" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-summary')">
-                        <span>📊</span> 사진첩 통계 & 스토리지
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-photos" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-photos')">
-                        <span>🖼️</span> 최근 업로드 사진 관리
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-members" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-members')">
-                        <span>👥</span> 가족 구성원 활동 현황
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-ai-logs" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-ai-logs')">
-                        <span>🤖</span> AI 사진 분석 이력 & 로그
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-logs" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-logs')">
-                        <span>💻</span> 서버 런타임 로그
-                    </button>
-                </div>
-            </div>
-
-            <!-- 그룹 6: 가족 위키 -->
-            <div class="admin-sidebar-group" id="sidebar-group-wiki">
-                <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('wiki')">
-                    <span class="admin-sidebar-parent-left">
-                        <span>📖</span>
-                        <span>가족 위키 제어</span>
-                    </span>
-                    <span class="admin-sidebar-parent-chevron">▼</span>
-                </button>
-                <div class="admin-sidebar-sublist">
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-overview" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-overview')">
-                        <span>📊</span> 위키 현황 & 퀵카드
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-routines" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-routines')">
-                        <span>📅</span> 요일별 루틴 & 할 일
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-ddays" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-ddays')">
-                        <span>⏳</span> D-Day & 소모품 주기
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-configs" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-configs')">
-                        <span>📶</span> Wi-Fi & 비상 의료
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-pages" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-pages')">
-                        <span>📖</span> 위키 문서 보관함
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-governance" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-governance')">
-                        <span>📜</span> 수정 이력·AI 로그
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-logs" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-logs')">
-                        <span>💻</span> 런타임 로그 콘솔
-                    </button>
-                </div>
-            </div>
-
-            <!-- 그룹 7: 통합 백업 센터 -->
-            <div class="admin-sidebar-group" id="sidebar-group-backup">
-
-                <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('backup')">
-                    <span class="admin-sidebar-parent-left">
-                        <span>💾</span>
-                        <span>통합 백업 센터</span>
-                    </span>
-                    <span class="admin-sidebar-parent-chevron">▼</span>
-                </button>
-                <div class="admin-sidebar-sublist">
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-backup" data-sub="subpane-backup-status" onclick="switchAdminTabAndSub('tab-backup', 'subpane-backup-status')">
-                        <span>📦</span> 정기 백업 & 즉시 실행
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-backup" data-sub="subpane-backup-logs" onclick="switchAdminTabAndSub('tab-backup', 'subpane-backup-logs')">
-                        <span>📋</span> 실시간 백업 로그 콘솔
-                    </button>
-                </div>
-            </div>
-
-            <!-- 그룹 8: 데이터베이스 관리자 (SQLite) -->
-            <div class="admin-sidebar-group" id="sidebar-group-database">
-                <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('database')">
-                    <span class="admin-sidebar-parent-left">
-                        <span>🗄️</span>
-                        <span>데이터베이스 관리자</span>
-                    </span>
-                    <span class="admin-sidebar-parent-chevron">▼</span>
-                </button>
-                <div class="admin-sidebar-sublist">
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-database" data-sub="subpane-db-browse" onclick="switchAdminTabAndSub('tab-database', 'subpane-db-browse')">
-                        <span>📋</span> 데이터 브라우징 & 관리
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-database" data-sub="subpane-db-query" onclick="switchAdminTabAndSub('tab-database', 'subpane-db-query')">
-                        <span>⚡</span> SQL 쿼리 콘솔
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-database" data-sub="subpane-db-schema" onclick="switchAdminTabAndSub('tab-database', 'subpane-db-schema')">
-                        <span>📐</span> 테이블 구조 명세
-                    </button>
-                </div>
-            </div>
-
-            <!-- 그룹 9: 보안 및 계정 -->
-            <div class="admin-sidebar-group" id="sidebar-group-security">
-
-                <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('security')">
-                    <span class="admin-sidebar-parent-left">
-                        <span>👤</span>
-                        <span>보안 및 마스터 계정</span>
-                    </span>
-                    <span class="admin-sidebar-parent-chevron">▼</span>
-                </button>
-                <div class="admin-sidebar-sublist">
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-security" data-sub="subpane-security-family" onclick="switchAdminTabAndSub('tab-security', 'subpane-security-family')">
-                        <span>👨‍👩‍👧‍👦</span> 우리 가족 및 권한 관리
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-security" data-sub="subpane-security-push" onclick="switchAdminTabAndSub('tab-security', 'subpane-security-push')">
-                        <span>🔔</span> 웹 푸시 기기 & 발송 현황
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-security" data-sub="subpane-security-logs" onclick="switchAdminTabAndSub('tab-security', 'subpane-security-logs')">
-                        <span>🔒</span> 최근 로그인 시도 이력
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-security" data-sub="subpane-security-stack" onclick="switchAdminTabAndSub('tab-security', 'subpane-security-stack')">
-                        <span>🛡️</span> SSO & 기술 스택 명세
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" onclick="openAdminPasswordModal(); toggleAdminSidebar(false);">
-                        <span>🔑</span> 마스터 비밀번호 변경 (팝업)
-                    </button>
-                </div>
-            </div>
-
-            <!-- 그룹 10: 서비스 모듈 관리 -->
-            <div class="admin-sidebar-group" id="sidebar-group-modules">
-                <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('modules')">
-                    <span class="admin-sidebar-parent-left">
-                        <span>🧩</span>
-                        <span>서비스 모듈 관리</span>
-                    </span>
-                    <span class="admin-sidebar-parent-chevron">▼</span>
-                </button>
-                <div class="admin-sidebar-sublist">
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-modules" data-sub="subpane-modules-list" onclick="switchAdminTabAndSub('tab-modules', 'subpane-modules-list')">
-                        <span>📋</span> 서비스 모듈 목록
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-modules" data-sub="subpane-modules-search" onclick="switchAdminTabAndSub('tab-modules', 'subpane-modules-search')">
-                        <span>🔍</span> 통합 검색 · 웹봇 관제
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-modules" data-sub="subpane-modules-widgets" onclick="switchAdminTabAndSub('tab-modules', 'subpane-modules-widgets')">
-                        <span>🍱</span> 대시보드 위젯 배치
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-modules" data-sub="subpane-modules-guide" onclick="switchAdminTabAndSub('tab-modules', 'subpane-modules-guide')">
-                        <span>📖</span> 모듈 개발 가이드
-                    </button>
-                </div>
-            </div>
-
-            <!-- 그룹 11: AI 비서 관리 -->
-            <div class="admin-sidebar-group" id="sidebar-group-ai">
-                <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('ai')">
-                    <span class="admin-sidebar-parent-left">
-                        <span>🤖</span>
-                        <span>AI 비서 관리</span>
-                    </span>
-                    <span class="admin-sidebar-parent-chevron">▼</span>
-                </button>
-                <div class="admin-sidebar-sublist">
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-ai" data-sub="subpane-ai-config" onclick="switchAdminTabAndSub('tab-ai', 'subpane-ai-config')">
-                        <span>⚙️</span> AI 비서 운영 설정
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-ai" data-sub="subpane-ai-status" onclick="switchAdminTabAndSub('tab-ai', 'subpane-ai-status')">
-                        <span>🤖</span> AI 엔진 상태 및 점검
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-ai" data-sub="subpane-ai-audit" onclick="switchAdminTabAndSub('tab-ai', 'subpane-ai-audit')">
-                        <span>🛡️</span> 대화·라우팅 감사 이력
-                    </button>
-                </div>
-            </div>
-
-            <!-- 그룹 12: 아이 학습실 & 텔레그램 관리 -->
-            <div class="admin-sidebar-group" id="sidebar-group-study">
-                <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('study', 'tab-study')">
-                    <span class="group-title"><span>🎒</span> 아이 학습실 · 봇</span>
-                    <span class="chevron">▸</span>
-                </button>
-                <div class="admin-sidebar-sublist">
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-overview" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-overview')">
-                        <span>⚙️</span> 기본 설정 · 태블릿
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-profiles" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-profiles')">
-                        <span>🧒</span> 아이 프로필 · 도장 · 오답
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-missions" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-missions')">
-                        <span>🧭</span> 미션 · 커리큘럼 · 사전
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-plaza" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-plaza')">
-                        <span>🐾</span> 포켓몬 · 광장 · 상점
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-creative" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-creative')">
-                        <span>🎨</span> 색칠 작품 · AI 도안
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-telegram" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-telegram')">
-                        <span>✈️</span> 암호화 텔레그램 ID
-                    </button>
-                    <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-kids" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-kids')">
-                        <span>📱</span> 아이 전용 계정 발급
-                    </button>
-                </div>
-            </div>
-        </nav>
-        <div class="admin-sidebar-footer">
-            <button class="btn-admin btn-admin-success btn-admin-sm" onclick="downloadAllDatabases()" style="width:100%; justify-content:center;">
-                ⚡ 전체 DB 일괄 백업 (.zip)
-            </button>
-            <a href="https://j-jg.cc/" class="btn-admin btn-admin-outline btn-admin-sm" style="width:100%; justify-content:center; text-decoration:none;">
-                🏠 포털 홈으로 돌아가기
-            </a>
-        </div>
-    </aside>
-
-    <main class="container admin-main-container">
-        <!-- 관리자 컴팩트 헤더 바 (Clean Light & Slate) -->
-        <section class="admin-header">
-            <div class="admin-header-left">
-                <button type="button" class="admin-sidebar-toggle-btn" onclick="toggleAdminSidebar()" title="관리자 메뉴 열기/닫기">
-                    <span class="hamburger-icon"><span></span><span></span><span></span></span>
-                </button>
-                <div class="admin-header-title">
-                    <div class="admin-header-title-row">
-                        <h2>⚙️ 통합 관리자 센터</h2>
-                        <span id="dualDaemonOverallBadge" class="badge-online">🟢 듀얼 정상</span>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink active" data-tab="tab-overview" data-sub="subpane-overview-processes" onclick="switchAdminTabAndSub('tab-overview', 'subpane-overview-processes')"><span>🚀</span> 프로세스 &amp; 핵심 리소스</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-overview" data-sub="subpane-overview-logs" onclick="switchAdminTabAndSub('tab-overview', 'subpane-overview-logs')"><span>💻</span> 실시간 서버 시스템 로그</button>
                     </div>
-                    <p>포털 및 서브 서비스(혈압·자산·뉴스) 실시간 모니터링 및 제어</p>
                 </div>
-            </div>
-            <div class="admin-header-actions">
-                <button class="btn-admin btn-admin-success btn-admin-sm" onclick="downloadAllDatabases()">
-                    ⚡ DB 백업 (.zip)
-                </button>
-                <button class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadOverviewData()" title="상태 새로고침">
-                    🔄 새로고침
-                </button>
-            </div>
-        </section>
 
-        <!-- 탭 내비게이션 고정 래퍼 (상단 고정 Sticky 2단 캡슐 탭) -->
-        <div class="admin-nav-sticky-wrapper">
-            <!-- 1단 대메뉴 탭 -->
-            <nav class="admin-tabs-nav" id="adminTabsNav">
-                <button class="admin-tab-btn active" data-tab="tab-overview" onclick="switchAdminTab('tab-overview', this)">
-                    🖥️ 서버 모니터링
-                </button>
-                <button class="admin-tab-btn" data-tab="tab-blood" onclick="switchAdminTab('tab-blood', this)">
-                    🩸 혈압 관리
-                </button>
-                <button class="admin-tab-btn" data-tab="tab-asset" onclick="switchAdminTab('tab-asset', this)">
-                    💰 자산 관리
-                </button>
-                <button class="admin-tab-btn" data-tab="tab-news" onclick="switchAdminTab('tab-news', this)">
-                    📰 뉴스 브리핑
-                </button>
-                <button class="admin-tab-btn" data-tab="tab-album" onclick="switchAdminTab('tab-album', this)">
-                    📸 가족 사진첩
-                </button>
-                <button class="admin-tab-btn" data-tab="tab-wiki" onclick="switchAdminTab('tab-wiki', this)">
-                    📖 가족 위키
-                </button>
-                <button class="admin-tab-btn" data-tab="tab-backup" onclick="switchAdminTab('tab-backup', this)">
+                <!-- 2. AI & 통합검색 -->
+                <div class="admin-sidebar-group" id="sidebar-group-ai">
+                    <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('ai', 'tab-ai')" title="AI & 통합검색">
+                        <span class="admin-sidebar-parent-left"><span>🤖</span><span>AI &amp; 통합검색</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
+                    </button>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-ai" data-sub="subpane-ai-config" onclick="switchAdminTabAndSub('tab-ai', 'subpane-ai-config')"><span>⚙️</span> AI 비서 운영 설정</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-ai" data-sub="subpane-ai-status" onclick="switchAdminTabAndSub('tab-ai', 'subpane-ai-status')"><span>🤖</span> AI 엔진 상태 및 점검</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-ai" data-sub="subpane-ai-audit" onclick="switchAdminTabAndSub('tab-ai', 'subpane-ai-audit')"><span>🛡️</span> 대화·라우팅 감사 이력</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-ai" data-sub="subpane-modules-search" onclick="switchAdminTabAndSub('tab-ai', 'subpane-modules-search')"><span>🔍</span> 통합 검색 · 웹봇 관제</button>
+                    </div>
+                </div>
 
-                    💾 통합 백업
-                </button>
-                <button class="admin-tab-btn" data-tab="tab-database" onclick="switchAdminTab('tab-database', this)">
-                    🗄️ DB 관리자
-                </button>
-                <button class="admin-tab-btn" data-tab="tab-security" onclick="switchAdminTab('tab-security', this)">
-                    👤 보안 및 계정
-                </button>
-                <button class="admin-tab-btn" data-tab="tab-modules" onclick="switchAdminTab('tab-modules', this)">
-                    🧩 서비스 모듈
-                </button>
-                <button class="admin-tab-btn" data-tab="tab-ai" onclick="switchAdminTab('tab-ai', this)">
-                    🤖 AI 비서
-                </button>
-                <button class="admin-tab-btn" data-tab="tab-study" onclick="switchAdminTab('tab-study', this)">
-                    🎒 아이 학습실 · 봇
-                </button>
+                <!-- 3. 알림 & 텔레그램 허브 -->
+                <div class="admin-sidebar-group" id="sidebar-group-notify">
+                    <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('notify', 'tab-notify')" title="알림 & 텔레그램 허브">
+                        <span class="admin-sidebar-parent-left"><span>🔔</span><span>알림 &amp; 텔레그램 허브</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
+                    </button>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-notify" data-sub="subpane-security-push" onclick="switchAdminTabAndSub('tab-notify', 'subpane-security-push')"><span>🔔</span> 통합 알림 · 웹 푸시 기기</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-notify" data-sub="subpane-study-telegram" onclick="switchAdminTabAndSub('tab-notify', 'subpane-study-telegram')"><span>✈️</span> 텔레그램 봇 · 화이트리스트</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-notify" data-sub="subpane-notify-server-alerts" onclick="switchAdminTabAndSub('tab-notify', 'subpane-notify-server-alerts')"><span>🚨</span> 서버 장애 알림 · 이력</button>
+                    </div>
+                </div>
+
+                <!-- ==========================================
+                     섹션 2: 우리 가족 서비스
+                     ========================================== -->
+                <div class="admin-sidebar-section-label">우리 가족 서비스</div>
+
+                <!-- 4. 건강 관리 -->
+                <div class="admin-sidebar-group" id="sidebar-group-blood">
+                    <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('blood', 'tab-blood')" title="건강 관리">
+                        <span class="admin-sidebar-parent-left"><span>💊</span><span>건강 관리</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
+                    </button>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-backup" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-backup')"><span>💾</span> 데이터 백업 &amp; CSV 복구</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-threshold" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-threshold')"><span>⚙️</span> 혈압 위험 기준치 설정</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-records" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-records')"><span>🩸</span> 최근 혈압 측정 기록</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-events" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-events')"><span>📋</span> 사진 판독·알림 이력</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-blood" data-sub="subpane-blood-logs" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-logs')"><span>💻</span> 런타임 로그 콘솔</button>
+                    </div>
+                </div>
+
+                <!-- 5. 자산·금융 관리 -->
+                <div class="admin-sidebar-group" id="sidebar-group-asset">
+                    <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('asset', 'tab-asset')" title="자산·금융 관리">
+                        <span class="admin-sidebar-parent-left"><span>💰</span><span>자산·금융 관리</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
+                    </button>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-asset" data-sub="subpane-asset-summary" onclick="switchAdminTabAndSub('tab-asset', 'subpane-asset-summary')"><span>📊</span> 포트폴리오 &amp; DB 백업</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-asset" data-sub="subpane-asset-accounts" onclick="switchAdminTabAndSub('tab-asset', 'subpane-asset-accounts')"><span>📂</span> 증권 계좌별 현황</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-asset" data-sub="subpane-asset-holdings" onclick="switchAdminTabAndSub('tab-asset', 'subpane-asset-holdings')"><span>💼</span> 보유 종목 상세 (한글명)</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-asset" data-sub="subpane-asset-events" onclick="switchAdminTabAndSub('tab-asset', 'subpane-asset-events')"><span>📡</span> 알림·OCR·배당 내역</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-asset" data-sub="subpane-asset-logs" onclick="switchAdminTabAndSub('tab-asset', 'subpane-asset-logs')"><span>💻</span> 런타임 로그 콘솔</button>
+                    </div>
+                </div>
+
+                <!-- 6. 뉴스·날씨 브리핑 -->
+                <div class="admin-sidebar-group" id="sidebar-group-news">
+                    <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('news', 'tab-news')" title="뉴스·날씨 브리핑">
+                        <span class="admin-sidebar-parent-left"><span>📰</span><span>뉴스·날씨 브리핑</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
+                    </button>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-news" data-sub="subpane-news-collect" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-collect')"><span>🚀</span> 즉시 수집 &amp; DB 현황</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-news" data-sub="subpane-news-articles" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-articles')"><span>📑</span> 최근 수집 기사 (10선)</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-news" data-sub="subpane-news-history" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-history')"><span>📋</span> 수집 이력 &amp; 로그 콘솔</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-news" data-sub="subpane-news-ai" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-ai')"><span>🤖</span> AI 요약·속보 관제</button>
+                    </div>
+                </div>
+
+                <!-- 7. 가족 사진첩 -->
+                <div class="admin-sidebar-group" id="sidebar-group-album">
+                    <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('album', 'tab-album')" title="가족 사진첩">
+                        <span class="admin-sidebar-parent-left"><span>📸</span><span>가족 사진첩</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
+                    </button>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-summary" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-summary')"><span>📊</span> 사진첩 통계 &amp; 스토리지</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-photos" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-photos')"><span>🖼️</span> 최근 업로드 사진 관리</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-members" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-members')"><span>👥</span> 가족 구성원 활동 현황</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-ai-logs" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-ai-logs')"><span>🤖</span> AI 사진 분석 이력 &amp; 로그</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-album" data-sub="subpane-album-logs" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-logs')"><span>💻</span> 서버 런타임 로그</button>
+                    </div>
+                </div>
+
+                <!-- 8. 가족 위키 -->
+                <div class="admin-sidebar-group" id="sidebar-group-wiki">
+                    <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('wiki', 'tab-wiki')" title="가족 위키">
+                        <span class="admin-sidebar-parent-left"><span>📖</span><span>가족 위키</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
+                    </button>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-overview" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-overview')"><span>📊</span> 위키 현황 &amp; 퀵카드</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-routines" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-routines')"><span>📅</span> 요일별 루틴 &amp; 할 일</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-ddays" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-ddays')"><span>⏳</span> D-Day &amp; 소모품 주기</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-configs" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-configs')"><span>📶</span> Wi-Fi &amp; 비상 의료</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-pages" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-pages')"><span>📖</span> 위키 문서 보관함</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-governance" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-governance')"><span>📜</span> 수정 이력·AI 로그</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-wiki" data-sub="subpane-wiki-logs" onclick="switchAdminTabAndSub('tab-wiki', 'subpane-wiki-logs')"><span>💻</span> 런타임 로그 콘솔</button>
+                    </div>
+                </div>
+
+                <!-- 9. 아이 학습실 -->
+                <div class="admin-sidebar-group" id="sidebar-group-study">
+                    <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('study', 'tab-study')" title="아이 학습실">
+                        <span class="admin-sidebar-parent-left"><span>🎒</span><span>아이 학습실</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
+                    </button>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-overview" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-overview')"><span>⚙️</span> 기본 설정 · 태블릿</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-profiles" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-profiles')"><span>🧒</span> 아이 프로필 · 도장 · 오답</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-missions" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-missions')"><span>🧭</span> 미션 · 커리큘럼 · 사전</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-plaza" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-plaza')"><span>🐾</span> 포켓몬 · 광장 · 상점</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-creative" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-creative')"><span>🎨</span> 색칠 작품 · AI 도안</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-study" data-sub="subpane-study-kids" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-kids')"><span>📱</span> 아이 전용 계정 발급</button>
+                    </div>
+                </div>
+
+                <!-- ==========================================
+                     섹션 3: 데이터 & 보안
+                     ========================================== -->
+                <div class="admin-sidebar-section-label">데이터 &amp; 보안</div>
+
+                <!-- 10. 서비스·위젯 관리 -->
+                <div class="admin-sidebar-group" id="sidebar-group-modules">
+                    <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('modules', 'tab-modules')" title="서비스·위젯 관리">
+                        <span class="admin-sidebar-parent-left"><span>🧩</span><span>서비스·위젯 관리</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
+                    </button>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-modules" data-sub="subpane-modules-list" onclick="switchAdminTabAndSub('tab-modules', 'subpane-modules-list')"><span>📋</span> 서비스 모듈 목록</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-modules" data-sub="subpane-modules-widgets" onclick="switchAdminTabAndSub('tab-modules', 'subpane-modules-widgets')"><span>🍱</span> 대시보드 위젯 배치</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-modules" data-sub="subpane-modules-guide" onclick="switchAdminTabAndSub('tab-modules', 'subpane-modules-guide')"><span>📖</span> 모듈 개발 가이드</button>
+                    </div>
+                </div>
+
+                <!-- 11. 통합 백업 센터 -->
+                <div class="admin-sidebar-group" id="sidebar-group-backup">
+                    <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('backup', 'tab-backup')" title="통합 백업 센터">
+                        <span class="admin-sidebar-parent-left"><span>💾</span><span>통합 백업 센터</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
+                    </button>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-backup" data-sub="subpane-backup-status" onclick="switchAdminTabAndSub('tab-backup', 'subpane-backup-status')"><span>📦</span> 정기 백업 &amp; 즉시 실행</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-backup" data-sub="subpane-backup-logs" onclick="switchAdminTabAndSub('tab-backup', 'subpane-backup-logs')"><span>📋</span> 실시간 백업 로그 콘솔</button>
+                    </div>
+                </div>
+
+                <!-- 12. 데이터베이스 -->
+                <div class="admin-sidebar-group" id="sidebar-group-database">
+                    <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('database', 'tab-database')" title="데이터베이스">
+                        <span class="admin-sidebar-parent-left"><span>🗄️</span><span>데이터베이스</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
+                    </button>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-database" data-sub="subpane-db-browse" onclick="switchAdminTabAndSub('tab-database', 'subpane-db-browse')"><span>📋</span> 데이터 브라우징 &amp; 관리</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-database" data-sub="subpane-db-query" onclick="switchAdminTabAndSub('tab-database', 'subpane-db-query')"><span>⚡</span> SQL 쿼리 콘솔</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-database" data-sub="subpane-db-schema" onclick="switchAdminTabAndSub('tab-database', 'subpane-db-schema')"><span>📐</span> 테이블 구조 명세</button>
+                    </div>
+                </div>
+
+                <!-- 13. 계정 & 보안 -->
+                <div class="admin-sidebar-group" id="sidebar-group-security">
+                    <button type="button" class="admin-sidebar-parent" onclick="toggleSidebarGroup('security', 'tab-security')" title="계정 & 보안">
+                        <span class="admin-sidebar-parent-left"><span>🛡️</span><span>계정 &amp; 보안</span></span>
+                        <span class="admin-sidebar-parent-chevron">▼</span>
+                    </button>
+                    <div class="admin-sidebar-sublist">
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-security" data-sub="subpane-security-family" onclick="switchAdminTabAndSub('tab-security', 'subpane-security-family')"><span>👨‍👩‍👧‍👦</span> 우리 가족 및 권한 관리</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-security" data-sub="subpane-security-logs" onclick="switchAdminTabAndSub('tab-security', 'subpane-security-logs')"><span>🔒</span> 최근 로그인 시도 이력</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-security" data-sub="subpane-security-stack" onclick="switchAdminTabAndSub('tab-security', 'subpane-security-stack')"><span>🛡️</span> SSO &amp; 기술 스택 명세</button>
+                        <button type="button" class="admin-sidebar-sublink" onclick="openAdminPasswordModal(); toggleAdminSidebar(false);"><span>🔑</span> 마스터 비밀번호 변경</button>
+                    </div>
+                </div>
             </nav>
-            <!-- 2단 서브메뉴 탭 (선택된 대메뉴에 따라 동적 주입) -->
-            <div class="admin-subtabs-nav" id="adminSubtabsNav">
-                <!-- JS renderSubTabs()가 동적 생성 -->
+
+            <div class="admin-sidebar-footer">
+                <button type="button" class="btn-admin btn-admin-success btn-admin-sm" onclick="downloadAllDatabases()" style="width:100%; justify-content:center;" title="전체 DB 일괄 백업 (.zip)">
+                    <span>⚡</span><span class="admin-sidebar-footer-label"> 전체 DB 일괄 백업 (.zip)</span>
+                </button>
+                <a href="https://j-jg.cc/" class="btn-admin btn-admin-outline btn-admin-sm" style="width:100%; justify-content:center; text-decoration:none;" title="포털 홈으로 돌아가기">
+                    <span>🏠</span><span class="admin-sidebar-footer-label"> 포털 홈으로</span>
+                </a>
             </div>
+        </aside>
+
+        <!-- 🖥️ 우측 본문 워크스페이스 -->
+        <div class="admin-workspace">
+            <main class="container admin-main-container">
+                <!-- 관리자 컴팩트 헤더 바 -->
+                <section class="admin-header">
+                    <div class="admin-header-left">
+                        <button type="button" class="admin-sidebar-toggle-btn" onclick="toggleAdminSidebar()" title="관리자 메뉴 열기/닫기">
+                            <span class="hamburger-icon"><span></span><span></span><span></span></span>
+                        </button>
+                        <div class="admin-header-title">
+                            <div class="admin-header-title-row">
+                                <h2>⚙️ 통합 관리자 센터</h2>
+                                <span id="adminActiveTabBadge" class="admin-active-crumb">🖥️ 통합 관제 홈</span>
+                                <span id="dualDaemonOverallBadge" class="badge-online">🟢 듀얼 정상</span>
+                            </div>
+                            <p>포털·건강·자산·뉴스·사진첩·위키·학습실 실시간 통합 관제</p>
+                        </div>
+                    </div>
+                    <div class="admin-header-actions">
+                        <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="openAdminQuickJump()" title="빠른 메뉴 검색 (Ctrl+K)">
+                            🔍 검색
+                        </button>
+                        <button type="button" id="adminThemeToggleBtn" class="btn-admin btn-admin-outline btn-admin-sm admin-theme-toggle-btn" onclick="toggleAdminTheme()" aria-pressed="false" title="야간 다크 관제 모드로 전환">
+                            <span class="theme-label-dark">🌙 다크</span>
+                            <span class="theme-label-light">☀️ 라이트</span>
+                        </button>
+                        <button type="button" class="btn-admin btn-admin-success btn-admin-sm" onclick="downloadAllDatabases()">
+                            ⚡ DB 백업
+                        </button>
+                        <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadOverviewData()" title="상태 새로고침">
+                            🔄 새로고침
+                        </button>
+                    </div>
+                </section>
+
+                <!-- 상단 고정 서브메뉴 탭 바 (1단 가로 스크롤 대메뉴 제거로 세로 공간 확보) -->
+                <div class="admin-nav-sticky-wrapper">
+                    <div class="admin-subtabs-nav" id="adminSubtabsNav">
+                        <!-- JS renderSubTabs()가 동적 생성 -->
+                    </div>
+                </div>
+
+                <!-- ==========================================
+                     🧩 기능별 모듈 탭 패널 (views/ 컴포넌트 마운트 영역)
+                     ========================================== -->
+                <!-- @@ADMIN_TAB_PANES@@ -->
+                <div id="adminDynamicPanesContainer"></div>
+            </main>
         </div>
-        <!-- ==========================================
-             🧩 기능별 모듈 탭 패널 (views/ 컴포넌트 마운트 영역)
-             ========================================== -->
-        <!-- @@ADMIN_TAB_PANES@@ -->
-        <div id="adminDynamicPanesContainer"></div>
-    </main>
+    </div>
+
+    <!-- 🔍 빠른 메뉴·기능 검색 팔레트 (네이티브 dialog, Ctrl+K) -->
+    <dialog id="adminQuickJumpDialog" class="admin-quickjump-dialog" closedby="any" aria-labelledby="adminQuickJumpTitle">
+        <h1 id="adminQuickJumpTitle" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); margin:0;">관리자 메뉴 빠른 검색</h1>
+        <div class="admin-quickjump-head">
+            <span>🔍</span>
+            <input id="adminQuickJumpInput" class="admin-quickjump-input" type="search" placeholder="메뉴·기능 검색 (예: 텔레그램, 웹봇, 백업, 혈압, SQL...)" autocomplete="off" autofocus>
+            <button type="button" class="admin-quickjump-close" onclick="closeAdminQuickJump()" aria-label="검색 창 닫기">ESC</button>
+        </div>
+        <div id="adminQuickJumpList" class="admin-quickjump-list"></div>
+        <div class="admin-quickjump-foot">
+            <span>↑↓ 이동 · Enter 실행 · ESC 닫기</span>
+            <span>단축키: Ctrl+K</span>
+        </div>
+    </dialog>
 
     <!-- ==========================================
          🔑 관리자 전용 팝업 모달 (views/admin-modals.html 마운트 영역)
@@ -438,6 +331,8 @@
     <script src="/js/uPlot.iife.min.js"></script>
     <!-- 📦 관리자 모듈화 스크립트 로드 (서버 동적 버전 자동 주입) -->
     <script src="/js/admin-utils.js"></script>
+    <script src="/js/admin-theme.js"></script>
+    <script src="/js/admin-quick-jump.js"></script>
     <script src="/js/admin-core.js"></script>
     <script src="/js/admin-chart.js"></script>
     <script src="/js/admin-monitor.js"></script>
@@ -477,4 +372,3 @@
     <script src="/api/jg-ui" data-ticker="false" defer></script>
 </body>
 </html>
-

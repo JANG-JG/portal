@@ -31,3 +31,9 @@
 
 /* 9. 통합 검색 외부 엔진 · 한국형 표적 웹봇 관제 패널 */
 @import url('./admin-search.css');
+
+/* 10. PC 고정 사이드바 레이아웃, Ctrl+K 빠른 검색 다이얼로그 */
+@import url('./admin-layout-theme.css');
+
+/* 11. 야간 다크 관제 모드 스타일 */
+@import url('./admin-dark.css');

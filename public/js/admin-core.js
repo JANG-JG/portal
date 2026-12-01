@@ -57,21 +57,25 @@ const SUBTABS_CONFIG = {
     ],
     'tab-security': [
         { id: 'subpane-security-family', label: '우리 가족 및 권한 관리', icon: '👨‍👩‍👧‍👦' },
-        { id: 'subpane-security-push', label: '웹 푸시 기기 & 발송 현황', icon: '🔔' },
         { id: 'subpane-security-logs', label: '최근 로그인 시도 이력', icon: '🔒' },
         { id: 'subpane-security-stack', label: 'SSO & 기술 스택 명세', icon: '🛡️' },
         { id: 'action-password-modal', label: '마스터 비밀번호 변경 (팝업)', icon: '🔑', isModal: true }
     ],
     'tab-modules': [
         { id: 'subpane-modules-list', label: '서비스 모듈 목록', icon: '📋' },
-        { id: 'subpane-modules-search', label: '통합 검색 · 웹봇 관제', icon: '🔍' },
         { id: 'subpane-modules-widgets', label: '대시보드 위젯 배치', icon: '🍱' },
         { id: 'subpane-modules-guide', label: '모듈 개발 가이드', icon: '📖' }
     ],
     'tab-ai': [
         { id: 'subpane-ai-config', label: 'AI 비서 운영 설정', icon: '⚙️' },
         { id: 'subpane-ai-status', label: 'AI 엔진 상태 및 점검', icon: '🤖' },
-        { id: 'subpane-ai-audit', label: '대화·라우팅 감사 이력', icon: '🛡️' }
+        { id: 'subpane-ai-audit', label: '대화·라우팅 감사 이력', icon: '🛡️' },
+        { id: 'subpane-modules-search', label: '통합 검색 · 웹봇 관제', icon: '🔍' }
+    ],
+    'tab-notify': [
+        { id: 'subpane-security-push', label: '통합 알림 · 웹 푸시 기기', icon: '🔔' },
+        { id: 'subpane-study-telegram', label: '텔레그램 봇 · 화이트리스트', icon: '✈️' },
+        { id: 'subpane-notify-server-alerts', label: '서버 장애 알림 · 이력', icon: '🚨' }
     ],
     'tab-study': [
         { id: 'subpane-study-overview', label: '기본 설정 · 태블릿', icon: '⚙️' },
@@ -79,10 +83,10 @@ const SUBTABS_CONFIG = {
         { id: 'subpane-study-missions', label: '미션 · 커리큘럼 · 사전', icon: '🧭' },
         { id: 'subpane-study-plaza', label: '포켓몬 · 광장 · 상점', icon: '🐾' },
         { id: 'subpane-study-creative', label: '색칠 작품 · AI 도안', icon: '🎨' },
-        { id: 'subpane-study-telegram', label: '암호화 텔레그램 ID', icon: '✈️' },
         { id: 'subpane-study-kids', label: '아이 전용 계정 발급', icon: '📱' }
     ]
 };
+window.ADMIN_SUBTABS_CONFIG = SUBTABS_CONFIG;
 
 let currentAdminTab = 'tab-overview';
 let currentAdminSub = 'subpane-overview-processes';
@@ -103,17 +107,20 @@ function toggleAdminSidebar(show) {
     }
 }
 
-// 7. 사이드바 아코디언 그룹 토글
-function toggleSidebarGroup(groupKey) {
+// 7. 사이드바 아코디언 그룹 토글 (PC 접힘 모드에서는 해당 탭 즉시 전환)
+function toggleSidebarGroup(groupKey, fallbackTabId) {
+    const targetTab = fallbackTabId || `tab-${groupKey}`;
+    if (document.body.classList.contains('admin-sidebar-collapsed')) {
+        if (document.getElementById(targetTab)) {
+            switchAdminTab(targetTab, null, null, true);
+        }
+        return;
+    }
     const groupEl = document.getElementById(`sidebar-group-${groupKey}`);
     if (!groupEl) return;
     const willExpand = !groupEl.classList.contains('expanded');
-    document.querySelectorAll('.admin-sidebar-group').forEach(el => {
-        el.classList.remove('expanded');
-    });
-    if (willExpand) {
-        groupEl.classList.add('expanded');
-    }
+    document.querySelectorAll('.admin-sidebar-group').forEach(el => el.classList.remove('expanded'));
+    if (willExpand) groupEl.classList.add('expanded');
 }
 
 // 9-0. 🧲 탭/서브탭 캡슐 버튼 컨테이너 내부 안전 자석 중앙 정렬 헬퍼
@@ -273,6 +280,7 @@ function switchAdminSubTab(subId, btn, shouldScroll = false, slideDirection = nu
         'subpane-modules-search': 'loadAdminSearchStatus',
         'subpane-modules-widgets': 'loadDashboardWidgetsList',
         'subpane-security-push': 'loadAdminPushSubscriptions',
+        'subpane-notify-server-alerts': 'loadServerAlertConfig',
         'subpane-blood-events': 'loadBloodEvents',
         'subpane-asset-events': 'loadAssetEvents',
         'subpane-news-ai': 'loadNewsAiGovernance',
@@ -314,14 +322,9 @@ function switchAdminTabAndClose(tabId) {
     scrollAdminToTop(true);
 }
 
-// 11. 모바일 하단 내비게이션 바 활성 탭 동기화
 function updateBottomNavActive(tabId) {
     document.querySelectorAll('.admin-bottom-nav-item').forEach(btn => {
-        if (btn.getAttribute('data-tab') === tabId) {
-            btn.classList.add('active');
-        } else {
-            btn.classList.remove('active');
-        }
+        btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
     });
 }
 
@@ -330,54 +333,45 @@ function switchAdminTab(tabId, btn, targetSubId = null, shouldScroll = true) {
     const pane = document.getElementById(tabId);
     if (!pane) return;
 
-    if (shouldScroll) {
-        scrollAdminToTop(true);
-    }
+    if (shouldScroll) scrollAdminToTop(true);
 
     const subs = SUBTABS_CONFIG[tabId] || [];
-    const validTargetSubId = targetSubId && targetSubId !== 'all' 
-        ? targetSubId 
+    const validTargetSubId = targetSubId && targetSubId !== 'all'
+        ? targetSubId
         : (subs[0] ? subs[0].id : 'all');
 
     currentAdminTab = tabId;
     currentAdminSub = validTargetSubId;
 
-    // 마지막 선택 대메뉴 탭 저장 (자동 오버뷰 강제 초기화 방지)
     try {
         localStorage.setItem('admin_last_tab', tabId);
         localStorage.setItem('admin_last_sub', validTargetSubId);
     } catch (e) {}
 
-    // 본문 탭 패널 전환
     document.querySelectorAll('.admin-tab-pane').forEach(el => el.classList.remove('active'));
     pane.classList.add('active');
 
-    // 1단 상단 탭 버튼 active 전환 및 🧲 대메뉴 탭 자석 스크롤 효과 (중앙 정렬)
-    document.querySelectorAll('.admin-tab-btn').forEach(el => el.classList.remove('active'));
-    const activeBtn = btn || document.querySelector(`.admin-tab-btn[data-tab="${tabId}"]`) || document.querySelector(`.admin-tab-btn[onclick*="${tabId}"]`);
-    if (activeBtn) {
-        activeBtn.classList.add('active');
-        const mainNav = document.getElementById('adminTabsNav');
-        if (mainNav) scrollTabIntoCenter(mainNav, activeBtn, true);
-    }
-
-    // 모바일 하단 내비게이션 바 동기화
     updateBottomNavActive(tabId);
-
-    // 2단 서브탭 렌더링 및 해당 서브메뉴 활성화
     renderSubTabs(tabId, validTargetSubId);
     switchAdminSubTab(validTargetSubId);
 
-    // 사이드바 아코디언 동기화
+    // 사이드바 아코디언 & 헤더 현재 위치 뱃지 동기화
     const groupKey = tabId.replace('tab-', '');
+    const crumbEl = document.getElementById('adminActiveTabBadge');
     document.querySelectorAll('.admin-sidebar-group').forEach(grp => {
-        if (grp.id === `sidebar-group-${groupKey}`) {
+        const parentBtn = grp.querySelector('.admin-sidebar-parent');
+        const isMatch = grp.id === `sidebar-group-${groupKey}`;
+        if (isMatch) {
             grp.classList.add('expanded');
-            const parentBtn = grp.querySelector('.admin-sidebar-parent');
-            if (parentBtn) parentBtn.classList.add('active');
-        } else {
-            const parentBtn = grp.querySelector('.admin-sidebar-parent');
-            if (parentBtn) parentBtn.classList.remove('active');
+            if (parentBtn) {
+                parentBtn.classList.add('active');
+                if (crumbEl) {
+                    const labelEl = parentBtn.querySelector('.admin-sidebar-parent-left');
+                    if (labelEl) crumbEl.textContent = labelEl.textContent.trim();
+                }
+            }
+        } else if (parentBtn) {
+            parentBtn.classList.remove('active');
         }
     });
 
@@ -385,6 +379,9 @@ function switchAdminTab(tabId, btn, targetSubId = null, shouldScroll = true) {
     if (tabId === 'tab-overview') {
         if (typeof window.loadOverviewData === 'function') window.loadOverviewData();
         if (typeof window.fetchPm2Logs === 'function') window.fetchPm2Logs();
+    } else if (tabId === 'tab-notify') {
+        if (typeof window.loadAdminPushSubscriptions === 'function') window.loadAdminPushSubscriptions();
+        if (typeof window.loadServerAlertConfig === 'function') window.loadServerAlertConfig();
     } else if (tabId === 'tab-blood') {
         if (typeof window.loadBloodData === 'function') window.loadBloodData();
         if (typeof window.fetchBloodConfigs === 'function') window.fetchBloodConfigs();
@@ -406,7 +403,6 @@ function switchAdminTab(tabId, btn, targetSubId = null, shouldScroll = true) {
         if (typeof window.loadWikiAdminConfigs === 'function') window.loadWikiAdminConfigs();
         if (typeof window.loadWikiAdminPages === 'function') window.loadWikiAdminPages();
     } else if (tabId === 'tab-backup') {
-
         if (typeof window.loadBackupAdminStatus === 'function') window.loadBackupAdminStatus();
         if (typeof window.loadBackupAdminLogs === 'function') window.loadBackupAdminLogs();
     } else if (tabId === 'tab-database') {
@@ -483,25 +479,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     } catch (e) {}
 
-    if (typeof window.startOverviewPolling === 'function') {
-        window.startOverviewPolling();
-    }
-
-    // 📱 서브메뉴 좌우 스와이프 제스처 활성화
+    if (typeof window.startOverviewPolling === 'function') window.startOverviewPolling();
     initAdminSwipeGestures();
-
-    // 🧲 초기 진입 시 활성 대메뉴 탭 및 서브탭 자석 중앙 정렬
     setTimeout(() => {
-        const activeTab = document.querySelector('.admin-tab-btn.active');
-        const mainNav = document.getElementById('adminTabsNav');
-        if (activeTab && mainNav) {
-            scrollTabIntoCenter(mainNav, activeTab, false);
-        }
         const activeSub = document.querySelector('.admin-subtab-btn.active');
         const subNav = document.getElementById('adminSubtabsNav');
-        if (activeSub && subNav) {
-            scrollTabIntoCenter(subNav, activeSub, false);
-        }
+        if (activeSub && subNav) scrollTabIntoCenter(subNav, activeSub, false);
     }, 100);
 
     adjustTickerPosition();
