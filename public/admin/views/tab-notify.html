@@ -168,4 +168,20 @@
                     </div>
                 </div>
             </div>
+
+            <!-- 서브 4: 백그라운드 스케줄러 통합 관제 -->
+            <div id="subpane-notify-schedulers" class="admin-sub-pane hidden-pane">
+                <div class="admin-card" style="box-sizing:border-box; max-width:100%;">
+                    <div class="admin-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+                        <div>
+                            <h3 style="margin:0; font-size:0.98rem;">⏱️ 백그라운드 스케줄러 통합 관제</h3>
+                            <p id="adminSchedulersMeta" style="margin:0.2rem 0 0; font-size:0.78rem; color:#64748b;">스케줄러 상태를 불러오는 중...</p>
+                        </div>
+                        <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadAdminSchedulers()">🔄 상태 새로고침</button>
+                    </div>
+                    <div id="adminSchedulersList" style="margin-top:0.85rem;">
+                        <div style="padding:1rem; text-align:center; color:#64748b;">불러오는 중...</div>
+                    </div>
+                </div>
+            </div>
         </div>

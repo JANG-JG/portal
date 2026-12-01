@@ -156,6 +156,68 @@ GET /api/{service}/summary<br>
             </div>
         </div>
     </div>
+
+    <!-- 서브 4: 가족 한 줄 공지 / 점검 안내 배너 제어 -->
+    <div id="subpane-modules-notice" class="admin-sub-pane hidden-pane">
+        <div class="admin-card" style="box-sizing:border-box; max-width:100%;">
+            <div class="admin-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+                <div>
+                    <h3 style="margin:0; font-size:0.98rem;">📢 가족 한 줄 공지 · 점검 안내 배너</h3>
+                    <p id="adminNoticeStatusBadge" style="margin:0.2rem 0 0; font-size:0.8rem; font-weight:700; color:#64748b;">현재 상태를 불러오는 중...</p>
+                </div>
+                <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadAdminNoticeConfig()">🔄 불러오기</button>
+            </div>
+
+            <form onsubmit="saveAdminNoticeConfig(event)" style="display:grid; gap:0.8rem; margin-top:0.85rem; box-sizing:border-box;">
+                <label style="display:flex; align-items:center; gap:0.6rem; padding:0.7rem 0.85rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.65rem; cursor:pointer;">
+                    <input type="checkbox" id="adminNoticeEnabled" onchange="updateNoticePreview()" style="width:18px; height:18px; flex-shrink:0;">
+                    <span style="font-size:0.88rem; font-weight:700; color:#0f172a;">포털 홈 최상단에 가족 공지 배너 게시 (ON / OFF)</span>
+                </label>
+
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:0.7rem;">
+                    <div>
+                        <label for="adminNoticeType" style="display:block; font-size:0.78rem; font-weight:700; color:#475569; margin-bottom:0.3rem;">배너 유형</label>
+                        <select id="adminNoticeType" onchange="updateNoticePreview()" style="width:100%; padding:0.55rem 0.7rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.85rem; background:#fff; box-sizing:border-box;">
+                            <option value="info">📢 일반 안내 (파랑)</option>
+                            <option value="warning">🛠️ 점검 · 주의 안내 (노랑)</option>
+                            <option value="celebration">🎉 가족 축하 · 이벤트 (분홍)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="adminNoticeExpiresAt" style="display:block; font-size:0.78rem; font-weight:700; color:#475569; margin-bottom:0.3rem;">자동 숨김 만료 일시 (선택)</label>
+                        <input type="datetime-local" id="adminNoticeExpiresAt" style="width:100%; padding:0.52rem 0.7rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.85rem; box-sizing:border-box;">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="adminNoticeMessage" style="display:block; font-size:0.78rem; font-weight:700; color:#475569; margin-bottom:0.3rem;">한 줄 공지 문구 (최대 160자)</label>
+                    <input type="text" id="adminNoticeMessage" maxlength="160" oninput="updateNoticePreview()" placeholder="예: 오늘 밤 11시 서버 점검 예정입니다 / 이번 주말 가족 저녁 식사 6시!" style="width:100%; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.88rem; box-sizing:border-box;">
+                </div>
+
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:0.7rem;">
+                    <div>
+                        <label for="adminNoticeLinkUrl" style="display:block; font-size:0.78rem; font-weight:700; color:#475569; margin-bottom:0.3rem;">이동 링크 주소 (선택, /... 또는 https://)</label>
+                        <input type="text" id="adminNoticeLinkUrl" maxlength="240" oninput="updateNoticePreview()" placeholder="예: /calendar 또는 https://wiki.j-jg.cc" style="width:100%; padding:0.55rem 0.7rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.84rem; box-sizing:border-box;">
+                    </div>
+                    <div>
+                        <label for="adminNoticeLinkText" style="display:block; font-size:0.78rem; font-weight:700; color:#475569; margin-bottom:0.3rem;">링크 버튼 문구 (선택, 최대 24자)</label>
+                        <input type="text" id="adminNoticeLinkText" maxlength="24" oninput="updateNoticePreview()" placeholder="예: 일정 보러가기 →" style="width:100%; padding:0.55rem 0.7rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.84rem; box-sizing:border-box;">
+                    </div>
+                </div>
+
+                <div>
+                    <div style="font-size:0.76rem; font-weight:700; color:#64748b; margin-bottom:0.35rem;">실시간 배너 미리보기</div>
+                    <div id="adminNoticePreviewBox" style="display:flex; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap; padding:0.7rem 0.9rem; border-radius:0.65rem; border:1px solid #93c5fd; background:#eff6ff; color:#1e3a8a; font-size:0.85rem;">
+                        📢 여기에 가족 공지 문구가 표시됩니다.
+                    </div>
+                </div>
+
+                <div>
+                    <button id="adminNoticeSaveBtn" type="submit" class="btn-admin btn-admin-primary" style="width:100%; min-height:42px;">💾 가족 공지 배너 저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 
 <!-- ✏️ 모듈 등록 및 수정 모달 -->

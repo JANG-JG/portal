@@ -16,3 +16,4 @@ __pycache__/
 *.pem
 *.key
 data/revoked-tokens.json
+data/portal-notice.json

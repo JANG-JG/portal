@@ -1,0 +1,218 @@
+/**
+ * 백그라운드 스케줄러 통합 관제 API
+ * 마운트 경로: /api/admin/schedulers
+ * 엄격한 Allowlist 기반으로 허용된 작업만 수동 즉시 실행 지원
+ */
+const express = require('express');
+const http = require('http');
+const router = express.Router();
+
+const { checkPm2Health, checkDiskHealth } = require('../../services/scheduler/systemHealth.scheduler');
+const { getLiveWeatherData } = require('../../services/weather.service');
+const { generateDailyBriefing } = require('../../services/dailyBriefing.service');
+const { runScheduledOrManualSeedCrawl, getWebBotAdminSnapshot } = require('../../services/search/webBotScheduler.service');
+
+const runningJobs = new Set();
+const jobRunHistory = {};
+
+function nowKst() {
+    return new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' });
+}
+
+function triggerLocalNewsCollect() {
+    return new Promise((resolve, reject) => {
+        const req = http.request({
+            hostname: '127.0.0.1',
+            port: 5050,
+            path: '/api/collect',
+            method: 'POST',
+            timeout: 15000,
+            headers: { 'Content-Type': 'application/json' }
+        }, (res) => {
+            let body = '';
+            res.on('data', (chunk) => { body += chunk; });
+            res.on('end', () => {
+                if (res.statusCode >= 200 && res.statusCode < 300) {
+                    resolve('뉴스룸 수집 트리거 정상 응답');
+                } else {
+                    reject(new Error(`HTTP_${res.statusCode}`));
+                }
+            });
+        });
+        req.on('timeout', () => {
+            req.destroy(new Error('TIMEOUT'));
+        });
+        req.on('error', (err) => reject(err));
+        req.end('{}');
+    });
+}
+
+const SCHEDULER_JOBS = [
+    {
+        id: 'system_health',
+        name: '서버 헬스 · PM2 · 디스크 감시',
+        category: '인프라 관제',
+        schedule: '매 1분 (자동)',
+        description: 'PM2 프로세스 다운/재시작과 루트 저장소(/) 사용률 90% 임계치를 즉시 점검합니다.',
+        canRunNow: true,
+        runner: async () => {
+            const kst = nowKst();
+            checkPm2Health(kst);
+            checkDiskHealth(kst);
+            return 'PM2 및 디스크 상태 점검 요청을 완료했습니다.';
+        }
+    },
+    {
+        id: 'weather_refresh',
+        name: '실시간 날씨 캐시 갱신',
+        category: '날씨 · 브리핑',
+        schedule: '15분 캐시 / 요청 시',
+        description: '서울 기준 기상청·Open-Meteo 실시간 날씨 캐시를 최신 데이터로 갱신합니다.',
+        canRunNow: true,
+        runner: async () => {
+            const data = await getLiveWeatherData('Seoul', true);
+            const temp = data && data.current && data.current.temp !== undefined ? `${data.current.temp}°C` : '확인';
+            return `날씨 캐시 갱신 완료 (서울 ${temp})`;
+        }
+    },
+    {
+        id: 'daily_briefing',
+        name: '스마트 데일리 브리핑 점검',
+        category: '날씨 · 브리핑',
+        schedule: '시간대별 자동 갱신',
+        description: '포털 홈 상단의 아침/오후/저녁 가족 맞춤 브리핑 생성 파이프라인을 즉시 점검합니다.',
+        canRunNow: true,
+        runner: async (req) => {
+            const user = req.user || { username: 'admin', role: 'admin' };
+            const res = await generateDailyBriefing(user, { forceRefresh: true });
+            const slot = res && res.timeSlotLabel ? res.timeSlotLabel : '현재 시간대';
+            return `데일리 브리핑 생성 확인 (${slot})`;
+        }
+    },
+    {
+        id: 'webbot_crawl',
+        name: '한국형 웹봇 관심 시드 크롤링',
+        category: '통합 검색',
+        schedule: '매 30분 (자동)',
+        description: '등록된 관심 웹사이트 시드를 순회하며 최신 문서를 검색 색인에 반영합니다.',
+        canRunNow: true,
+        runner: async () => {
+            const result = await runScheduledOrManualSeedCrawl(null, true);
+            const crawled = result && typeof result.crawledCount === 'number' ? result.crawledCount : 0;
+            return `웹봇 시드 순회 완료 (수집 ${crawled}건)`;
+        }
+    },
+    {
+        id: 'news_collect',
+        name: '뉴스룸 기사 · 속보 즉시 수집',
+        category: '뉴스 · 날씨',
+        schedule: '정시 스케줄 (news-scheduler)',
+        description: '로컬 뉴스룸 서비스(5050)에 최신 기사 수집 트리거를 전송합니다.',
+        canRunNow: true,
+        runner: async () => {
+            return await triggerLocalNewsCollect();
+        }
+    },
+    {
+        id: 'unified_notify_watch',
+        name: '가족 통합 알림 워처 (복약·병원·일정·위키)',
+        category: '가족 알림',
+        schedule: '매 1분 + 10초 보강 워처 (상시)',
+        description: '복약 시간, 병원 진료, 가족 일정, 위키 D-Day 도래 여부를 10초 보강 워처로 상시 감시합니다.',
+        canRunNow: false,
+        runner: null
+    }
+];
+
+const ALLOWED_JOB_MAP = new Map(SCHEDULER_JOBS.map((j) => [j.id, j]));
+
+router.get('/', async (req, res) => {
+    try {
+        let webBotInfo = null;
+        try {
+            const snap = await getWebBotAdminSnapshot();
+            if (snap) {
+                webBotInfo = {
+                    enabledSeeds: snap.enabledSeeds || 0,
+                    totalDocs: snap.totalDocs || 0
+                };
+            }
+        } catch (e) {}
+
+        const jobs = SCHEDULER_JOBS.map((job) => {
+            const hist = jobRunHistory[job.id] || null;
+            return {
+                id: job.id,
+                name: job.name,
+                category: job.category,
+                schedule: job.schedule,
+                description: job.description,
+                canRunNow: Boolean(job.canRunNow),
+                running: runningJobs.has(job.id),
+                lastManualRunAt: hist ? hist.ranAt : null,
+                lastResult: hist ? hist.summary : null,
+                lastStatus: hist ? hist.status : (job.canRunNow ? 'ready' : 'active'),
+                lastDurationMs: hist ? hist.durationMs : null
+            };
+        });
+
+        res.json({
+            success: true,
+            serverTime: nowKst(),
+            webBotInfo,
+            jobs
+        });
+    } catch (e) {
+        console.error('[AdminSchedulers] 목록 조회 오류:', e.message);
+        res.status(500).json({ success: false, message: '스케줄러 상태를 불러오지 못했습니다.' });
+    }
+});
+
+router.post('/:jobId/run', async (req, res) => {
+    const jobId = String(req.params.jobId || '').trim();
+    const job = ALLOWED_JOB_MAP.get(jobId);
+
+    if (!job || !job.canRunNow || typeof job.runner !== 'function') {
+        return res.status(400).json({ success: false, message: '수동 실행이 지원되지 않는 작업 ID입니다.' });
+    }
+    if (runningJobs.has(jobId)) {
+        return res.status(409).json({ success: false, message: '해당 작업이 이미 실행 중입니다. 잠시 후 다시 시도해 주세요.' });
+    }
+
+    runningJobs.add(jobId);
+    const startedAt = Date.now();
+    try {
+        const summary = await job.runner(req);
+        const durationMs = Date.now() - startedAt;
+        jobRunHistory[jobId] = {
+            ranAt: nowKst(),
+            status: 'ok',
+            summary: String(summary || '실행 완료').slice(0, 140),
+            durationMs
+        };
+        res.json({
+            success: true,
+            message: jobRunHistory[jobId].summary,
+            jobId,
+            durationMs,
+            ranAt: jobRunHistory[jobId].ranAt
+        });
+    } catch (e) {
+        const durationMs = Date.now() - startedAt;
+        console.error(`[AdminSchedulers] 작업(${jobId}) 실행 실패:`, e.message);
+        jobRunHistory[jobId] = {
+            ranAt: nowKst(),
+            status: 'error',
+            summary: '실행 중 오류가 발생했습니다. 서버 로그를 확인해 주세요.',
+            durationMs
+        };
+        res.status(500).json({
+            success: false,
+            message: '작업 실행 중 오류가 발생했습니다. 서버 로그를 확인해 주세요.'
+        });
+    } finally {
+        runningJobs.delete(jobId);
+    }
+});
+
+module.exports = router;

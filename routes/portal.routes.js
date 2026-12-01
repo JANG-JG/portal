@@ -387,4 +387,15 @@ router.get('/api/internal/user-nicknames', (req, res) => {
     });
 });
 
+// 가족 한 줄 공지 / 점검 안내 배너 조회 API (로그인 사용자 전용)
+router.get('/api/portal/notice', authenticateToken, (req, res) => {
+    try {
+        const { getActiveNotice } = require('../services/noticeConfig.service');
+        res.setHeader('Cache-Control', 'no-store, max-age=0');
+        res.json({ success: true, notice: getActiveNotice() });
+    } catch (e) {
+        res.json({ success: true, notice: null });
+    }
+});
+
 module.exports = router;

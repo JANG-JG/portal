@@ -160,6 +160,10 @@ function assembleAdminHtml() {
     }).join('\n');
 
     shell = shell.replace('<!-- @@ADMIN_TAB_PANES@@ -->', panes);
+    const overviewHomeSubPath = path.join(viewsDir, 'tab-overview-home.html');
+    if (fs.existsSync(overviewHomeSubPath)) {
+        shell = shell.replace('<!-- @@ADMIN_OVERVIEW_HOME_SUBPANE@@ -->', fs.readFileSync(overviewHomeSubPath, 'utf8'));
+    }
     const searchSubPath = path.join(viewsDir, 'tab-modules-search.html');
     if (fs.existsSync(searchSubPath)) {
         shell = shell.replace('<!-- @@ADMIN_SEARCH_SUBPANE@@ -->', fs.readFileSync(searchSubPath, 'utf8'));

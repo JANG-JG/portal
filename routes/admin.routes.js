@@ -18,6 +18,9 @@ const systemAdminRoutes = require('./admin/system.admin.routes');
 const serverAlertsAdminRoutes = require('./admin/serverAlerts.admin.routes');
 const studyAdminRoutes = require('./admin/study.admin.routes');
 const searchAdminRoutes = require('./admin/search.admin.routes');
+const overviewHomeAdminRoutes = require('./admin/overviewHome.admin.routes');
+const schedulerAdminRoutes = require('./admin/scheduler.admin.routes');
+const noticeAdminRoutes = require('./admin/notice.admin.routes');
 
 router.use('/blood', bloodAdminRoutes);
 router.use('/news', newsAdminRoutes);
@@ -31,6 +34,9 @@ router.use('/wiki', wikiAdminRoutes);
 router.use('/push', pushAdminRoutes);
 router.use('/study', studyAdminRoutes);
 router.use('/search', searchAdminRoutes);
+router.use('/schedulers', schedulerAdminRoutes);
+router.use('/notice', noticeAdminRoutes);
+router.use('/', overviewHomeAdminRoutes);
 router.use('/', systemAdminRoutes);
 router.use('/', serverAlertsAdminRoutes);
 

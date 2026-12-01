@@ -1,0 +1,88 @@
+            <!-- 서브 0: 한눈 요약 & 이상징후 (통합 관제 홈 기본 화면) -->
+            <div id="subpane-overview-home" class="admin-sub-pane">
+                <!-- 🚦 1. 핵심 인프라 신호등 & 이상징후 요약 -->
+                <div class="admin-card" style="margin-bottom:1rem; box-sizing:border-box; max-width:100%;">
+                    <div class="admin-card-header" style="flex-wrap:wrap; gap:0.5rem;">
+                        <div>
+                            <h3 style="margin:0; font-size:1rem;">🚦 통합 관제 한눈 요약</h3>
+                            <p id="overviewHomeCheckedAt" style="margin:0.2rem 0 0; font-size:0.78rem; color:#64748b;">상태를 확인하는 중입니다...</p>
+                        </div>
+                        <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadOverviewHomeBriefing()">🔄 상태 새로고침</button>
+                    </div>
+
+                    <!-- 4대 핵심 인프라 신호등 -->
+                    <div id="overviewHomeTrafficGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:0.7rem; margin-top:0.75rem;">
+                        <div class="ov-signal-card" style="padding:0.85rem; border-radius:0.75rem; border:1px solid #e2e8f0; background:#f8fafc;">
+                            <div style="font-size:0.76rem; color:#64748b; font-weight:700;">📱 주 서버 (노트 9)</div>
+                            <div id="ovSigPrimary" style="margin-top:0.35rem; font-size:0.95rem; font-weight:800; color:#0f172a;">확인 중...</div>
+                            <div id="ovSigPrimarySub" style="margin-top:0.2rem; font-size:0.74rem; color:#64748b;">-</div>
+                        </div>
+                        <div class="ov-signal-card" style="padding:0.85rem; border-radius:0.75rem; border:1px solid #e2e8f0; background:#f8fafc;">
+                            <div style="font-size:0.76rem; color:#64748b; font-weight:700;">💻 보조 서버 (HP)</div>
+                            <div id="ovSigSecondary" style="margin-top:0.35rem; font-size:0.95rem; font-weight:800; color:#0f172a;">확인 중...</div>
+                            <div id="ovSigSecondarySub" style="margin-top:0.2rem; font-size:0.74rem; color:#64748b;">-</div>
+                        </div>
+                        <div class="ov-signal-card" style="padding:0.85rem; border-radius:0.75rem; border:1px solid #e2e8f0; background:#f8fafc;">
+                            <div style="font-size:0.76rem; color:#64748b; font-weight:700;">🌐 외부 터널 (Cloudflare)</div>
+                            <div id="ovSigTunnel" style="margin-top:0.35rem; font-size:0.95rem; font-weight:800; color:#0f172a;">확인 중...</div>
+                            <div id="ovSigTunnelSub" style="margin-top:0.2rem; font-size:0.74rem; color:#64748b;">https://j-jg.cc</div>
+                        </div>
+                        <div class="ov-signal-card" style="padding:0.85rem; border-radius:0.75rem; border:1px solid #e2e8f0; background:#f8fafc;">
+                            <div style="font-size:0.76rem; color:#64748b; font-weight:700;">💾 최근 DB 백업</div>
+                            <div id="ovSigBackup" style="margin-top:0.35rem; font-size:0.95rem; font-weight:800; color:#0f172a;">확인 중...</div>
+                            <div id="ovSigBackupSub" style="margin-top:0.2rem; font-size:0.74rem; color:#64748b;">-</div>
+                        </div>
+                    </div>
+
+                    <!-- 이상징후 & 활성 공지 영역 -->
+                    <div id="overviewHomeAlertsBox" role="status" aria-live="polite" style="margin-top:0.85rem;"></div>
+                </div>
+
+                <!-- 👨‍👩‍👧‍👦 2. 오늘의 가족 서비스 활동 KPI -->
+                <div class="admin-card" style="margin-bottom:1rem; box-sizing:border-box; max-width:100%;">
+                    <div class="admin-card-header" style="margin-bottom:0.65rem;">
+                        <h3 style="margin:0; font-size:0.98rem;">📊 오늘의 우리 가족 서비스 현황</h3>
+                        <span style="font-size:0.76rem; color:#64748b;">카드를 누르면 해당 관리 메뉴로 바로 이동합니다</span>
+                    </div>
+                    <div id="overviewHomeKpiGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:0.65rem;">
+                        <button type="button" class="ov-kpi-btn" onclick="switchAdminTabAndSub('tab-security', 'subpane-security-family')" style="text-align:left; padding:0.8rem; border-radius:0.7rem; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer;">
+                            <div style="font-size:0.75rem; color:#64748b; font-weight:600;">👨‍👩‍👧‍👦 등록 가족 계정</div>
+                            <div id="ovKpiUsers" style="font-size:1.25rem; font-weight:800; color:#0f172a; margin-top:0.2rem;">-</div>
+                        </button>
+                        <button type="button" class="ov-kpi-btn" onclick="switchAdminTabAndSub('tab-ai', 'subpane-ai-audit')" style="text-align:left; padding:0.8rem; border-radius:0.7rem; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer;">
+                            <div style="font-size:0.75rem; color:#64748b; font-weight:600;">🤖 오늘 AI 대화</div>
+                            <div id="ovKpiAi" style="font-size:1.25rem; font-weight:800; color:#2563eb; margin-top:0.2rem;">-</div>
+                        </button>
+                        <button type="button" class="ov-kpi-btn" onclick="switchAdminTabAndSub('tab-blood', 'subpane-blood-records')" style="text-align:left; padding:0.8rem; border-radius:0.7rem; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer;">
+                            <div style="font-size:0.75rem; color:#64748b; font-weight:600;">💊 오늘 혈압 측정</div>
+                            <div id="ovKpiBlood" style="font-size:1.25rem; font-weight:800; color:#dc2626; margin-top:0.2rem;">-</div>
+                        </button>
+                        <button type="button" class="ov-kpi-btn" onclick="switchAdminTabAndSub('tab-news', 'subpane-news-articles')" style="text-align:left; padding:0.8rem; border-radius:0.7rem; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer;">
+                            <div style="font-size:0.75rem; color:#64748b; font-weight:600;">📰 오늘 수집 뉴스</div>
+                            <div id="ovKpiNews" style="font-size:1.25rem; font-weight:800; color:#0284c7; margin-top:0.2rem;">-</div>
+                        </button>
+                        <button type="button" class="ov-kpi-btn" onclick="switchAdminTabAndSub('tab-album', 'subpane-album-summary')" style="text-align:left; padding:0.8rem; border-radius:0.7rem; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer;">
+                            <div style="font-size:0.75rem; color:#64748b; font-weight:600;">📸 누적 가족 사진</div>
+                            <div id="ovKpiAlbum" style="font-size:1.25rem; font-weight:800; color:#7c3aed; margin-top:0.2rem;">-</div>
+                        </button>
+                        <button type="button" class="ov-kpi-btn" onclick="switchAdminTabAndSub('tab-study', 'subpane-study-overview')" style="text-align:left; padding:0.8rem; border-radius:0.7rem; border:1px solid #e2e8f0; background:#ffffff; cursor:pointer;">
+                            <div style="font-size:0.75rem; color:#64748b; font-weight:600;">🎒 오늘 학습지</div>
+                            <div id="ovKpiStudy" style="font-size:1.25rem; font-weight:800; color:#059669; margin-top:0.2rem;">-</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ⚡ 3. 원클릭 빠른 실행 -->
+                <div class="admin-card" style="box-sizing:border-box; max-width:100%;">
+                    <div class="admin-card-header" style="margin-bottom:0.65rem;">
+                        <h3 style="margin:0; font-size:0.98rem;">⚡ 빠른 실행</h3>
+                        <span style="font-size:0.76rem; color:#64748b;">자주 쓰는 운영 점검 작업을 한 번에 실행합니다</span>
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:0.6rem;">
+                        <button type="button" class="btn-admin btn-admin-primary" style="min-height:42px; width:100%;" onclick="runOverviewQuickAction('backup', this)">💾 전체 DB 백업 실행</button>
+                        <button type="button" class="btn-admin btn-admin-outline" style="min-height:42px; width:100%;" onclick="runOverviewQuickAction('news', this)">📰 뉴스 즉시 수집</button>
+                        <button type="button" class="btn-admin btn-admin-outline" style="min-height:42px; width:100%;" onclick="runOverviewQuickAction('weather', this)">🌤️ 날씨 캐시 갱신</button>
+                        <button type="button" class="btn-admin btn-admin-outline" style="min-height:42px; width:100%;" onclick="switchAdminTabAndSub('tab-modules', 'subpane-modules-notice')">📢 가족 공지 배너 설정</button>
+                    </div>
+                </div>
+            </div>

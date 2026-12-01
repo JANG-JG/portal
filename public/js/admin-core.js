@@ -7,8 +7,9 @@
 // 5. 🗂️ 대메뉴별 서브메뉴(창) 설정 명세 ('전체 보기' 제거 - 개별 서브페이지로 깔끔하게 분리)
 const SUBTABS_CONFIG = {
     'tab-overview': [
-        { id: 'subpane-overview-processes', label: '프로세스 & 핵심 자원', icon: '🚀' },
-        { id: 'subpane-overview-logs', label: '실시간 시스템 로그', icon: '💻' }
+        { id: 'subpane-overview-home', label: '한눈 요약 & 이상징후', icon: '🚦' },
+        { id: 'subpane-overview-processes', label: '듀얼 서버 & 프로세스', icon: '🚀' },
+        { id: 'subpane-overview-logs', label: '실시간 통합 로그', icon: '💻' }
     ],
     'tab-blood': [
         { id: 'subpane-blood-backup', label: '데이터 백업 & CSV 복구', icon: '💾' },
@@ -64,6 +65,7 @@ const SUBTABS_CONFIG = {
     'tab-modules': [
         { id: 'subpane-modules-list', label: '서비스 모듈 목록', icon: '📋' },
         { id: 'subpane-modules-widgets', label: '대시보드 위젯 배치', icon: '🍱' },
+        { id: 'subpane-modules-notice', label: '가족 한 줄 공지 배너', icon: '📢' },
         { id: 'subpane-modules-guide', label: '모듈 개발 가이드', icon: '📖' }
     ],
     'tab-ai': [
@@ -75,7 +77,8 @@ const SUBTABS_CONFIG = {
     'tab-notify': [
         { id: 'subpane-security-push', label: '통합 알림 · 웹 푸시 기기', icon: '🔔' },
         { id: 'subpane-study-telegram', label: '텔레그램 봇 · 화이트리스트', icon: '✈️' },
-        { id: 'subpane-notify-server-alerts', label: '서버 장애 알림 · 이력', icon: '🚨' }
+        { id: 'subpane-notify-server-alerts', label: '서버 장애 알림 · 이력', icon: '🚨' },
+        { id: 'subpane-notify-schedulers', label: '백그라운드 스케줄러', icon: '⏱️' }
     ],
     'tab-study': [
         { id: 'subpane-study-overview', label: '기본 설정 · 태블릿', icon: '⚙️' },
@@ -87,9 +90,8 @@ const SUBTABS_CONFIG = {
     ]
 };
 window.ADMIN_SUBTABS_CONFIG = SUBTABS_CONFIG;
-
 let currentAdminTab = 'tab-overview';
-let currentAdminSub = 'subpane-overview-processes';
+let currentAdminSub = 'subpane-overview-home';
 
 // 6. 관리자 좌측 사이드바 서브메뉴 제어
 function toggleAdminSidebar(show) {
@@ -277,10 +279,13 @@ function switchAdminSubTab(subId, btn, shouldScroll = false, slideDirection = nu
 
     // 서브패널 진입 시 실시간 데이터 로더 자동 호출
     const subLoaderMap = {
+        'subpane-overview-home': 'loadOverviewHomeBriefing',
         'subpane-modules-search': 'loadAdminSearchStatus',
         'subpane-modules-widgets': 'loadDashboardWidgetsList',
+        'subpane-modules-notice': 'loadAdminNoticeConfig',
         'subpane-security-push': 'loadAdminPushSubscriptions',
         'subpane-notify-server-alerts': 'loadServerAlertConfig',
+        'subpane-notify-schedulers': 'loadAdminSchedulers',
         'subpane-blood-events': 'loadBloodEvents',
         'subpane-asset-events': 'loadAssetEvents',
         'subpane-news-ai': 'loadNewsAiGovernance',
@@ -491,5 +496,3 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(adjustTickerPosition, 300);
     setTimeout(adjustTickerPosition, 1000);
 });
-
-

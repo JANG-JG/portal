@@ -61,8 +61,9 @@
                         <span class="admin-sidebar-parent-chevron">▼</span>
                     </button>
                     <div class="admin-sidebar-sublist">
-                        <button type="button" class="admin-sidebar-sublink active" data-tab="tab-overview" data-sub="subpane-overview-processes" onclick="switchAdminTabAndSub('tab-overview', 'subpane-overview-processes')"><span>🚀</span> 프로세스 &amp; 핵심 리소스</button>
-                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-overview" data-sub="subpane-overview-logs" onclick="switchAdminTabAndSub('tab-overview', 'subpane-overview-logs')"><span>💻</span> 실시간 서버 시스템 로그</button>
+                        <button type="button" class="admin-sidebar-sublink active" data-tab="tab-overview" data-sub="subpane-overview-home" onclick="switchAdminTabAndSub('tab-overview', 'subpane-overview-home')"><span>🚦</span> 한눈 요약 &amp; 이상징후</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-overview" data-sub="subpane-overview-processes" onclick="switchAdminTabAndSub('tab-overview', 'subpane-overview-processes')"><span>🚀</span> 듀얼 서버 &amp; 프로세스</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-overview" data-sub="subpane-overview-logs" onclick="switchAdminTabAndSub('tab-overview', 'subpane-overview-logs')"><span>💻</span> 실시간 통합 로그</button>
                     </div>
                 </div>
 
@@ -90,6 +91,7 @@
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-notify" data-sub="subpane-security-push" onclick="switchAdminTabAndSub('tab-notify', 'subpane-security-push')"><span>🔔</span> 통합 알림 · 웹 푸시 기기</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-notify" data-sub="subpane-study-telegram" onclick="switchAdminTabAndSub('tab-notify', 'subpane-study-telegram')"><span>✈️</span> 텔레그램 봇 · 화이트리스트</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-notify" data-sub="subpane-notify-server-alerts" onclick="switchAdminTabAndSub('tab-notify', 'subpane-notify-server-alerts')"><span>🚨</span> 서버 장애 알림 · 이력</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-notify" data-sub="subpane-notify-schedulers" onclick="switchAdminTabAndSub('tab-notify', 'subpane-notify-schedulers')"><span>⏱️</span> 백그라운드 스케줄러</button>
                     </div>
                 </div>
 
@@ -204,6 +206,7 @@
                     <div class="admin-sidebar-sublist">
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-modules" data-sub="subpane-modules-list" onclick="switchAdminTabAndSub('tab-modules', 'subpane-modules-list')"><span>📋</span> 서비스 모듈 목록</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-modules" data-sub="subpane-modules-widgets" onclick="switchAdminTabAndSub('tab-modules', 'subpane-modules-widgets')"><span>🍱</span> 대시보드 위젯 배치</button>
+                        <button type="button" class="admin-sidebar-sublink" data-tab="tab-modules" data-sub="subpane-modules-notice" onclick="switchAdminTabAndSub('tab-modules', 'subpane-modules-notice')"><span>📢</span> 가족 한 줄 공지 배너</button>
                         <button type="button" class="admin-sidebar-sublink" data-tab="tab-modules" data-sub="subpane-modules-guide" onclick="switchAdminTabAndSub('tab-modules', 'subpane-modules-guide')"><span>📖</span> 모듈 개발 가이드</button>
                     </div>
                 </div>
@@ -336,6 +339,9 @@
     <script src="/js/admin-theme.js"></script>
     <script src="/js/admin-quick-jump.js"></script>
     <script src="/js/admin-core.js"></script>
+    <script src="/js/admin-overview-home.js"></script>
+    <script src="/js/admin-schedulers.js"></script>
+    <script src="/js/admin-notice.js"></script>
     <script src="/js/admin-chart.js"></script>
     <script src="/js/admin-monitor.js"></script>
     <script src="/js/admin-server-alerts.js"></script>

@@ -35,6 +35,7 @@
     <link rel="stylesheet" href="/css/pokemon-meadow.css">
     <link rel="stylesheet" href="/css/search.css">
     <link rel="stylesheet" href="/css/search-widgets.css">
+    <link rel="stylesheet" href="/css/portal-notice-banner.css">
     <!-- 🛡️ 권한 기반 UI 즉시 적용 (FOUC / 메뉴 깜빡임 원천 차단) -->
     <script>
         (function() {
@@ -73,6 +74,9 @@
     <button type="button" id="btnPwaInstall" style="display:none;"></button>
 
     <main class="main-shell">
+
+        <!-- 📢 가족 한 줄 공지 / 점검 안내 배너 (관리자 센터 제어) -->
+        <div id="jgPortalNoticeBanner" class="jg-portal-notice-banner" role="status" aria-live="polite" hidden></div>
 
         <!-- 🔍 JG 통합 스마트 검색바 -->
         <section class="jg-portal-search-section" aria-label="통합 스마트 검색">
@@ -636,6 +640,7 @@
     <script src="/js/portal-study-pokemon.js"></script>
     <script src="/js/search-suggest.js"></script>
     <script src="/js/search-bar-widget.js"></script>
+    <script src="/js/portal-notice-banner.js"></script>
     <script src="/api/jg-ui" defer></script>
 </body>
 </html>
