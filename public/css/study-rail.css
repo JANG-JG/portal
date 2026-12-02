@@ -128,22 +128,29 @@
     body.is-sheet-step-mode .study-shell--sheet {
         display: grid;
         grid-template-columns: 168px minmax(0, 1fr);
-        grid-template-rows: auto 1fr;
+        grid-template-rows: minmax(0, 1fr);
         gap: 10px 14px;
         max-width: 1340px;
     }
 
+    body.is-sheet-step-mode.is-tools-open .study-shell--sheet {
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
     body.is-sheet-step-mode.is-tools-open .study-topbar {
         grid-column: 1 / -1;
+        grid-row: 1;
     }
 
     body.is-sheet-step-mode .sheet-focus-bar {
         grid-column: 1;
-        grid-row: 1 / -1;
+        grid-row: 1;
         flex-direction: column;
         align-items: stretch;
         justify-content: flex-start;
         align-self: start;
+        max-height: 100%;
+        overflow-y: auto;
         padding: 10px;
         gap: 8px;
     }
@@ -178,7 +185,13 @@
 
     body.is-sheet-step-mode .study-shell--sheet > main {
         grid-column: 2;
+        grid-row: 1;
         min-width: 0;
+        min-height: 0;
+    }
+
+    body.is-sheet-step-mode.is-tools-open .study-shell--sheet > main {
+        grid-row: 2;
     }
 
     body.is-sheet-step-mode .sheet-step-bar {

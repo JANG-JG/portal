@@ -397,7 +397,7 @@
         }
         body.is-sheet-step-mode.is-step-color:not(.is-tools-open) .coloring-canvas-wrap {
             width: min(100%, 580px); aspect-ratio: 320 / 220;
-            width: min(99cqw, calc(99cqh * 320 / 220)); max-width: none; margin: 0 auto;
+            width: min(99cqw, calc(99cqh * 320 / 220)); max-width: none; max-height: 99cqh; margin: 0 auto;
             box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
         }
     }
