@@ -289,23 +289,27 @@ function sanitizeCardPayload(parsed, query, category, mediaAssets, modelLabel) {
 async function callOllamaJson(systemPrompt, userPrompt) {
     const model = getBalancedModel() || getChatModel() || 'gemma4:e2b-it-qat';
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 22000);
+    const timer = setTimeout(() => controller.abort(), 35000);
     try {
+        const reqBody = {
+            model,
+            stream: false,
+            format: 'json',
+            keep_alive: '24h',
+            options: { temperature: 0.2, num_ctx: 4096, num_predict: 600 },
+            messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userPrompt }
+            ]
+        };
+        if (/gemma4|qwen3\.5/i.test(String(model || ''))) {
+            reqBody.think = false;
+        }
         const res = await fetch(`${OLLAMA_HOST}/api/chat`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
-            body: JSON.stringify({
-                model,
-                stream: false,
-                format: 'json',
-                keep_alive: '24h',
-                options: { temperature: 0.2, num_ctx: 4096, num_predict: 420 },
-                messages: [
-                    { role: 'system', content: systemPrompt },
-                    { role: 'user', content: userPrompt }
-                ]
-            })
+            body: JSON.stringify(reqBody)
         });
         if (!res.ok) {
             console.warn(`[KnowledgeCard Ollama] ${model} HTTP ${res.status}`);

@@ -337,23 +337,27 @@ async function streamAnswerFromThinking({ messages, thinkingText, model, keepAli
     for (const targetModel of candidateModels) {
         try {
             console.log(`[aiStreamClient] 2차 본문 완성 안전망 가동 (모델: ${targetModel})...`);
+            const recoveryBody = {
+                model: targetModel,
+                messages: [
+                    { role: 'system', content: systemPrompt },
+                    { role: 'user', content: promptForRecovery }
+                ],
+                stream: true,
+                keep_alive: keepAlive || '24h',
+                options: Object.assign({
+                    temperature: 0.7,
+                    top_p: 0.9,
+                    num_predict: -1
+                }, options)
+            };
+            if (/gemma4|qwen3\.5/i.test(String(targetModel || ''))) {
+                recoveryBody.think = false;
+            }
             const res = await fetch(`${DEFAULT_OLLAMA_HOST}/api/chat`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    model: targetModel,
-                    messages: [
-                        { role: 'system', content: systemPrompt },
-                        { role: 'user', content: promptForRecovery }
-                    ],
-                    stream: true,
-                    keep_alive: keepAlive || '24h',
-                    options: Object.assign({
-                        temperature: 0.7,
-                        top_p: 0.9,
-                        num_predict: -1
-                    }, options)
-                }),
+                body: JSON.stringify(recoveryBody),
                 signal: abortSignal,
                 dispatcher: ollamaDispatcher
             });

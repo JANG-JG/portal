@@ -206,7 +206,7 @@ router.get('/ai-checkup', async (req, res) => {
         });
 
         // 로컬 Ollama 설치 모델 목록 조회 (실패 시 기본 목록 폴백)
-        const defaultLocalModels = ['exaone4:opt', 'exaone3.5:7.8b', 'qwen2.5:3b', 'gemma3:4b', 'gemma3:1b'];
+        const defaultLocalModels = ['gemma4:e2b-it-qat', 'exaone4:opt', 'qwen3:4b', 'gemma3:1b'];
         let localModels = [...defaultLocalModels];
         const ollamaHost = (process.env.OLLAMA_HOST || '').trim();
         if (ollamaHost && typeof fetch === 'function') {

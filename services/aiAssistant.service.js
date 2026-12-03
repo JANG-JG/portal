@@ -292,7 +292,7 @@ ${userName}님, 오늘 하루도 수고 많으셨으니 저녁에는 편안히 �
 
     const runInference = (async () => {
         try {
-            const result = await sendOllamaRequest('/api/chat', {
+            const briefingBody = {
                 model: briefingModel,
                 messages: [
                     { role: 'system', content: systemPrompt },
@@ -306,7 +306,11 @@ ${userName}님, 오늘 하루도 수고 많으셨으니 저녁에는 편안히 �
                     num_ctx: 4096,
                     num_predict: 512
                 }
-            }, 90000);
+            };
+            if (/gemma4|qwen3\.5/i.test(String(briefingModel || ''))) {
+                briefingBody.think = false;
+            }
+            const result = await sendOllamaRequest('/api/chat', briefingBody, 90000);
 
             const rawContent = (result && result.message && result.message.content) || (result && result.response) || '';
             if (rawContent) {
@@ -517,7 +521,7 @@ async function askAiAssistant({ prompt, history = [], summaryContext = null, use
     // 🔀 질문 내용에 따라 대화 모델(평상시) / 추론 모델(분석·계산 등) 자동 선택
     const picked = selectChatModel(safeChatPrompt);
 
-    const result = await sendOllamaRequest('/api/chat', {
+    const chatBody = {
         model: picked.model,
         messages,
         stream: false,
@@ -527,7 +531,11 @@ async function askAiAssistant({ prompt, history = [], summaryContext = null, use
             top_p: 0.9,
             num_predict: -1 // 대화 모드: 답변이 끝날 때까지 생성 (상한 없음)
         }, picked.numCtx ? { num_ctx: picked.numCtx } : {})
-    }, picked.timeoutMs);
+    };
+    if (/gemma4|qwen3\.5/i.test(String(picked.model || ''))) {
+        chatBody.think = Boolean(picked.mode === 'reasoning' || (picked.mode === 'gemma4b' && /gemma4/i.test(picked.model)));
+    }
+    const result = await sendOllamaRequest('/api/chat', chatBody, picked.timeoutMs);
 
     const replyText = (result.message && result.message.content) || result.response;
     const rawAnswer = replyText ? replyText.trim() : '답변을 생성하지 못했습니다.';

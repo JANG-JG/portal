@@ -123,7 +123,7 @@ async function callLocalOllamaForWikiDraft({ title, url, content }) {
     const host = (process.env.OLLAMA_HOST || OLLAMA_HOST || 'http://127.0.0.1:11434').trim();
     const model = getBalancedModel() || getChatModel() || 'gemma4:e2b-it-qat';
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 28000);
+    const timer = setTimeout(() => controller.abort(), 45000);
 
     const systemPrompt = [
         '당신은 가족 위키 문서를 정리하는 한국어 편집 비서입니다.',
@@ -140,20 +140,24 @@ async function callLocalOllamaForWikiDraft({ title, url, content }) {
     const userPrompt = `원문 제목: ${title}\n원문 URL: ${url}\n\n[본문 내용]\n${content}`;
 
     try {
+        const reqBody = {
+            model,
+            stream: false,
+            keep_alive: '24h',
+            options: { temperature: 0.25, num_predict: 1100, num_ctx: 4096 },
+            messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userPrompt }
+            ]
+        };
+        if (/gemma4|qwen3\.5/i.test(String(model || ''))) {
+            reqBody.think = false;
+        }
         const res = await fetch(`${host}/api/chat`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
-            body: JSON.stringify({
-                model,
-                stream: false,
-                keep_alive: '24h',
-                options: { temperature: 0.25, num_predict: 1100, num_ctx: 4096 },
-                messages: [
-                    { role: 'system', content: systemPrompt },
-                    { role: 'user', content: userPrompt }
-                ]
-            })
+            body: JSON.stringify(reqBody)
         });
         if (!res.ok) return null;
         const data = await res.json();

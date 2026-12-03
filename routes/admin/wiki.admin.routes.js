@@ -149,7 +149,7 @@ router.get('/governance', async (req, res) => {
         secondaryOnline,
         secondaryWarning: secondaryOnline ? '' : (wikiRevRes.error || wikiAiRes.error || '보조서버 연결 대기 중'),
         configuredModels: {
-            draftModel: wAiData.configured_models?.draft_model || 'gemma3:4b',
+            draftModel: wAiData.configured_models?.draft_model || 'gemma4:e2b-it-qat',
             summaryModel: wAiData.configured_models?.summary_model || 'gemma3:1b',
             portalModel: CHAT_MODEL || '-'
         },
