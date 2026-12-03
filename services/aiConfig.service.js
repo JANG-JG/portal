@@ -23,7 +23,7 @@ const DEFAULT_AI_CONFIG = {
     gemma4bModel: 'gemma4:e2b-it-qat',
     reasoningModel: '',
     // 컨텍스트 창 (토큰 수)
-    chatNumCtx: 4096,
+    chatNumCtx: 8192,
     balancedNumCtx: 8192,
     gemma4bNumCtx: 8192,
     reasoningNumCtx: 4096,

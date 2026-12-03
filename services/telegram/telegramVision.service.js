@@ -3,7 +3,7 @@
  * 텔레그램 사진 AI 판독 및 일정·메모 원클릭 등록 서비스 (telegramVision.service.js)
  * ------------------------------------------------------------------------------
  * - 가정통신문·병원 예약증·안내문 사진을 로컬 Gemma3 4B로 판독 (외부 전송 없음)
- * - 4GB VRAM 보호 규격: num_ctx 2048, keep_alive 5m, 텔레그램 적정 해상도(<=1280px)
+ * - 4GB VRAM 보호 규격: num_ctx 4096, keep_alive 5m, 텔레그램 적정 해상도(<=1280px)
  * - [규칙 2] 100% 한국어 | [규칙 3] 500줄 이하 모듈화 | [규칙 12] 소유자 검증·디스크 미저장
  * ==============================================================================
  */
@@ -25,7 +25,7 @@ const { OLLAMA_HOST, ensureModelSlot } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 
 const VISION_MODEL = (process.env.OLLAMA_VISION_MODEL || '').trim() || 'qwen3-vl:2b-instruct';
-const VISION_NUM_CTX = 2048;
+const VISION_NUM_CTX = 4096;
 const VISION_KEEP_ALIVE = '5m';
 const VISION_TIMEOUT_MS = 85000;
 const DRAFT_TTL_MS = 15 * 60 * 1000;

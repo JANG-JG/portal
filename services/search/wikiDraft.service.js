@@ -144,7 +144,7 @@ async function callLocalOllamaForWikiDraft({ title, url, content }) {
             model,
             stream: false,
             keep_alive: '24h',
-            options: { temperature: 0.25, num_predict: 1100, num_ctx: 4096 },
+            options: { temperature: 0.25, num_predict: 1100, num_ctx: 8192 },
             messages: [
                 { role: 'system', content: systemPrompt },
                 { role: 'user', content: userPrompt }
