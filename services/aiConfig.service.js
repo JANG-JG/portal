@@ -24,8 +24,8 @@ const DEFAULT_AI_CONFIG = {
     reasoningModel: '',
     // 컨텍스트 창 (토큰 수)
     chatNumCtx: 4096,
-    balancedNumCtx: 2048,
-    gemma4bNumCtx: 2048,
+    balancedNumCtx: 8192,
+    gemma4bNumCtx: 8192,
     reasoningNumCtx: 4096,
     // 화면 표시용 친화적 모델 라벨 (비어있으면 기본 한글 라벨 사용)
     chatModelLabel: '⚡ 빠른 대화 (1B)',

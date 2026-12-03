@@ -226,7 +226,8 @@ function resolveWarmupNumCtx(modelName) {
             if (!isNaN(b) && b >= 2048) return b;
         }
     } catch (_) {}
-    if (/gemma3:4b|gemma4/i.test(String(modelName || ''))) return 2048;
+    if (/gemma4/i.test(String(modelName || ''))) return 8192;
+    if (/gemma3:4b/i.test(String(modelName || ''))) return 2048;
     return DEFAULT_WARMUP_NUM_CTX;
 }
 

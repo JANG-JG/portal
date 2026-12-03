@@ -25,11 +25,11 @@ const BALANCED_KEEP_ALIVE = '24h';
 const GEMMA4B_KEEP_ALIVE = '5m';
 const REASONING_KEEP_ALIVE = '5m';
 
-// 컨텍스트 창 기본값: 4096 (Gemma 4 E2B는 100% GPU 적재를 위해 2048 기본)
+// 컨텍스트 창 기본값: 4096 (Gemma 4 E2B는 KV 캐시 공유 구조로 8192에서도 100% GPU 적재)
 const DEFAULT_NUM_CTX = 4096;
 const CHAT_NUM_CTX = parseInt(process.env.OLLAMA_CHAT_NUM_CTX || '', 10) || DEFAULT_NUM_CTX;
-const BALANCED_NUM_CTX = parseInt(process.env.OLLAMA_BALANCED_NUM_CTX || '', 10) || 2048;
-const GEMMA4B_NUM_CTX = parseInt(process.env.OLLAMA_GEMMA4B_NUM_CTX || '', 10) || 2048;
+const BALANCED_NUM_CTX = parseInt(process.env.OLLAMA_BALANCED_NUM_CTX || '', 10) || 8192;
+const GEMMA4B_NUM_CTX = parseInt(process.env.OLLAMA_GEMMA4B_NUM_CTX || '', 10) || 8192;
 const REASONING_NUM_CTX = parseInt(process.env.OLLAMA_REASONING_NUM_CTX || '', 10) || DEFAULT_NUM_CTX;
 
 // 심층 추론(4B 단독 전환)이 꼭 필요한 복합 분석·비교·설계 요청 패턴
