@@ -9,21 +9,12 @@
     "열매반_17번게시판": "https://www.bonbu.kr/main/sub.html?boardID=www17"
   },
   "LAST_RUN": {
-    "success": true,
-    "status": "SUCCESS",
-    "error": "",
-    "executed_at": "2026-11-14 17:19:59",
-    "total_downloaded": 178,
-    "total_skipped_posts": 141,
-    "report": {
-      "소망반_16번게시판": {
-        "downloaded": 75,
-        "skipped_posts": 73
-      },
-      "열매반_17번게시판": {
-        "downloaded": 103,
-        "skipped_posts": 68
-      }
-    }
+    "success": false,
+    "status": "FAILED",
+    "error": "유치원 사이트 로그인 실패 안내문: \n아이디 또는 비밀번호를 정확하게 입력하세요.",
+    "executed_at": "2026-12-03 21:49:55",
+    "total_downloaded": 0,
+    "total_skipped_posts": 0,
+    "report": {}
   }
 }

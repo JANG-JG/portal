@@ -94,7 +94,9 @@ function getPublicConfig() {
     if (cfg.USER_ID_ENC) {
         try {
             const plainId = cryptoService.decryptMemoText(cfg.USER_ID_ENC, 'system');
-            if (plainId && plainId.length > 2) {
+            if (plainId === '🔒 [암호화된 메모]') {
+                maskedId = '복호화 실패(재입력 필요)';
+            } else if (plainId && plainId.length > 2) {
                 maskedId = plainId.slice(0, 2) + '*'.repeat(plainId.length - 2);
             } else if (plainId) {
                 maskedId = plainId[0] + '*';
@@ -162,14 +164,17 @@ function getDecryptedCredentials() {
     const cfg = loadConfig();
     let id = '';
     let pw = '';
+    let decryptError = false;
 
     if (cfg.USER_ID_ENC) {
         id = cryptoService.decryptMemoText(cfg.USER_ID_ENC, 'system');
+        if (id === '🔒 [암호화된 메모]') decryptError = true;
     }
     if (cfg.USER_PW_ENC) {
         pw = cryptoService.decryptMemoText(cfg.USER_PW_ENC, 'system');
+        if (pw === '🔒 [암호화된 메모]') decryptError = true;
     }
-    return { id, pw, cfg };
+    return { id, pw, decryptError, cfg };
 }
 
 // 로그 추가
@@ -213,7 +218,11 @@ async function startCrawler() {
         return { success: false, message: '이미 사진 수집이 실행 중입니다.' };
     }
 
-    const { id, pw, cfg } = getDecryptedCredentials();
+    const { id, pw, decryptError, cfg } = getDecryptedCredentials();
+
+    if (decryptError) {
+        return { success: false, message: '유치원 계정 복호화에 실패했습니다. 설정에서 아이디와 비밀번호를 다시 저장해주세요.' };
+    }
 
     if (!id || !pw) {
         return { success: false, message: '유치원 로그인 아이디와 비밀번호를 먼저 설정해주세요.' };
