@@ -318,6 +318,19 @@ async function readUrlForAi(rawUrl, query = '', options = {}) {
 }
 
 const NEWS_PRIORITY_REGEX = /(뉴스|최신|속보|오늘|요즘|최근|근황|이슈|소식)/i;
+const NOISY_COMMUNITY_HOST_REGEX = /(?:^|\.)(dcinside\.com|fmkorea\.com|theqoo\.net|instiz\.net|ilbe\.com|arca\.live|dogdrip\.net|etoland\.co\.kr|pann\.nate\.com|bobaedream\.co\.kr|ruliweb\.com|ppomppu\.co\.kr|clien\.net)$/i;
+const SOFT_FORUM_HOST_REGEX = /(?:^|\.)(cafe\.naver\.com|cafe\.daum\.net|kin\.naver\.com|reddit\.com)$/i;
+
+function classifyCandidateHost(rawUrl) {
+    try {
+        const host = new URL(rawUrl).hostname.toLowerCase();
+        if (NOISY_COMMUNITY_HOST_REGEX.test(host)) return 'skip';
+        if (SOFT_FORUM_HOST_REGEX.test(host)) return 'low';
+        return 'high';
+    } catch (_) {
+        return 'skip';
+    }
+}
 
 /**
  * 검색 AI 브리핑용 상위 1~2개 문서 본문 보강
@@ -348,15 +361,20 @@ async function enrichBriefingContextWithLiveBody(query, external, currentPublicT
             ...(external?.google?.items || []),
             ...(external?.naver?.blog || [])
         ];
-    const picked = [];
+    const highPicked = [];
+    const lowPicked = [];
     const seen = new Set();
     for (const item of candidates) {
         const u = String(item?.link || '').trim();
         if (!u || !/^https?:\/\//i.test(u) || seen.has(u)) continue;
         seen.add(u);
-        picked.push({ url: u, title: item.title || '', pubDate: item.pubDate || '' });
-        if (picked.length >= targetMaxUrls) break;
+        const tier = classifyCandidateHost(u);
+        if (tier === 'skip') continue;
+        const entry = { url: u, title: item.title || '', pubDate: item.pubDate || '' };
+        if (tier === 'high') highPicked.push(entry);
+        else lowPicked.push(entry);
     }
+    const picked = [...highPicked, ...lowPicked].slice(0, targetMaxUrls);
     if (picked.length === 0) return empty;
 
     const results = await Promise.all(
