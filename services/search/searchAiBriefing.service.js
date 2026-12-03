@@ -11,7 +11,7 @@ const { resolveSmartWidget } = require('./smartWidget.service');
 const { searchAllInternal } = require('./internalSearch.service');
 const { searchExternal } = require('./externalSearch.service');
 const { enrichBriefingContextWithLiveBody } = require('./webBotLiveReader.service');
-const { OLLAMA_HOST, getBalancedModel, getChatModel, getGemma4bModel } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, getBalancedModel, getChatModel, getGemma4bModel, ensureModelSlot } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 
 const CONTEXT_CACHE_TTL_MS = 3 * 60 * 1000;
@@ -539,6 +539,11 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all', opti
                         }
                     });
                 };
+                await ensureModelSlot(modelName);
+                if (controller.signal.aborted) {
+                    if (!res.writableEnded) res.end();
+                    return;
+                }
                 const localRes = await streamLocalOllamaSummary(q, localContext, modelName, controller.signal, {
                     onThinking: (tok) => {
                         ensureMeta();

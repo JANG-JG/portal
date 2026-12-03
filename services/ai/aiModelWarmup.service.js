@@ -7,7 +7,7 @@
 
 const { portalDb } = require('../db');
 const { getAiConfig } = require('../aiConfig.service');
-const { OLLAMA_HOST, getBalancedModel, getChatModel } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, getBalancedModel, getChatModel, ensureModelSlot } = require('../aiModelRouter.service');
 
 const WARMUP_INTERVAL_MS = 10 * 60 * 1000; // 10분마다 VRAM 상주 상태 점검
 const IDLE_GUARD_SEC = 300; // 최근 5분 이내 4B/비전 모델 사용 중이면 자동 복구 대기 (keep_alive 5m 동기화)
@@ -198,12 +198,16 @@ function selectWarmupTargets(installedModels, usageStats) {
     if (candidates.length === 0) return [];
 
     const targets = [candidates[0]];
-    // 1위 + 2위 파일 크기 합계가 2,950MB 이하일 때만 2개 동시 상주 (4GB VRAM 내 100% GPU 유지)
-    for (let i = 1; i < candidates.length; i++) {
-        const second = candidates[i];
-        if (targets[0].sizeMb + second.sizeMb <= DUAL_MODELS_MAX_MB) {
-            targets.push(second);
-            break;
+    const isExclusiveModel = (name) => /gemma4|qwen3/i.test(String(name || ''));
+    // 1위 + 2위 파일 크기 합계가 2,950MB 이하일 때만 2개 동시 상주 (단, gemma4/qwen3는 단독 상주)
+    if (!isExclusiveModel(targets[0].name)) {
+        for (let i = 1; i < candidates.length; i++) {
+            const second = candidates[i];
+            if (isExclusiveModel(second.name)) continue;
+            if (targets[0].sizeMb + second.sizeMb <= DUAL_MODELS_MAX_MB) {
+                targets.push(second);
+                break;
+            }
         }
     }
 
@@ -230,6 +234,7 @@ function resolveWarmupNumCtx(modelName) {
  * 🔥 단일 모델 빈 프롬프트 워밍업 (토큰 생성 없이 VRAM 적재, 실호출과 동일한 num_ctx 지정)
  */
 async function warmSingleModel(modelName) {
+    await ensureModelSlot(modelName);
     const numCtx = resolveWarmupNumCtx(modelName);
     const res = await fetch(new URL('/api/generate', OLLAMA_HOST), {
         method: 'POST',

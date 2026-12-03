@@ -68,11 +68,10 @@ function isDualMode() {
 }
 
 /**
- * 모델 교체 전 자리 확보: 대상 외 상주 모델을 keep_alive 0으로 언로드
-/**
- * 🎯 요청 모델의 메모리 적재 상태 확인
+ * 🎯 요청 모델의 메모리 적재 상태 확인 및 4GB VRAM 충돌 방지
  * - 이미 메모리에 올라와 있는지 확인(isAlreadyLoaded)하여 신규 로딩 시 안내 문구 제공
- * - 다른 모델을 강제로 내쫓지 않고 Ollama 자체 스케줄러에 위임하여 잦은 60초 콜드 로딩 방지
+ * - gemma4 / qwen3 등 중형 모델 전환 시 다른 상주 모델이 남아 있으면 Ollama 2슬롯 스케줄러 대기가 발생하므로
+ *   대상 외 모델을 keep_alive: 0으로 즉시 언로드해 VRAM 자리를 확보
  */
 async function ensureModelSlot(targetModel) {
     if (!targetModel || typeof fetch !== 'function') return { isAlreadyLoaded: true };
@@ -87,6 +86,22 @@ async function ensureModelSlot(targetModel) {
             return normName === normTarget || normName.startsWith(normTarget + ':') || normTarget.startsWith(normName + ':');
         };
         const isAlreadyLoaded = loaded.some(name => isMatch(name, targetModel));
+        if (!isAlreadyLoaded && loaded.length > 0) {
+            const needsExclusiveSlot = (name) => /gemma4|qwen3|4b|7b|8b/i.test(String(name || ''));
+            const others = loaded.filter(name => !isMatch(name, targetModel));
+            if (others.length > 0 && (needsExclusiveSlot(targetModel) || others.some(needsExclusiveSlot))) {
+                for (const other of others) {
+                    try {
+                        await fetch(new URL('/api/generate', OLLAMA_HOST), {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ model: other, prompt: '', keep_alive: 0 }),
+                            signal: AbortSignal.timeout(8000)
+                        });
+                    } catch (_) {}
+                }
+            }
+        }
         return { isAlreadyLoaded };
     } catch (e) {
         console.warn('[AI 라우터] 모델 적재 상태 확인 실패(무시):', e.message);
