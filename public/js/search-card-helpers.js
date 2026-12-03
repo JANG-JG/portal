@@ -637,7 +637,91 @@
         aiBtn.disabled = true;
 
         let fullText = '';
+        let thinkingText = '';
+        let thinkDetails = null;
+        let thinkSummaryEl = null;
+        let thinkBodyEl = null;
+        let thinkStartedAt = 0;
+        let thinkEndedAt = 0;
+        let thinkTimer = null;
+        let thinkFinalized = false;
         let canUpgrade = false;
+
+        const stopThinkTimer = () => {
+            if (thinkTimer) {
+                clearInterval(thinkTimer);
+                thinkTimer = null;
+            }
+        };
+
+        const updateThinkLabel = (live) => {
+            if (!thinkSummaryEl) return;
+            const endTs = thinkEndedAt || Date.now();
+            const sec = thinkStartedAt ? Math.max(1, Math.round((endTs - thinkStartedAt) / 1000)) : 0;
+            thinkSummaryEl.textContent = live
+                ? `💭 생각하는 중…${sec ? ` (${sec}초)` : ''}`
+                : `💭 생각 과정 보기${sec ? ` (${sec}초)` : ''}`;
+        };
+
+        const ensureThinkPanel = (live) => {
+            if (!thinkDetails) {
+                thinkDetails = document.createElement('details');
+                thinkDetails.className = 'jg-ai-thinking';
+                thinkDetails.open = false;
+                thinkSummaryEl = document.createElement('summary');
+                thinkSummaryEl.className = 'jg-ai-thinking-summary';
+                thinkBodyEl = document.createElement('div');
+                thinkBodyEl.className = 'jg-ai-thinking-body';
+                thinkDetails.append(thinkSummaryEl, thinkBodyEl);
+                card.insertBefore(thinkDetails, body);
+                if (!thinkStartedAt) thinkStartedAt = Date.now();
+            }
+            if (live) {
+                thinkDetails.classList.add('is-live');
+                if (!thinkTimer && !thinkEndedAt) {
+                    thinkTimer = setInterval(() => {
+                        if (!thinkDetails || !thinkDetails.isConnected) return stopThinkTimer();
+                        updateThinkLabel(true);
+                    }, 1000);
+                }
+            }
+            updateThinkLabel(live);
+        };
+
+        const finalizeThinkPanel = () => {
+            if (!thinkDetails || thinkFinalized) return;
+            thinkFinalized = true;
+            if (!thinkEndedAt) thinkEndedAt = Date.now();
+            stopThinkTimer();
+            thinkDetails.classList.remove('is-live');
+            thinkDetails.open = false;
+            updateThinkLabel(false);
+        };
+
+        const appendThinking = (chunk, live) => {
+            if (!chunk) return;
+            thinkingText += chunk;
+            ensureThinkPanel(live);
+            if (thinkBodyEl) thinkBodyEl.textContent = thinkingText.trim();
+        };
+
+        const splitInlineThink = (raw) => {
+            let extracted = '';
+            let clean = String(raw || '').replace(/<(think|thought|reasoning)>([\s\S]*?)<\/\1>/gi, (_, _tag, inner) => {
+                if (inner && inner.trim()) extracted += (extracted ? '\n' : '') + inner.trim();
+                return '';
+            });
+            const openMatch = clean.match(/<(think|thought|reasoning)>([\s\S]*)$/i);
+            if (openMatch) {
+                if (openMatch[2] && openMatch[2].trim()) {
+                    extracted += (extracted ? '\n' : '') + openMatch[2].trim();
+                }
+                clean = clean.slice(0, openMatch.index);
+            }
+            clean = clean.replace(/<\/?(think|thought|reasoning)>/gi, '');
+            return { extracted, clean };
+        };
+
         try {
             const res = await fetch('/api/search/ai-summary', {
                 method: 'POST',
@@ -686,23 +770,38 @@
                                     note.style.display = 'block';
                                 }
                             }
+                        } else if (msg.thinking) {
+                            appendThinking(msg.thinking, !fullText);
                         } else if (msg.token) {
                             fullText += msg.token;
-                            global.JGSearchRenderers.renderAiSummaryText(body, fullText);
+                            const { extracted, clean } = splitInlineThink(fullText);
+                            if (extracted && !thinkingText) {
+                                ensureThinkPanel(!clean.trim());
+                                if (thinkBodyEl) thinkBodyEl.textContent = extracted;
+                            }
+                            if (clean.trim()) {
+                                finalizeThinkPanel();
+                                global.JGSearchRenderers.renderAiSummaryText(body, clean);
+                            }
                         } else if (msg.error) {
+                            finalizeThinkPanel();
                             body.textContent = msg.error;
                         }
                     } catch (_) {}
                 }
             }
-            if (!fullText.trim() && body.textContent === loadingMsg) {
+            finalizeThinkPanel();
+            const finalClean = splitInlineThink(fullText).clean;
+            if (!finalClean.trim() && body.textContent === loadingMsg) {
                 body.textContent = '요약할 검색 자료가 충분하지 않습니다.';
-            } else if (canUpgrade && fullText.trim()) {
+            } else if (canUpgrade && finalClean.trim()) {
                 upgradeBtn.style.display = 'inline-flex';
             }
         } catch (_) {
+            finalizeThinkPanel();
             body.textContent = 'AI 요약 생성 중 오류가 발생했습니다.';
         } finally {
+            stopThinkTimer();
             aiBtn.disabled = false;
         }
     }

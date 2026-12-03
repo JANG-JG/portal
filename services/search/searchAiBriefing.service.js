@@ -278,20 +278,31 @@ async function checkOllamaReachable(signal, timeoutMs = 2500) {
     }
 }
 
-async function streamLocalOllamaSummary(query, contextText, modelName, signal, onToken, opts = {}) {
+async function streamLocalOllamaSummary(query, contextText, modelName, signal, callbacks, opts = {}) {
     if (!contextText || !modelName || signal?.aborted) {
         return { ok: false, aborted: Boolean(signal?.aborted), model: modelName };
     }
+    const onToken = typeof callbacks === 'function' ? callbacks : callbacks?.onToken;
+    const onThinking = typeof callbacks === 'object' ? callbacks?.onThinking : null;
+
     const { systemPrompt, userPrompt } = buildPrompts(query, contextText, true);
     const keepAlive = opts.keepAlive || '24h';
-    const firstTokenTimeoutMs = opts.firstTokenTimeoutMs || 28000;
-    const streamTimeoutMs = opts.streamTimeoutMs || 55000;
-    const numPredict = opts.numPredict || 420;
+    const firstTokenTimeoutMs = opts.firstTokenTimeoutMs || 35000;
+    const idleTimeoutMs = opts.idleTimeoutMs || 30000;
+    const maxStreamTimeoutMs = opts.maxStreamTimeoutMs || 120000;
+    const numPredict = opts.numPredict || 1400;
+    const numCtx = opts.numCtx || 3072;
 
     const localCtrl = new AbortController();
     const onParentAbort = () => localCtrl.abort();
     if (signal) signal.addEventListener('abort', onParentAbort, { once: true });
     let timeoutId = setTimeout(() => localCtrl.abort(), firstTokenTimeoutMs);
+    let maxTimeoutId = setTimeout(() => localCtrl.abort(), maxStreamTimeoutMs);
+
+    const resetIdleTimeout = () => {
+        clearTimeout(timeoutId);
+        timeoutId = setTimeout(() => localCtrl.abort(), idleTimeoutMs);
+    };
 
     let fullText = '';
     try {
@@ -307,11 +318,10 @@ async function streamLocalOllamaSummary(query, contextText, modelName, signal, o
                 ],
                 stream: true,
                 keep_alive: keepAlive,
-                options: { temperature: 0.2, num_ctx: 2048, num_predict: numPredict }
+                options: { temperature: 0.2, num_ctx: numCtx, num_predict: numPredict }
             })
         });
-        clearTimeout(timeoutId);
-        timeoutId = setTimeout(() => localCtrl.abort(), streamTimeoutMs);
+        resetIdleTimeout();
         if (!res.ok || !res.body) return { ok: false, model: modelName };
 
         const reader = res.body.getReader();
@@ -320,6 +330,7 @@ async function streamLocalOllamaSummary(query, contextText, modelName, signal, o
         while (true) {
             const { value, done } = await reader.read();
             if (done) break;
+            resetIdleTimeout();
             buf += decoder.decode(value, { stream: true });
             const lines = buf.split('\n');
             buf = lines.pop() || '';
@@ -328,11 +339,15 @@ async function streamLocalOllamaSummary(query, contextText, modelName, signal, o
                 if (!trimmed) continue;
                 try {
                     const parsed = JSON.parse(trimmed);
+                    const rawThink = parsed?.message?.thinking;
+                    if (rawThink && typeof onThinking === 'function') {
+                        onThinking(rawThink);
+                    }
                     const rawTok = parsed?.message?.content;
                     if (rawTok) {
                         const tok = sanitizeLocalToken(rawTok);
                         fullText += tok;
-                        onToken(tok);
+                        if (typeof onToken === 'function') onToken(tok);
                     }
                 } catch (_) {}
             }
@@ -344,6 +359,7 @@ async function streamLocalOllamaSummary(query, contextText, modelName, signal, o
         return { ok: false, partial: Boolean(fullText), model: modelName };
     } finally {
         clearTimeout(timeoutId);
+        clearTimeout(maxTimeoutId);
         if (signal) signal.removeEventListener('abort', onParentAbort);
     }
 }
@@ -505,31 +521,43 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all', opti
             for (const modelName of candidateModels) {
                 const usingPrecisionModel = isPrecisionMode && modelName === precisionModel;
                 let sentMeta = false;
-                const localRes = await streamLocalOllamaSummary(q, localContext, modelName, controller.signal, (tok) => {
-                    if (!sentMeta) {
-                        sentMeta = true;
-                        sendEvent({
-                            meta: {
-                                mode: 'local',
-                                model: modelName,
-                                precision: usingPrecisionModel,
-                                canUpgrade: !usingPrecisionModel && Boolean(precisionModel) && precisionModel !== modelName,
-                                internalTotal,
-                                webBotCount: webBotResult.count
-                            }
-                        });
+                const ensureMeta = () => {
+                    if (sentMeta) return;
+                    sentMeta = true;
+                    sendEvent({
+                        meta: {
+                            mode: 'local',
+                            model: modelName,
+                            precision: usingPrecisionModel,
+                            canUpgrade: !usingPrecisionModel && Boolean(precisionModel) && precisionModel !== modelName,
+                            internalTotal,
+                            webBotCount: webBotResult.count
+                        }
+                    });
+                };
+                const localRes = await streamLocalOllamaSummary(q, localContext, modelName, controller.signal, {
+                    onThinking: (tok) => {
+                        ensureMeta();
+                        sendEvent({ thinking: tok });
+                    },
+                    onToken: (tok) => {
+                        ensureMeta();
+                        sendEvent({ token: tok });
                     }
-                    sendEvent({ token: tok });
                 }, usingPrecisionModel ? {
                     keepAlive: '5m',
                     firstTokenTimeoutMs: 45000,
-                    streamTimeoutMs: 90000,
-                    numPredict: 420
+                    idleTimeoutMs: 35000,
+                    maxStreamTimeoutMs: 150000,
+                    numPredict: 1600,
+                    numCtx: 3072
                 } : {
                     keepAlive: '24h',
-                    firstTokenTimeoutMs: 28000,
-                    streamTimeoutMs: 55000,
-                    numPredict: 420
+                    firstTokenTimeoutMs: 35000,
+                    idleTimeoutMs: 30000,
+                    maxStreamTimeoutMs: 120000,
+                    numPredict: 1400,
+                    numCtx: 3072
                 });
                 if (localRes.aborted) {
                     if (!res.writableEnded) res.end();

@@ -463,6 +463,69 @@
     word-break: break-word;
 }
 
+.jg-ai-thinking {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0 0 10px;
+    padding: 6px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.jg-ai-thinking-summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #64748b;
+    padding: 2px 0;
+    min-height: 28px;
+    display: flex;
+    align-items: center;
+    user-select: none;
+    list-style: none;
+}
+
+.jg-ai-thinking-summary::-webkit-details-marker {
+    display: none;
+}
+
+.jg-ai-thinking-summary::after {
+    content: '▾';
+    margin-left: auto;
+    font-size: 0.78rem;
+    color: #94a3b8;
+    transition: transform 0.15s ease;
+}
+
+.jg-ai-thinking[open] .jg-ai-thinking-summary::after {
+    transform: rotate(180deg);
+}
+
+.jg-ai-thinking.is-live .jg-ai-thinking-summary {
+    animation: jgThinkPulse 1.6s infinite ease-in-out;
+}
+
+@keyframes jgThinkPulse {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+}
+
+.jg-ai-thinking-body {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 0.8rem;
+    line-height: 1.55;
+    color: #475569;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
 /* 모바일 풀-블리드(좌우 여백 제거 + 네이버식 8px 연회색 띠 구분) */
 @media (max-width: 640px) {
     html, body {
