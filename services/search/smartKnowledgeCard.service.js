@@ -159,13 +159,45 @@ function detectKnowledgeCategory(query, external) {
     return null;
 }
 
-function pickThumbnail(external) {
-    if (external?.wikipedia?.thumbnail) return external.wikipedia.thumbnail;
-    const encycThumb = (external?.naver?.encyc || []).find((e) => e.thumbnail)?.thumbnail;
-    if (encycThumb) return encycThumb;
-    const imgThumb = (external?.naver?.image || []).find((i) => i.thumbnail || i.link);
-    if (imgThumb) return imgThumb.thumbnail || imgThumb.link;
-    return null;
+function isSafeHttpUrl(url) {
+    return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+}
+
+function collectCardImages(external, maxRelated = 4) {
+    const seen = new Set();
+    const list = [];
+    const pushImg = (thumb, full, alt = '', link = '') => {
+        const t = isSafeHttpUrl(thumb) ? thumb.trim() : '';
+        const f = isSafeHttpUrl(full) ? full.trim() : t;
+        const key = (t || f).split('?')[0];
+        if (!t || !key || seen.has(key)) return;
+        seen.add(key);
+        list.push({
+            thumb: t,
+            full: f,
+            alt: String(alt || '').trim().slice(0, 60),
+            link: isSafeHttpUrl(link) ? link.trim() : ''
+        });
+    };
+
+    if (external?.wikipedia?.thumbnail) {
+        pushImg(external.wikipedia.thumbnail, external.wikipedia.thumbnail, external.wikipedia.title, external.wikipedia.url);
+    }
+    (external?.naver?.encyc || []).forEach((e) => {
+        if (e?.thumbnail) pushImg(e.thumbnail, e.thumbnail, e.title, e.link);
+    });
+    (external?.images?.items || []).forEach((img) => {
+        if (img?.thumbnail || img?.imageUrl) {
+            pushImg(img.thumbnail || img.imageUrl, img.imageUrl || img.thumbnail, img.title, img.docUrl);
+        }
+    });
+    [...(external?.naver?.web || []), ...(external?.naver?.blog || [])].forEach((doc) => {
+        if (doc?.thumbnail) pushImg(doc.thumbnail, doc.thumbnail, doc.title, doc.link);
+    });
+
+    const primary = list[0]?.thumb || null;
+    const related = list.slice(1, 1 + maxRelated);
+    return { thumbnail: primary, images: related };
 }
 
 function buildKnowledgePrompt(query, category, contextText) {
@@ -175,7 +207,9 @@ function buildKnowledgePrompt(query, category, contextText) {
         '반드시 제공된 검색 자료만을 근거로 자연스러운 한국어 JSON 객체 1개만 출력하세요.',
         '없는 사실이나 수치를 지어내지 말고, 자료에 없는 항목은 생략하세요.',
         'facts의 label과 value를 포함한 모든 텍스트는 반드시 자연스러운 한국어로 작성하세요(영문 키 금지).',
-        '출력 JSON 스키마: {"title":"제목","subtitle":"짧은 분류/부제","summary":"2~3줄 핵심 요약","facts":[{"label":"한국어 항목명","value":"값"}],"bullets":["핵심 포인트 또는 단계"]}'
+        'summary는 한눈에 들어오도록 1~2문장(최대 110자)으로 매우 간결하게 작성하세요.',
+        'tags는 핵심 키워드 2~3개(각 10자 이내 짧은 단어)로 뽑으세요.',
+        '출력 JSON 스키마: {"title":"제목","subtitle":"짧은 분류/부제","tags":["키워드1","키워드2"],"summary":"1~2문장 핵심 요약","facts":[{"label":"한국어 항목명","value":"간결한 값"}],"bullets":["핵심 포인트 또는 단계"]}'
     ].join(' ');
     const userPrompt = [
         `검색어: "${query}"`,
@@ -204,12 +238,15 @@ function parseJsonSafe(rawText) {
     }
 }
 
-function sanitizeCardPayload(parsed, query, category, thumbnail, modelLabel) {
+function sanitizeCardPayload(parsed, query, category, mediaAssets, modelLabel) {
     if (!parsed || typeof parsed !== 'object') return null;
     const meta = CATEGORY_META[category] || CATEGORY_META.concept;
     const title = String(parsed.title || query).trim().slice(0, 60);
     const subtitle = String(parsed.subtitle || '').trim().slice(0, 80);
-    const summary = String(parsed.summary || '').trim().slice(0, 420);
+    const summary = String(parsed.summary || '').trim().slice(0, 220);
+    const tags = Array.isArray(parsed.tags)
+        ? parsed.tags.map((t) => String(t || '').trim().slice(0, 16)).filter(Boolean).slice(0, 3)
+        : [];
     const facts = Array.isArray(parsed.facts)
         ? parsed.facts
             .filter((f) => f && f.label && f.value)
@@ -228,15 +265,20 @@ function sanitizeCardPayload(parsed, query, category, thumbnail, modelLabel) {
 
     if (!summary && facts.length === 0) return null;
 
+    const thumbnail = typeof mediaAssets === 'string' ? mediaAssets : (mediaAssets?.thumbnail || null);
+    const images = Array.isArray(mediaAssets?.images) ? mediaAssets.images.slice(0, 4) : [];
+
     return {
         category,
         badge: meta.badge,
         title,
         subtitle,
+        tags,
         summary,
         facts,
         bullets,
-        thumbnail: thumbnail || null,
+        thumbnail,
+        images,
         caution: category === 'medicine'
             ? '※ 이 정보는 검색 자료를 정리한 참고용이며, 정확한 진단·복용은 의사·약사와 상담하세요.'
             : null,
@@ -342,15 +384,32 @@ async function generateKnowledgeCard(user, rawQuery, options = {}) {
     const lastRefresh = refreshCooldownMap.get(cacheKey) || 0;
     const allowRefresh = wantsRefresh && (now - lastRefresh >= REFRESH_COOLDOWN_MS);
 
+    const userId = user?.username || 'admin';
+    const enrichCachedCardImages = (card) => {
+        if (!card || (card.thumbnail && Array.isArray(card.images) && card.images.length > 0)) return card;
+        const cachedCtx = getCachedSearchContext(userId, q);
+        if (!cachedCtx?.external) return card;
+        const assets = collectCardImages(cachedCtx.external, 4);
+        if (!assets.thumbnail && assets.images.length === 0) return card;
+        return {
+            ...card,
+            thumbnail: card.thumbnail || assets.thumbnail,
+            images: Array.isArray(card.images) && card.images.length > 0 ? card.images : assets.images
+        };
+    };
+
     if (!allowRefresh) {
         const memHit = knowledgeCache.get(cacheKey);
         if (memHit && memHit.expiresAt > now) {
-            return { eligible: true, cached: true, updatedAt: memHit.updatedAt, card: memHit.card };
+            const enriched = enrichCachedCardImages(memHit.card);
+            memHit.card = enriched;
+            return { eligible: true, cached: true, updatedAt: memHit.updatedAt, card: enriched };
         }
         const dbHit = await loadCardFromDb(cacheKey);
         if (dbHit) {
-            setBoundedCache(cacheKey, { expiresAt: dbHit.expiresAt, updatedAt: dbHit.updatedAt, card: dbHit.card });
-            return { eligible: true, cached: true, updatedAt: dbHit.updatedAt, card: dbHit.card };
+            const enriched = enrichCachedCardImages(dbHit.card);
+            setBoundedCache(cacheKey, { expiresAt: dbHit.expiresAt, updatedAt: dbHit.updatedAt, card: enriched });
+            return { eligible: true, cached: true, updatedAt: dbHit.updatedAt, card: enriched };
         }
     } else {
         refreshCooldownMap.set(cacheKey, now);
@@ -360,7 +419,6 @@ async function generateKnowledgeCard(user, rawQuery, options = {}) {
         }
     }
 
-    const userId = user?.username || 'admin';
     let ctx = allowRefresh ? null : getCachedSearchContext(userId, q);
     if (ctx?.smartWidget && SKIP_WIDGET_TYPES.has(ctx.smartWidget.type)) {
         return { eligible: false };
@@ -377,7 +435,7 @@ async function generateKnowledgeCard(user, rawQuery, options = {}) {
     const contextText = maskSensitiveInfo(buildPublicContextText(null, external, 2000));
     if (!contextText || contextText.length < 35) return { eligible: false };
 
-    const thumbnail = pickThumbnail(external);
+    const mediaAssets = collectCardImages(external, 4);
     const { systemPrompt, userPrompt } = buildKnowledgePrompt(q, category, contextText);
     const startMs = Date.now();
     const ttlMs = getCategoryTtlMs(category);
@@ -407,7 +465,7 @@ async function generateKnowledgeCard(user, rawQuery, options = {}) {
         for (const mName of GEMINI_CARD_MODELS) {
             const gRes = await callGeminiJson(apiKey, mName, systemPrompt, userPrompt);
             if (gRes.ok) {
-                const card = sanitizeCardPayload(gRes.parsed, q, category, thumbnail, `Gemini (${mName})`);
+                const card = sanitizeCardPayload(gRes.parsed, q, category, mediaAssets, `Gemini (${mName})`);
                 if (card) {
                     const tools = allowRefresh ? ['search_knowledge_card', 'manual_refresh'] : ['search_knowledge_card'];
                     return persistAndReturn(card, 'search_cloud', mName, tools);
@@ -419,7 +477,7 @@ async function generateKnowledgeCard(user, rawQuery, options = {}) {
     // 2) 로컬 Ollama 폴백 (Gemini 미설정·장애·비활성화 시)
     const localRes = await callOllamaJson(systemPrompt, userPrompt);
     if (localRes.ok) {
-        const card = sanitizeCardPayload(localRes.parsed, q, category, thumbnail, `로컬 AI (${localRes.model})`);
+        const card = sanitizeCardPayload(localRes.parsed, q, category, mediaAssets, `로컬 AI (${localRes.model})`);
         if (card) {
             const tools = allowRefresh
                 ? ['search_knowledge_card', 'local_fallback', 'manual_refresh']

@@ -350,23 +350,89 @@
         mount.appendChild(card);
     }
 
+    function openKnowledgeImageLightbox(src, alt, link) {
+        const safeSrc = safeHref(src);
+        if (!safeSrc || safeSrc === '#') return;
+        let dlg = document.getElementById('jgKnowledgeImgDialog');
+        if (!dlg) {
+            dlg = document.createElement('dialog');
+            dlg.id = 'jgKnowledgeImgDialog';
+            dlg.className = 'jg-sc-img-dialog';
+            dlg.addEventListener('click', (e) => {
+                if (e.target === dlg) dlg.close();
+            });
+            document.body.appendChild(dlg);
+        }
+        dlg.replaceChildren();
+        const box = makeEl('div', 'jg-sc-img-dialog-box');
+        const head = makeEl('div', 'jg-sc-img-dialog-head');
+        head.appendChild(makeEl('span', 'jg-sc-img-dialog-title', alt || '관련 이미지'));
+        const closeBtn = makeEl('button', 'jg-sc-refresh-btn', '닫기');
+        closeBtn.type = 'button';
+        closeBtn.addEventListener('click', () => dlg.close());
+        head.appendChild(closeBtn);
+        box.appendChild(head);
+
+        const img = document.createElement('img');
+        img.src = safeSrc;
+        img.alt = alt || '관련 이미지';
+        img.referrerPolicy = 'no-referrer';
+        img.className = 'jg-sc-img-dialog-img';
+        box.appendChild(img);
+
+        const safeLink = safeHref(link);
+        if (safeLink && safeLink !== '#') {
+            const foot = makeEl('div', 'jg-sc-img-dialog-foot');
+            const a = makeEl('a', 'jg-sc-refresh-btn', '원본 페이지 보기 ↗');
+            a.href = safeLink;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            foot.appendChild(a);
+            box.appendChild(foot);
+        }
+
+        dlg.appendChild(box);
+        if (typeof dlg.showModal === 'function') {
+            dlg.showModal();
+        } else {
+            window.open(safeSrc, '_blank', 'noopener,noreferrer');
+        }
+    }
+
+    function deriveKnowledgeTags(cardData) {
+        if (Array.isArray(cardData.tags) && cardData.tags.length > 0) {
+            return cardData.tags.slice(0, 3);
+        }
+        const derived = [];
+        if (cardData.subtitle) {
+            cardData.subtitle.split(/[·,/|]/).map((s) => s.trim()).filter((s) => s.length >= 2 && s.length <= 16).forEach((s) => {
+                if (derived.length < 3 && !derived.includes(s)) derived.push(s);
+            });
+        }
+        if (derived.length < 2 && Array.isArray(cardData.facts)) {
+            cardData.facts.slice(0, 2).forEach((f) => {
+                const v = String(f?.value || '').trim();
+                if (v && v.length <= 14 && !derived.includes(v)) derived.push(v);
+            });
+        }
+        return derived.slice(0, 3);
+    }
+
     function renderKnowledgeCard(mount, cardData, meta = {}) {
         if (!mount || !cardData) return;
         mount.replaceChildren();
 
-        const card = makeEl('section', 'jg-smart-card jg-sc-card jg-sc-knowledge');
+        const category = String(cardData.category || 'concept');
+        const card = makeEl('section', `jg-smart-card jg-sc-card jg-sc-knowledge is-cat-${category}`);
         const badgeRow = makeEl('div', 'jg-sc-know-top');
-        badgeRow.appendChild(makeEl('span', 'jg-smart-badge', cardData.badge || '📚 AI 지식 패널'));
+        badgeRow.appendChild(makeEl('span', 'jg-smart-badge', cardData.badge || '📚 지식 패널'));
         const metaRight = makeEl('div', 'jg-sc-know-meta');
         if (meta.cached) {
-            metaRight.appendChild(makeEl('span', 'jg-sc-pill is-muted', '💾 저장됨'));
-        }
-        if (cardData.model) {
-            metaRight.appendChild(makeEl('span', 'jg-sc-pill is-muted', cardData.model));
+            metaRight.appendChild(makeEl('span', 'jg-sc-pill is-muted', '저장됨'));
         }
         const refreshBtn = makeEl('button', 'jg-sc-refresh-btn', '🔄 갱신');
         refreshBtn.type = 'button';
-        refreshBtn.title = '최신 검색 자료로 다시 정리';
+        refreshBtn.title = cardData.model ? `최신 검색 자료로 다시 정리 (${cardData.model})` : '최신 검색 자료로 다시 정리';
         refreshBtn.addEventListener('click', () => {
             refreshBtn.disabled = true;
             refreshBtn.textContent = '갱신 중...';
@@ -380,38 +446,96 @@
         const textCol = makeEl('div', 'jg-sc-min0');
         textCol.appendChild(makeEl('div', 'jg-sc-know-title', cardData.title || ''));
         if (cardData.subtitle) textCol.appendChild(makeEl('div', 'jg-sc-sub', cardData.subtitle));
-        if (cardData.summary) textCol.appendChild(makeEl('p', 'jg-sc-know-summary', cardData.summary));
+
+        const tags = deriveKnowledgeTags(cardData);
+        if (tags.length > 0) {
+            const tagRow = makeEl('div', 'jg-sc-know-tags');
+            tags.forEach((t) => tagRow.appendChild(makeEl('span', 'jg-sc-know-tag', t)));
+            textCol.appendChild(tagRow);
+        }
         head.appendChild(textCol);
 
         if (cardData.thumbnail) {
-            const thumbBox = makeEl('div', 'jg-sc-know-thumb');
+            const thumbBtn = makeEl('button', 'jg-sc-know-thumb');
+            thumbBtn.type = 'button';
+            thumbBtn.title = '대표 이미지 크게 보기';
             const img = document.createElement('img');
             img.src = safeHref(cardData.thumbnail);
             img.alt = cardData.title || '대표 이미지';
             img.loading = 'lazy';
             img.referrerPolicy = 'no-referrer';
-            img.onerror = () => { thumbBox.style.display = 'none'; };
-            thumbBox.appendChild(img);
-            head.appendChild(thumbBox);
+            img.onerror = () => { thumbBtn.style.display = 'none'; };
+            thumbBtn.addEventListener('click', () => openKnowledgeImageLightbox(cardData.thumbnail, cardData.title, ''));
+            thumbBtn.appendChild(img);
+            head.appendChild(thumbBtn);
         }
         card.appendChild(head);
 
+        if (cardData.summary) {
+            card.appendChild(makeEl('p', 'jg-sc-know-summary', cardData.summary));
+        }
+
         if (Array.isArray(cardData.facts) && cardData.facts.length > 0) {
-            const grid = makeEl('div', 'jg-sc-kv-grid');
+            const specGrid = makeEl('div', category === 'compare' ? 'jg-sc-know-specs is-compare' : 'jg-sc-know-specs');
             cardData.facts.forEach((f) => {
-                const cell = makeEl('div', 'jg-sc-kv-item');
-                cell.append(makeEl('span', 'jg-sc-k', f.label), makeEl('strong', 'jg-sc-v', f.value));
-                grid.appendChild(cell);
+                const row = makeEl('div', 'jg-sc-know-spec');
+                row.append(makeEl('span', 'jg-sc-know-spec-k', f.label), makeEl('strong', 'jg-sc-know-spec-v', f.value));
+                specGrid.appendChild(row);
             });
-            card.appendChild(grid);
+            card.appendChild(specGrid);
+        }
+
+        const relatedImages = Array.isArray(cardData.images) ? cardData.images.filter((im) => im && im.thumb) : [];
+        if (relatedImages.length > 0) {
+            const gallery = makeEl('div', 'jg-sc-know-gallery');
+            relatedImages.slice(0, 4).forEach((im) => {
+                const itemBtn = makeEl('button', 'jg-sc-know-gal-item');
+                itemBtn.type = 'button';
+                itemBtn.title = im.alt || '관련 이미지 크게 보기';
+                const img = document.createElement('img');
+                img.src = safeHref(im.thumb);
+                img.alt = im.alt || cardData.title || '관련 이미지';
+                img.loading = 'lazy';
+                img.referrerPolicy = 'no-referrer';
+                img.onerror = () => { itemBtn.style.display = 'none'; };
+                itemBtn.addEventListener('click', () => openKnowledgeImageLightbox(im.full || im.thumb, im.alt || cardData.title, im.link));
+                itemBtn.appendChild(img);
+                gallery.appendChild(itemBtn);
+            });
+            card.appendChild(gallery);
         }
 
         if (Array.isArray(cardData.bullets) && cardData.bullets.length > 0) {
-            const ul = makeEl('ul', 'jg-sc-know-bullets');
-            cardData.bullets.forEach((b) => {
-                ul.appendChild(makeEl('li', '', b));
+            const isRecipe = category === 'recipe';
+            const listEl = makeEl(isRecipe ? 'ol' : 'ul', isRecipe ? 'jg-sc-know-steps' : 'jg-sc-know-bullets');
+            const initialLimit = 2;
+            const hiddenItems = [];
+            cardData.bullets.forEach((b, idx) => {
+                const li = makeEl('li', isRecipe ? 'jg-sc-know-step' : '');
+                if (isRecipe) {
+                    li.append(makeEl('span', 'jg-sc-know-step-num', String(idx + 1)), makeEl('span', 'jg-sc-know-step-txt', b));
+                } else {
+                    li.textContent = b;
+                }
+                if (idx >= initialLimit) {
+                    li.hidden = true;
+                    hiddenItems.push(li);
+                }
+                listEl.appendChild(li);
             });
-            card.appendChild(ul);
+            card.appendChild(listEl);
+
+            if (hiddenItems.length > 0) {
+                let expanded = false;
+                const moreBtn = makeEl('button', 'jg-sc-know-more-btn', `더보기 (+${hiddenItems.length})`);
+                moreBtn.type = 'button';
+                moreBtn.addEventListener('click', () => {
+                    expanded = !expanded;
+                    hiddenItems.forEach((el) => { el.hidden = !expanded; });
+                    moreBtn.textContent = expanded ? '접기' : `더보기 (+${hiddenItems.length})`;
+                });
+                card.appendChild(moreBtn);
+            }
         }
 
         if (cardData.caution) {
