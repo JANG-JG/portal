@@ -11,7 +11,7 @@ const { resolveSmartWidget } = require('./smartWidget.service');
 const { searchAllInternal } = require('./internalSearch.service');
 const { searchExternal } = require('./externalSearch.service');
 const { enrichBriefingContextWithLiveBody } = require('./webBotLiveReader.service');
-const { OLLAMA_HOST, getBalancedModel, getChatModel } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, getBalancedModel, getChatModel, getGemma4bModel } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 
 const CONTEXT_CACHE_TTL_MS = 3 * 60 * 1000;
@@ -92,10 +92,31 @@ function clearAiSummaryCache() {
     return count;
 }
 
+function extractQueryKeywords(query) {
+    if (!query || typeof query !== 'string') return [];
+    const tokens = query
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+        .split(/\s+/)
+        .map((t) => t.trim().toLowerCase())
+        .filter((t) => t.length >= 2);
+    return [...new Set(tokens)].slice(0, 5);
+}
+
+function filterRelevantItems(items, query, limit) {
+    if (!Array.isArray(items) || items.length === 0) return [];
+    const keywords = extractQueryKeywords(query);
+    if (keywords.length === 0) return items.slice(0, limit);
+    const matched = items.filter((item) => {
+        const hay = `${item?.title || ''} ${item?.description || ''}`.toLowerCase();
+        return keywords.some((kw) => hay.includes(kw));
+    });
+    return (matched.length > 0 ? matched : items).slice(0, limit);
+}
+
 /**
  * 100% 공개 자료만 수집 (내부 개인 데이터는 절대 포함하지 않음)
  */
-function buildPublicContextText(smartWidget, external, maxLen = 2200) {
+function buildPublicContextText(smartWidget, external, maxLen = 2200, query = '') {
     const lines = [];
 
     if (smartWidget && smartWidget.data) {
@@ -150,17 +171,17 @@ function buildPublicContextText(smartWidget, external, maxLen = 2200) {
     (external?.naver?.encyc || []).slice(0, 2).forEach((e) => {
         lines.push(`[백과] ${e.title}: ${e.description}`);
     });
-    (external?.naver?.web || []).slice(0, 3).forEach((w) => {
+    filterRelevantItems(external?.naver?.web || [], query, 4).forEach((w) => {
         lines.push(`[웹검색] ${w.title}: ${w.description}`);
     });
-    (external?.naver?.blog || []).slice(0, 2).forEach((b) => {
+    filterRelevantItems(external?.naver?.blog || [], query, 2).forEach((b) => {
         lines.push(`[블로그] ${b.title}: ${b.description}`);
     });
     (external?.naver?.news || []).slice(0, 3).forEach((n) => {
         const dateTag = n.pubDate ? ` (${String(n.pubDate).slice(0, 16)})` : '';
         lines.push(`[뉴스${dateTag}] ${n.title}: ${n.description || ''}`);
     });
-    (external?.google?.items || []).slice(0, 3).forEach((g) => {
+    filterRelevantItems(external?.google?.items || [], query, 3).forEach((g) => {
         lines.push(`[구글] ${g.title}: ${g.description}`);
     });
 
@@ -204,16 +225,25 @@ function buildInternalContextText(internal, maxLen = 1100) {
     return maskSensitiveInfo(lines.join('\n')).slice(0, maxLen).trim();
 }
 
+function getTodayKst() {
+    const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    return kst.toISOString().slice(0, 10);
+}
+
 function buildPrompts(query, contextText, isLocal) {
+    const today = getTodayKst();
     const systemPrompt = [
         '당신은 JG 포털 통합 검색 AI 요약 비서입니다.',
+        `오늘 날짜는 ${today}입니다. 자료 속 연도·시제는 오늘 날짜를 기준으로 정확히 판단하세요.`,
         '반드시 자연스럽고 일상 친화적인 한국어로만 답변하세요.',
         '중국어 한자나 전각 문장부호(。, ，, ：)는 절대 쓰지 말고 일반 한국어 마침표(.)와 쉼표(,)만 사용하세요.',
-        '제공된 검색 자료만을 근거로 3~4줄로 핵심만 간결하게 요약하며, 날짜가 있는 자료는 가장 최신 내용을 우선하세요.',
-        '중요한 키워드나 수치는 **굵게** 표시하되, 없는 사실을 지어내지 마세요.'
+        '제공된 검색 자료 중 검색어와 직접 관련된 내용만 근거로 작성하고, 자료에 없는 사실은 추측하거나 지어내지 마세요.',
+        '형식: 먼저 1~2문장으로 핵심 개요를 자연스럽게 설명하고, 이어서 주요 포인트를 불릿(- ) 3~5개로 정리하세요.',
+        '오늘 날짜를 되풀이하거나 "핵심 개요:" 같은 라벨을 붙이지 말고 바로 본문으로 시작하세요.',
+        '중요한 키워드나 수치는 **굵게** 표시하세요.'
     ].join(' ');
     const scopeHint = isLocal ? '[내부·통합 검색 자료]' : '[공개 웹·백과 검색 자료]';
-    const userPrompt = `검색어: "${query}"\n\n${scopeHint}\n${contextText}\n\n위 자료를 바탕으로 사용자에게 한눈에 들어오도록 핵심을 요약해 주세요.`;
+    const userPrompt = `검색어: "${query}"\n\n${scopeHint}\n${contextText}\n\n위 자료를 바탕으로 사용자가 한눈에 파악할 수 있도록 충실하게 요약해 주세요.`;
     return { systemPrompt, userPrompt };
 }
 
@@ -248,16 +278,20 @@ async function checkOllamaReachable(signal, timeoutMs = 2500) {
     }
 }
 
-async function streamLocalOllamaSummary(query, contextText, modelName, signal, onToken) {
+async function streamLocalOllamaSummary(query, contextText, modelName, signal, onToken, opts = {}) {
     if (!contextText || !modelName || signal?.aborted) {
         return { ok: false, aborted: Boolean(signal?.aborted), model: modelName };
     }
     const { systemPrompt, userPrompt } = buildPrompts(query, contextText, true);
+    const keepAlive = opts.keepAlive || '24h';
+    const firstTokenTimeoutMs = opts.firstTokenTimeoutMs || 28000;
+    const streamTimeoutMs = opts.streamTimeoutMs || 55000;
+    const numPredict = opts.numPredict || 420;
 
     const localCtrl = new AbortController();
     const onParentAbort = () => localCtrl.abort();
     if (signal) signal.addEventListener('abort', onParentAbort, { once: true });
-    let timeoutId = setTimeout(() => localCtrl.abort(), 25000);
+    let timeoutId = setTimeout(() => localCtrl.abort(), firstTokenTimeoutMs);
 
     let fullText = '';
     try {
@@ -272,12 +306,12 @@ async function streamLocalOllamaSummary(query, contextText, modelName, signal, o
                     { role: 'user', content: userPrompt }
                 ],
                 stream: true,
-                keep_alive: '24h',
-                options: { temperature: 0.25, num_ctx: 2048, num_predict: 220 }
+                keep_alive: keepAlive,
+                options: { temperature: 0.2, num_ctx: 2048, num_predict: numPredict }
             })
         });
         clearTimeout(timeoutId);
-        timeoutId = setTimeout(() => localCtrl.abort(), 35000);
+        timeoutId = setTimeout(() => localCtrl.abort(), streamTimeoutMs);
         if (!res.ok || !res.body) return { ok: false, model: modelName };
 
         const reader = res.body.getReader();
@@ -382,11 +416,12 @@ function buildInstantInternalSummary(query, ctx, liveItems = []) {
     return `'${query}' 검색 결과 핵심을 바로 정리해 드렸어요.\n\n${lines.join('\n')}`;
 }
 
-async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
+async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all', options = {}) {
     const q = (rawQuery || '').trim().slice(0, 120);
     if (!q) {
         return res.status(400).json({ success: false, message: '검색어가 필요합니다.' });
     }
+    const isPrecisionMode = Boolean(options?.precision);
 
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -420,8 +455,8 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
             cacheSearchContext(userId, q, ctx);
         }
 
-        const basePublicContext = buildPublicContextText(ctx.smartWidget, ctx.external);
-        const internalContext = buildInternalContextText(ctx.internal);
+        const basePublicContext = buildPublicContextText(ctx.smartWidget, ctx.external, 2200, q);
+        const internalContext = buildInternalContextText(ctx.internal, 1200);
         const internalTotal = Number(ctx.internal?.total || 0);
 
         const isPrivateTab = INTERNAL_ONLY_TABS.has(String(activeTab || 'all'));
@@ -435,7 +470,7 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
             }).catch(() => ({ text: '', count: 0, items: [] }));
         }
 
-        const publicContext = [webBotResult.text, basePublicContext].filter(Boolean).join('\n').slice(0, 1350);
+        const publicContext = [webBotResult.text, basePublicContext].filter(Boolean).join('\n').slice(0, 2000);
 
         if (!publicContext && !internalContext) {
             sendEvent({ token: `'${q}'에 대해 참고할 내부·외부 검색 자료가 충분하지 않습니다.` });
@@ -446,12 +481,16 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
         const localContext = (isPrivateTab || isPrivateQuery
             ? [internalContext, publicContext]
             : [publicContext, internalContext]
-        ).filter(Boolean).join('\n\n').slice(0, 1400);
+        ).filter(Boolean).join('\n\n').slice(0, 2200);
 
         const aiStartMs = Date.now();
-        const primaryModel = getBalancedModel() || 'qwen2.5:3b';
-        const fallbackModel = getChatModel() || 'gemma3:1b';
-        const candidateModels = primaryModel === fallbackModel ? [primaryModel] : [primaryModel, fallbackModel];
+        const balancedModel = getBalancedModel() || 'qwen2.5:3b';
+        const chatModel = getChatModel() || 'gemma3:1b';
+        const precisionModel = getGemma4bModel() || 'gemma3:4b';
+        const rawCandidates = isPrecisionMode
+            ? [precisionModel, balancedModel, chatModel]
+            : [balancedModel, chatModel];
+        const candidateModels = [...new Set(rawCandidates.filter(Boolean))];
 
         let ollamaOnline = false;
         if (localContext) {
@@ -464,6 +503,7 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
 
         if (ollamaOnline && localContext) {
             for (const modelName of candidateModels) {
+                const usingPrecisionModel = isPrecisionMode && modelName === precisionModel;
                 let sentMeta = false;
                 const localRes = await streamLocalOllamaSummary(q, localContext, modelName, controller.signal, (tok) => {
                     if (!sentMeta) {
@@ -472,12 +512,24 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
                             meta: {
                                 mode: 'local',
                                 model: modelName,
+                                precision: usingPrecisionModel,
+                                canUpgrade: !usingPrecisionModel && Boolean(precisionModel) && precisionModel !== modelName,
                                 internalTotal,
                                 webBotCount: webBotResult.count
                             }
                         });
                     }
                     sendEvent({ token: tok });
+                }, usingPrecisionModel ? {
+                    keepAlive: '5m',
+                    firstTokenTimeoutMs: 45000,
+                    streamTimeoutMs: 90000,
+                    numPredict: 420
+                } : {
+                    keepAlive: '24h',
+                    firstTokenTimeoutMs: 28000,
+                    streamTimeoutMs: 55000,
+                    numPredict: 420
                 });
                 if (localRes.aborted) {
                     if (!res.writableEnded) res.end();
@@ -487,7 +539,7 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
                     recordAiAuditLog({
                         user: req.user,
                         requestType: 'search_summary',
-                        routedMode: 'search_local',
+                        routedMode: usingPrecisionModel ? 'search_local_precision' : 'search_local',
                         model: localRes.model || modelName,
                         toolsUsed: webBotResult.count > 0 ? ['search_ai_summary', 'webbot_live'] : ['search_ai_summary'],
                         prompt: q,

@@ -608,26 +608,42 @@
         return n > 999999 ? `약 ${(n / 10000).toFixed(0)}만+건` : `약 ${n.toLocaleString()}건`;
     }
 
-    async function streamAiSummary({ mount, aiBtn, query, tab }) {
+    async function streamAiSummary({ mount, aiBtn, query, tab, precision = false }) {
         if (!mount || !aiBtn || !query || aiBtn.disabled) return;
+        const isPrecision = Boolean(precision);
         mount.replaceChildren();
         const card = makeEl('div', 'jg-ai-summary-card');
-        const badge = makeEl('span', 'jg-smart-badge', '✨ AI 한눈에 요약');
-        const body = makeEl('div', 'jg-ai-summary-body', '요약을 생성하고 있어요...');
+        const head = makeEl('div', 'jg-ai-summary-head');
+        const badge = makeEl('span', 'jg-smart-badge', isPrecision ? '🔒 AI 정밀 요약 · 준비 중' : '✨ AI 한눈에 요약');
+        const upgradeBtn = makeEl('button', 'jg-ai-precision-btn', '정밀 재요약 (Gemma 4B)');
+        upgradeBtn.type = 'button';
+        upgradeBtn.style.display = 'none';
+        upgradeBtn.title = '상위 로컬 모델(Gemma 4B)로 더 자세히 다시 요약합니다 (약 30~60초 소요)';
+        upgradeBtn.addEventListener('click', () => {
+            if (aiBtn.disabled) return;
+            streamAiSummary({ mount, aiBtn, query, tab, precision: true });
+        });
+        head.append(badge, upgradeBtn);
+
+        const loadingMsg = isPrecision
+            ? '정밀 모델(Gemma 4B)로 더 자세히 요약하고 있어요... (약 30~60초 소요)'
+            : '요약을 생성하고 있어요...';
+        const body = makeEl('div', 'jg-ai-summary-body', loadingMsg);
         const note = makeEl('div', 'jg-muted-text');
         note.style.cssText = 'display:none;margin-top:8px;font-size:0.78rem;';
-        card.append(badge, body, note);
+        card.append(head, body, note);
         mount.appendChild(card);
         mount.style.display = 'block';
         aiBtn.disabled = true;
 
         let fullText = '';
+        let canUpgrade = false;
         try {
             const res = await fetch('/api/search/ai-summary', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
-                body: JSON.stringify({ query, tab })
+                body: JSON.stringify({ query, tab, precision: isPrecision })
             });
             if (!res.ok || !res.body) throw new Error('STREAM_ERR');
             const reader = res.body.getReader();
@@ -648,7 +664,10 @@
                             if (msg.meta.webBotCount > 0) refs.push(`웹봇 본문 ${msg.meta.webBotCount}건`);
                             if (msg.meta.internalTotal > 0) refs.push(`내부 자료 ${msg.meta.internalTotal}건`);
                             if (msg.meta.mode === 'local') {
-                                badge.textContent = '🔒 AI 한눈에 요약 · 로컬 모델';
+                                badge.textContent = msg.meta.precision
+                                    ? '🔒 AI 정밀 요약 · 로컬 모델'
+                                    : '🔒 AI 한눈에 요약 · 로컬 모델';
+                                canUpgrade = Boolean(msg.meta.canUpgrade);
                                 const modelLabel = msg.meta.model ? ` (${msg.meta.model})` : '';
                                 if (refs.length > 0 || modelLabel) {
                                     note.textContent = `${refs.length > 0 ? `${refs.join(' · ')} 참고` : '검색 결과 참고'}${modelLabel}`;
@@ -658,6 +677,7 @@
                                 badge.textContent = msg.meta.offline
                                     ? '⚡ 검색 결과 핵심 정리 · 로컬 AI 오프라인'
                                     : '⚡ 검색 결과 핵심 정리';
+                                canUpgrade = false;
                                 const parts = [];
                                 if (msg.meta.offline) parts.push('로컬 AI 서버가 꺼져 있어 검색 결과를 바로 정리했습니다.');
                                 if (refs.length > 0) parts.push(`${refs.join(' · ')} 참고`);
@@ -675,8 +695,10 @@
                     } catch (_) {}
                 }
             }
-            if (!fullText.trim() && body.textContent === '요약을 생성하고 있어요...') {
+            if (!fullText.trim() && body.textContent === loadingMsg) {
                 body.textContent = '요약할 검색 자료가 충분하지 않습니다.';
+            } else if (canUpgrade && fullText.trim()) {
+                upgradeBtn.style.display = 'inline-flex';
             }
         } catch (_) {
             body.textContent = 'AI 요약 생성 중 오류가 발생했습니다.';

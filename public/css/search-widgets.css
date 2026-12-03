@@ -420,9 +420,45 @@
     box-shadow: none;
 }
 
+.jg-ai-summary-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.jg-ai-summary-head .jg-smart-badge {
+    margin-bottom: 0;
+}
+
+.jg-ai-precision-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #334155;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.jg-ai-precision-btn:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
 .jg-ai-summary-body {
     font-size: 0.9rem;
-    line-height: 1.6;
+    line-height: 1.65;
     color: #1e293b;
     word-break: break-word;
 }

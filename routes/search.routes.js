@@ -388,7 +388,8 @@ router.get('/map-nearby', authenticateToken, async (req, res) => {
 router.post('/ai-summary', authenticateToken, (req, res) => {
     const q = (req.body?.query || '').trim().slice(0, 120);
     const tab = (req.body?.tab || 'all').trim().slice(0, 30);
-    return streamSearchAiSummary(req, res, q, tab);
+    const precision = Boolean(req.body?.precision);
+    return streamSearchAiSummary(req, res, q, tab, { precision });
 });
 
 router.post('/knowledge-card', authenticateToken, async (req, res) => {
