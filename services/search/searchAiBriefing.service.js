@@ -156,8 +156,9 @@ function buildPublicContextText(smartWidget, external, maxLen = 2200) {
     (external?.naver?.blog || []).slice(0, 2).forEach((b) => {
         lines.push(`[블로그] ${b.title}: ${b.description}`);
     });
-    (external?.naver?.news || []).slice(0, 2).forEach((n) => {
-        lines.push(`[뉴스] ${n.title}: ${n.description || ''}`);
+    (external?.naver?.news || []).slice(0, 3).forEach((n) => {
+        const dateTag = n.pubDate ? ` (${String(n.pubDate).slice(0, 16)})` : '';
+        lines.push(`[뉴스${dateTag}] ${n.title}: ${n.description || ''}`);
     });
     (external?.google?.items || []).slice(0, 3).forEach((g) => {
         lines.push(`[구글] ${g.title}: ${g.description}`);
@@ -207,12 +208,24 @@ function buildPrompts(query, contextText, isLocal) {
     const systemPrompt = [
         '당신은 JG 포털 통합 검색 AI 요약 비서입니다.',
         '반드시 자연스럽고 일상 친화적인 한국어로만 답변하세요.',
-        '제공된 검색 자료만을 근거로 3~5줄로 핵심만 간결하게 요약하세요.',
+        '중국어 한자나 전각 문장부호(。, ，, ：)는 절대 쓰지 말고 일반 한국어 마침표(.)와 쉼표(,)만 사용하세요.',
+        '제공된 검색 자료만을 근거로 3~4줄로 핵심만 간결하게 요약하며, 날짜가 있는 자료는 가장 최신 내용을 우선하세요.',
         '중요한 키워드나 수치는 **굵게** 표시하되, 없는 사실을 지어내지 마세요.'
     ].join(' ');
     const scopeHint = isLocal ? '[내부·통합 검색 자료]' : '[공개 웹·백과 검색 자료]';
     const userPrompt = `검색어: "${query}"\n\n${scopeHint}\n${contextText}\n\n위 자료를 바탕으로 사용자에게 한눈에 들어오도록 핵심을 요약해 주세요.`;
     return { systemPrompt, userPrompt };
+}
+
+function sanitizeLocalToken(tok) {
+    if (!tok || typeof tok !== 'string') return '';
+    return tok
+        .replace(/。/g, '. ')
+        .replace(/，/g, ', ')
+        .replace(/：/g, ': ')
+        .replace(/；/g, '; ')
+        .replace(/！/g, '!')
+        .replace(/？/g, '?');
 }
 
 async function checkOllamaReachable(signal, timeoutMs = 2500) {
@@ -260,7 +273,7 @@ async function streamLocalOllamaSummary(query, contextText, modelName, signal, o
                 ],
                 stream: true,
                 keep_alive: '24h',
-                options: { temperature: 0.3, num_ctx: 4096, num_predict: 360 }
+                options: { temperature: 0.25, num_ctx: 2048, num_predict: 220 }
             })
         });
         clearTimeout(timeoutId);
@@ -281,8 +294,9 @@ async function streamLocalOllamaSummary(query, contextText, modelName, signal, o
                 if (!trimmed) continue;
                 try {
                     const parsed = JSON.parse(trimmed);
-                    const tok = parsed?.message?.content;
-                    if (tok) {
+                    const rawTok = parsed?.message?.content;
+                    if (rawTok) {
+                        const tok = sanitizeLocalToken(rawTok);
                         fullText += tok;
                         onToken(tok);
                     }
@@ -421,7 +435,7 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
             }).catch(() => ({ text: '', count: 0, items: [] }));
         }
 
-        const publicContext = [webBotResult.text, basePublicContext].filter(Boolean).join('\n').slice(0, 2400);
+        const publicContext = [webBotResult.text, basePublicContext].filter(Boolean).join('\n').slice(0, 1350);
 
         if (!publicContext && !internalContext) {
             sendEvent({ token: `'${q}'에 대해 참고할 내부·외부 검색 자료가 충분하지 않습니다.` });
@@ -432,7 +446,7 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all') {
         const localContext = (isPrivateTab || isPrivateQuery
             ? [internalContext, publicContext]
             : [publicContext, internalContext]
-        ).filter(Boolean).join('\n\n').slice(0, 2400);
+        ).filter(Boolean).join('\n\n').slice(0, 1400);
 
         const aiStartMs = Date.now();
         const primaryModel = getBalancedModel() || 'qwen2.5:3b';

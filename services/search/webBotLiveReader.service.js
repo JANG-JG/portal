@@ -317,6 +317,8 @@ async function readUrlForAi(rawUrl, query = '', options = {}) {
     };
 }
 
+const NEWS_PRIORITY_REGEX = /(뉴스|최신|속보|오늘|요즘|최근|근황|이슈|소식)/i;
+
 /**
  * 검색 AI 브리핑용 상위 1~2개 문서 본문 보강
  * @returns {Promise<{ text: string, count: number, items: Array<{ title: string, url: string, content: string }> }>}
@@ -332,19 +334,27 @@ async function enrichBriefingContextWithLiveBody(query, external, currentPublicT
     const targetMaxUrls = (textLen >= 1050 && hasRichWiki) ? Math.min(1, maxUrls) : maxUrls;
     if (targetMaxUrls <= 0) return empty;
 
-    const candidates = [
-        ...(external?.naver?.web || []),
-        ...(external?.naver?.news || []),
-        ...(external?.google?.items || []),
-        ...(external?.naver?.blog || [])
-    ];
+    const isNewsQuery = NEWS_PRIORITY_REGEX.test(String(query || ''));
+    const candidates = isNewsQuery
+        ? [
+            ...(external?.naver?.news || []),
+            ...(external?.naver?.web || []),
+            ...(external?.google?.items || []),
+            ...(external?.naver?.blog || [])
+        ]
+        : [
+            ...(external?.naver?.web || []),
+            ...(external?.naver?.news || []),
+            ...(external?.google?.items || []),
+            ...(external?.naver?.blog || [])
+        ];
     const picked = [];
     const seen = new Set();
     for (const item of candidates) {
         const u = String(item?.link || '').trim();
         if (!u || !/^https?:\/\//i.test(u) || seen.has(u)) continue;
         seen.add(u);
-        picked.push({ url: u, title: item.title || '' });
+        picked.push({ url: u, title: item.title || '', pubDate: item.pubDate || '' });
         if (picked.length >= targetMaxUrls) break;
     }
     if (picked.length === 0) return empty;
@@ -353,7 +363,7 @@ async function enrichBriefingContextWithLiveBody(query, external, currentPublicT
         picked.map((p) =>
             readUrlForAi(p.url, query, {
                 mode: 'briefing',
-                maxChars: 700,
+                maxChars: 450,
                 timeoutMs,
                 fallbackTitle: p.title,
                 allowFallback: false
@@ -363,15 +373,18 @@ async function enrichBriefingContextWithLiveBody(query, external, currentPublicT
 
     const blocks = [];
     const items = [];
-    for (const r of results) {
+    for (let i = 0; i < results.length; i += 1) {
+        const r = results[i];
+        const meta = picked[i];
         if (r && r.ok && r.content) {
             const title = r.title || r.url;
-            blocks.push(`[웹봇 본문: ${title}] ${r.content}`);
+            const dateTag = meta?.pubDate ? ` (${String(meta.pubDate).slice(0, 16)})` : '';
+            blocks.push(`[웹봇 본문: ${title}${dateTag}] ${r.content}`);
             items.push({ title, url: r.finalUrl || r.url, content: r.content });
         }
     }
     return {
-        text: blocks.join('\n').slice(0, 1400).trim(),
+        text: blocks.join('\n').slice(0, 900).trim(),
         count: items.length,
         items
     };
