@@ -644,18 +644,27 @@
                     try {
                         const msg = JSON.parse(line.slice(6));
                         if (msg.meta) {
-                            if (msg.meta.mode === 'cloud') {
-                                badge.textContent = '⚡ AI 한눈에 요약 · 초고속 웹 요약';
-                                if (msg.meta.internalSkippedCount > 0) {
-                                    note.textContent = `🔒 내 사이트 결과 ${msg.meta.internalSkippedCount}건은 개인정보 보호를 위해 외부 AI에 전송하지 않았습니다.`;
+                            const refs = [];
+                            if (msg.meta.webBotCount > 0) refs.push(`웹봇 본문 ${msg.meta.webBotCount}건`);
+                            if (msg.meta.internalTotal > 0) refs.push(`내부 자료 ${msg.meta.internalTotal}건`);
+                            if (msg.meta.mode === 'local') {
+                                badge.textContent = '🔒 AI 한눈에 요약 · 로컬 모델';
+                                const modelLabel = msg.meta.model ? ` (${msg.meta.model})` : '';
+                                if (refs.length > 0 || modelLabel) {
+                                    note.textContent = `${refs.length > 0 ? `${refs.join(' · ')} 참고` : '검색 결과 참고'}${modelLabel}`;
                                     note.style.display = 'block';
                                 }
                             } else if (msg.meta.mode === 'instant') {
-                                badge.textContent = msg.meta.fallbackFromCloud
-                                    ? '⚡ AI 한눈에 요약 · 핵심 즉시 정리'
-                                    : '🔒 AI 한눈에 요약 · 내부 자료 즉시 정리';
-                            } else if (msg.meta.mode === 'local') {
-                                badge.textContent = '🔒 AI 한눈에 요약 · 로컬 보안 요약';
+                                badge.textContent = msg.meta.offline
+                                    ? '⚡ 검색 결과 핵심 정리 · 로컬 AI 오프라인'
+                                    : '⚡ 검색 결과 핵심 정리';
+                                const parts = [];
+                                if (msg.meta.offline) parts.push('로컬 AI 서버가 꺼져 있어 검색 결과를 바로 정리했습니다.');
+                                if (refs.length > 0) parts.push(`${refs.join(' · ')} 참고`);
+                                if (parts.length > 0) {
+                                    note.textContent = parts.join(' ');
+                                    note.style.display = 'block';
+                                }
                             }
                         } else if (msg.token) {
                             fullText += msg.token;

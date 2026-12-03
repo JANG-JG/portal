@@ -319,18 +319,22 @@ async function readUrlForAi(rawUrl, query = '', options = {}) {
 
 /**
  * 검색 AI 브리핑용 상위 1~2개 문서 본문 보강
+ * @returns {Promise<{ text: string, count: number, items: Array<{ title: string, url: string, content: string }> }>}
  */
 async function enrichBriefingContextWithLiveBody(query, external, currentPublicText = '', options = {}) {
-    const { maxUrls = 2, timeoutMs = 1650 } = options;
+    const { maxUrls = 2, timeoutMs = 3500 } = options;
+    const empty = { text: '', count: 0, items: [] };
     const botEnabled = await isEngineEnabled('webBot');
-    if (!botEnabled) return '';
+    if (!botEnabled) return empty;
 
     const textLen = String(currentPublicText || '').trim().length;
     const hasRichWiki = Boolean(external?.wikipedia?.extract && external.wikipedia.extract.length > 260);
-    if (textLen >= 1050 && hasRichWiki) return '';
+    const targetMaxUrls = (textLen >= 1050 && hasRichWiki) ? Math.min(1, maxUrls) : maxUrls;
+    if (targetMaxUrls <= 0) return empty;
 
     const candidates = [
         ...(external?.naver?.web || []),
+        ...(external?.naver?.news || []),
         ...(external?.google?.items || []),
         ...(external?.naver?.blog || [])
     ];
@@ -341,15 +345,15 @@ async function enrichBriefingContextWithLiveBody(query, external, currentPublicT
         if (!u || !/^https?:\/\//i.test(u) || seen.has(u)) continue;
         seen.add(u);
         picked.push({ url: u, title: item.title || '' });
-        if (picked.length >= maxUrls) break;
+        if (picked.length >= targetMaxUrls) break;
     }
-    if (picked.length === 0) return '';
+    if (picked.length === 0) return empty;
 
     const results = await Promise.all(
         picked.map((p) =>
             readUrlForAi(p.url, query, {
                 mode: 'briefing',
-                maxChars: 650,
+                maxChars: 700,
                 timeoutMs,
                 fallbackTitle: p.title,
                 allowFallback: false
@@ -358,12 +362,19 @@ async function enrichBriefingContextWithLiveBody(query, external, currentPublicT
     );
 
     const blocks = [];
+    const items = [];
     for (const r of results) {
         if (r && r.ok && r.content) {
-            blocks.push(`[본문 보강: ${r.title || r.url}] ${r.content}`);
+            const title = r.title || r.url;
+            blocks.push(`[웹봇 본문: ${title}] ${r.content}`);
+            items.push({ title, url: r.finalUrl || r.url, content: r.content });
         }
     }
-    return blocks.join('\n').slice(0, 1200).trim();
+    return {
+        text: blocks.join('\n').slice(0, 1400).trim(),
+        count: items.length,
+        items
+    };
 }
 
 module.exports = {
