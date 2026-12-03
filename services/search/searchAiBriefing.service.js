@@ -287,11 +287,12 @@ async function streamLocalOllamaSummary(query, contextText, modelName, signal, c
 
     const { systemPrompt, userPrompt } = buildPrompts(query, contextText, true);
     const keepAlive = opts.keepAlive || '24h';
-    const firstTokenTimeoutMs = opts.firstTokenTimeoutMs || 35000;
+    const firstTokenTimeoutMs = opts.firstTokenTimeoutMs || 60000;
     const idleTimeoutMs = opts.idleTimeoutMs || 30000;
     const maxStreamTimeoutMs = opts.maxStreamTimeoutMs || 120000;
-    const numPredict = opts.numPredict || 1400;
-    const numCtx = opts.numCtx || 3072;
+    const numPredict = opts.numPredict || 800;
+    const numCtx = opts.numCtx || 2048;
+    const isThinkingModel = /gemma4|qwen3/i.test(String(modelName || ''));
 
     const localCtrl = new AbortController();
     const onParentAbort = () => localCtrl.abort();
@@ -306,22 +307,25 @@ async function streamLocalOllamaSummary(query, contextText, modelName, signal, c
 
     let fullText = '';
     try {
+        const reqBody = {
+            model: modelName,
+            messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userPrompt }
+            ],
+            stream: true,
+            keep_alive: keepAlive,
+            options: { temperature: 0.2, num_ctx: numCtx, num_predict: numPredict }
+        };
+        if (isThinkingModel && typeof opts.think === 'boolean') {
+            reqBody.think = opts.think;
+        }
         const res = await fetch(new URL('/api/chat', OLLAMA_HOST), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: localCtrl.signal,
-            body: JSON.stringify({
-                model: modelName,
-                messages: [
-                    { role: 'system', content: systemPrompt },
-                    { role: 'user', content: userPrompt }
-                ],
-                stream: true,
-                keep_alive: keepAlive,
-                options: { temperature: 0.2, num_ctx: numCtx, num_predict: numPredict }
-            })
+            body: JSON.stringify(reqBody)
         });
-        resetIdleTimeout();
         if (!res.ok || !res.body) return { ok: false, model: modelName };
 
         const reader = res.body.getReader();
@@ -529,7 +533,7 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all', opti
                             mode: 'local',
                             model: modelName,
                             precision: usingPrecisionModel,
-                            canUpgrade: !usingPrecisionModel && Boolean(precisionModel) && precisionModel !== modelName,
+                            canUpgrade: !usingPrecisionModel && Boolean(precisionModel),
                             internalTotal,
                             webBotCount: webBotResult.count
                         }
@@ -546,18 +550,20 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all', opti
                     }
                 }, usingPrecisionModel ? {
                     keepAlive: '5m',
-                    firstTokenTimeoutMs: 45000,
+                    firstTokenTimeoutMs: 65000,
                     idleTimeoutMs: 35000,
                     maxStreamTimeoutMs: 150000,
                     numPredict: 1600,
-                    numCtx: 3072
+                    numCtx: 3072,
+                    think: true
                 } : {
                     keepAlive: '24h',
-                    firstTokenTimeoutMs: 35000,
+                    firstTokenTimeoutMs: 60000,
                     idleTimeoutMs: 30000,
                     maxStreamTimeoutMs: 120000,
-                    numPredict: 1400,
-                    numCtx: 3072
+                    numPredict: 800,
+                    numCtx: 2048,
+                    think: false
                 });
                 if (localRes.aborted) {
                     if (!res.writableEnded) res.end();
