@@ -2,19 +2,28 @@
   "HDD_BASE_PATH": "/mnt/hdd",
   "ROOT_URL": "https://www.bonbu.kr/",
   "AGENT_URL": "",
-  "USER_ID_ENC": "enc:v1:2e4a6e9b8f2744151b195b75:b3b0a44abf1f11c780b8c4993cf64509:f83fb320fed6",
-  "USER_PW_ENC": "enc:v1:84050d830d288341132c55b8:c47d746f548b134cddac8f7de6e37209:4d04467dfe6208ea96d023",
+  "USER_ID_ENC": "enc:v1:258cd6574b80127057f24c43:a76d6cf5af6d4263f7d40975f3b294e2:ca406fa0eb73",
+  "USER_PW_ENC": "enc:v1:215853b96eac6278f4b550e5:8583c0a54292f9fbe70717f44f2bc473:868c4bccc94d0a7d7f3879",
   "TARGET_BOARDS": {
     "소망반_16번게시판": "https://www.bonbu.kr/main/sub.html?boardID=www16",
     "열매반_17번게시판": "https://www.bonbu.kr/main/sub.html?boardID=www17"
   },
   "LAST_RUN": {
-    "success": false,
-    "status": "FAILED",
-    "error": "유치원 사이트 로그인 실패 안내문: \n아이디 또는 비밀번호를 정확하게 입력하세요.",
-    "executed_at": "2026-12-03 21:49:55",
-    "total_downloaded": 0,
-    "total_skipped_posts": 0,
-    "report": {}
+    "success": true,
+    "status": "SUCCESS",
+    "error": "",
+    "executed_at": "2026-12-03 22:04:55",
+    "total_downloaded": 183,
+    "total_skipped_posts": 151,
+    "report": {
+      "소망반_16번게시판": {
+        "downloaded": 101,
+        "skipped_posts": 78
+      },
+      "열매반_17번게시판": {
+        "downloaded": 82,
+        "skipped_posts": 73
+      }
+    }
   }
 }
