@@ -484,9 +484,9 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all', opti
         ).filter(Boolean).join('\n\n').slice(0, 2200);
 
         const aiStartMs = Date.now();
-        const balancedModel = getBalancedModel() || 'qwen2.5:3b';
+        const balancedModel = getBalancedModel() || 'gemma4:e2b-it-qat';
         const chatModel = getChatModel() || 'gemma3:1b';
-        const precisionModel = getGemma4bModel() || 'gemma3:4b';
+        const precisionModel = getGemma4bModel() || 'gemma4:e2b-it-qat';
         const rawCandidates = isPrecisionMode
             ? [precisionModel, balancedModel, chatModel]
             : [balancedModel, chatModel];
@@ -583,7 +583,7 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all', opti
                 user: req.user,
                 requestType: 'search_summary',
                 routedMode: 'search_local',
-                model: getBalancedModel() || getChatModel() || 'qwen2.5:3b',
+                model: getBalancedModel() || getChatModel() || 'gemma4:e2b-it-qat',
                 toolsUsed: ['search_ai_summary'],
                 prompt: q,
                 durationMs: 0,

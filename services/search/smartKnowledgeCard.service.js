@@ -287,7 +287,7 @@ function sanitizeCardPayload(parsed, query, category, mediaAssets, modelLabel) {
 }
 
 async function callOllamaJson(systemPrompt, userPrompt) {
-    const model = getBalancedModel() || getChatModel() || 'qwen2.5:3b';
+    const model = getBalancedModel() || getChatModel() || 'gemma4:e2b-it-qat';
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 22000);
     try {

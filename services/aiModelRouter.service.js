@@ -15,8 +15,8 @@ const OLLAMA_HOST = (process.env.OLLAMA_HOST || '').trim() || 'http://localhost:
 
 const LEGACY_MODEL = (process.env.OLLAMA_MODEL || '').trim();
 const CHAT_MODEL = (process.env.OLLAMA_CHAT_MODEL || '').trim() || 'gemma3:1b';
-const BALANCED_MODEL = (process.env.OLLAMA_BALANCED_MODEL || '').trim() || 'qwen2.5:3b';
-const GEMMA4B_MODEL = (process.env.OLLAMA_GEMMA4B_MODEL || '').trim() || 'gemma3:4b';
+const BALANCED_MODEL = (process.env.OLLAMA_BALANCED_MODEL || '').trim() || 'gemma4:e2b-it-qat';
+const GEMMA4B_MODEL = (process.env.OLLAMA_GEMMA4B_MODEL || '').trim() || 'gemma4:e2b-it-qat';
 const REASONING_MODEL = (process.env.OLLAMA_REASONING_MODEL || '').trim() || LEGACY_MODEL || 'qwen3:4b';
 
 // 상주 시간: 주력 2개(대화/균형)는 24시간 동시 상주, 4B 모델은 5분 후 자동 반납
@@ -25,10 +25,10 @@ const BALANCED_KEEP_ALIVE = '24h';
 const GEMMA4B_KEEP_ALIVE = '5m';
 const REASONING_KEEP_ALIVE = '5m';
 
-// 컨텍스트 창 기본값: 4096 (Gemma 4B는 VRAM 절약을 위해 절반 2048 기본)
+// 컨텍스트 창 기본값: 4096 (Gemma 4 E2B는 100% GPU 적재를 위해 2048 기본)
 const DEFAULT_NUM_CTX = 4096;
 const CHAT_NUM_CTX = parseInt(process.env.OLLAMA_CHAT_NUM_CTX || '', 10) || DEFAULT_NUM_CTX;
-const BALANCED_NUM_CTX = parseInt(process.env.OLLAMA_BALANCED_NUM_CTX || '', 10) || DEFAULT_NUM_CTX;
+const BALANCED_NUM_CTX = parseInt(process.env.OLLAMA_BALANCED_NUM_CTX || '', 10) || 2048;
 const GEMMA4B_NUM_CTX = parseInt(process.env.OLLAMA_GEMMA4B_NUM_CTX || '', 10) || 2048;
 const REASONING_NUM_CTX = parseInt(process.env.OLLAMA_REASONING_NUM_CTX || '', 10) || DEFAULT_NUM_CTX;
 

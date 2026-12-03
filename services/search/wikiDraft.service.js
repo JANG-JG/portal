@@ -121,7 +121,7 @@ function parseAiDraftResponse(rawText, fallbackTitle) {
 
 async function callLocalOllamaForWikiDraft({ title, url, content }) {
     const host = (process.env.OLLAMA_HOST || OLLAMA_HOST || 'http://127.0.0.1:11434').trim();
-    const model = getBalancedModel() || getChatModel() || 'qwen2.5:3b';
+    const model = getBalancedModel() || getChatModel() || 'gemma4:e2b-it-qat';
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 28000);
 

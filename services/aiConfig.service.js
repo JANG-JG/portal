@@ -20,18 +20,18 @@ const DEFAULT_AI_CONFIG = {
     // 모델 설정 (빈 값 = .env OLLAMA_CHAT_MODEL / OLLAMA_BALANCED_MODEL / OLLAMA_GEMMA4B_MODEL / OLLAMA_REASONING_MODEL 사용)
     chatModel: '',
     balancedModel: '',
-    gemma4bModel: 'gemma3:4b',
+    gemma4bModel: 'gemma4:e2b-it-qat',
     reasoningModel: '',
     // 컨텍스트 창 (토큰 수)
     chatNumCtx: 4096,
-    balancedNumCtx: 4096,
+    balancedNumCtx: 2048,
     gemma4bNumCtx: 2048,
     reasoningNumCtx: 4096,
     // 화면 표시용 친화적 모델 라벨 (비어있으면 기본 한글 라벨 사용)
     chatModelLabel: '⚡ 빠른 대화 (1B)',
-    balancedModelLabel: '⚖️ 균형 대화 (3B)',
-    gemma4bModelLabel: '💎 정밀 대화 (Gemma 4B)',
-    reasoningModelLabel: '🧠 깊은 생각 (EXAONE)',
+    balancedModelLabel: '⚖️ 균형있는 생각',
+    gemma4bModelLabel: '💎 정밀 추론 (Gemma 4)',
+    reasoningModelLabel: '🧠 깊은 생각',
     // 대화창 영역별 데이터 생성 허용 스위치
     actionCalendarEnabled: true,
     actionMemoEnabled: true,

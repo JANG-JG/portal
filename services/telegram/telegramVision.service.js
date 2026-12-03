@@ -24,7 +24,7 @@ const { getAiConfig } = require('../aiConfig.service');
 const { OLLAMA_HOST, ensureModelSlot } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 
-const VISION_MODEL = (process.env.OLLAMA_VISION_MODEL || '').trim() || 'gemma3:4b';
+const VISION_MODEL = (process.env.OLLAMA_VISION_MODEL || '').trim() || 'qwen3-vl:2b-instruct';
 const VISION_NUM_CTX = 2048;
 const VISION_KEEP_ALIVE = '5m';
 const VISION_TIMEOUT_MS = 85000;

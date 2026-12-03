@@ -493,6 +493,9 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
         if (Array.isArray(tools) && tools.length > 0) {
             payload.tools = tools;
         }
+        if (/gemma4|qwen3\.5/i.test(String(model || ''))) {
+            payload.think = Boolean(isReasoningMode);
+        }
 
         const ollamaRes = await fetch(`${DEFAULT_OLLAMA_HOST}/api/chat`, {
             method: 'POST',

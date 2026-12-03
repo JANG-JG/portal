@@ -54,7 +54,7 @@
                 if (gemma4bModelEl && env.gemma4bModel) gemma4bModelEl.placeholder = `기본값: ${env.gemma4bModel}`;
                 if (reasonModelEl && env.reasoningModel) reasonModelEl.placeholder = `기본값: ${env.reasoningModel}`;
                 const hintEl = document.getElementById('aiEnvModelHint');
-                if (hintEl && env.chatModel) hintEl.textContent = `${env.chatModel} / ${env.balancedModel || 'qwen2.5:3b'} / ${env.gemma4bModel || 'gemma3:4b'} / ${env.reasoningModel || env.chatModel}`;
+                if (hintEl && env.chatModel) hintEl.textContent = `${env.chatModel} / ${env.balancedModel || 'gemma4:e2b-it-qat'} / ${env.gemma4bModel || 'gemma4:e2b-it-qat'} / ${env.reasoningModel || env.chatModel}`;
 
                 const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = (v !== false); };
                 setChk('toggleAiActionCalendar', data.config.actionCalendarEnabled);
