@@ -255,22 +255,34 @@ function scoreOfficialSiteCandidate(item, core, crossHostSet, originalIndex) {
         score -= 22;
     }
 
-    // 3. 공공기관/정부/대학 공식 도메인 가산
+    // 3. 루트(Apex/www) 호스트 우선 vs 비메인 서브도메인(partners/careers/help 등) 감점
+    const hostParts = cleanHost.split('.').filter(Boolean);
+    const isMultiPartTld = /\.(co|or|go|ac|ne|re|pe)\.(kr|jp|uk)$/i.test(cleanHost);
+    const isApexHost = isMultiPartTld ? hostParts.length === 3 : hostParts.length === 2;
+    if (isApexHost) {
+        score += 20;
+    } else if (/^(partners|partner|careers|career|recruit|help|support|cs|docs|dev|developer|developers|ir|newsroom|about|shop|mall|m)\./i.test(cleanHost)) {
+        score -= 25;
+    } else {
+        score -= 8;
+    }
+
+    // 4. 공공기관/정부/대학 공식 도메인 가산
     if (PUBLIC_OFFICIAL_TLD.test(cleanHost)) {
         score += 22;
     }
 
-    // 4. 제목에 명시적 "공식 홈페이지/사이트" 표현 포함
+    // 5. 제목에 명시적 "공식 홈페이지/사이트" 표현 포함
     if (OFFICIAL_TITLE_HINT.test(title)) {
         score += 18;
     }
 
-    // 5. 네이버 + 다음 양쪽 검색엔진 교차 등장 보너스
+    // 6. 네이버 + 다음 양쪽 검색엔진 교차 등장 보너스
     if (crossHostSet && crossHostSet.has(cleanHost)) {
         score += 18;
     }
 
-    // 6. 원본 검색엔진 상위 순위 소폭 보너스
+    // 7. 원본 검색엔진 상위 순위 소폭 보너스
     if (originalIndex === 0) score += 10;
     else if (originalIndex <= 2) score += 5;
 
