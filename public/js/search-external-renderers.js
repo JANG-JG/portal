@@ -182,6 +182,7 @@
                         title: it.title,
                         desc: it.description,
                         source: it.siteName || '',
+                        categoryBadge: it.isOfficial ? { label: '✅ 공식 사이트', tone: 'official' } : null,
                         date: it.date || '',
                         thumbnail: it.thumbnail || null,
                         images: pickImages(it.link, it.images, it.thumbnail),
@@ -365,6 +366,7 @@
                     R.renderListItems(sec, rows, query, (it) => ({
                         title: it.title,
                         desc: it.description,
+                        categoryBadge: it.isOfficial ? { label: '✅ 공식 사이트', tone: 'official' } : null,
                         url: it.link,
                         external: true,
                         clippable: true,

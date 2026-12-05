@@ -232,7 +232,10 @@
             title: it.title,
             desc: it.description,
             source: it.siteName || '',
-            categoryBadge: { label: it.link && it.link.includes('namu.wiki') ? '🌳 나무위키' : '🌐 웹문서', tone: 'web' },
+            isOfficial: Boolean(it.isOfficial),
+            categoryBadge: it.isOfficial
+                ? { label: '✅ 공식 사이트', tone: 'official' }
+                : { label: it.link && it.link.includes('namu.wiki') ? '🌳 나무위키' : '🌐 웹문서', tone: 'web' },
             date: it.date || '',
             thumbnail: it.thumbnail || null,
             images: pickImages(it.link, it.images, it.thumbnail),
@@ -278,7 +281,10 @@
             group: 'web',
             title: it.title,
             desc: it.description,
-            categoryBadge: { label: '🔎 구글 웹', tone: 'web' },
+            isOfficial: Boolean(it.isOfficial),
+            categoryBadge: it.isOfficial
+                ? { label: '✅ 공식 사이트', tone: 'official' }
+                : { label: '🔎 구글 웹', tone: 'web' },
             url: it.link,
             external: true,
             clippable: true,
@@ -302,7 +308,14 @@
             return true;
         };
 
-        // 0순위: 사용자가 직접 보관한 내 서버 스크랩 상위 2건 우선 노출
+        // 최우선(0순위): 검색어와 일치하는 공식 사이트가 있으면 검색결과 제일 위에 노출
+        const officialItem = pools.webPool.find((it) => it && it.isOfficial)
+            || pools.googlePool.find((it) => it && it.isOfficial);
+        if (officialItem) {
+            pushUnique(officialItem);
+        }
+
+        // 1순위: 사용자가 직접 보관한 내 서버 스크랩 상위 2건 우선 노출
         pools.savedPool.slice(0, 2).forEach(pushUnique);
 
         const queues = [

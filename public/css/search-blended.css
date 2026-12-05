@@ -103,6 +103,13 @@
     border-color: #99f6e4;
 }
 
+.jg-cat-pill.is-official {
+    background: #ecfdf5;
+    color: #065f46;
+    border-color: #6ee7b7;
+    font-weight: 700;
+}
+
 /* 3. 카드 하단 액션 푸터 & 내 서버 보관(📌) 토글 버튼 */
 .jg-result-footer {
     display: flex;

@@ -36,6 +36,7 @@ const {
     emptyDaumBucket
 } = require('./daumSearch.service');
 const { enrichSearchItemsWithMeta } = require('./webBotScheduler.service');
+const { promoteOfficialSite } = require('./officialSiteRanker.service');
 
 const TAB_PAGE_SIZE = 15;
 const MAX_NAVER_PAGE = 67;
@@ -347,7 +348,15 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1) {
         tasks.extras
     ]);
 
-    const mergedWeb = mergeDedupedDocuments(naverWeb.items, daumWeb.items, mode === 'web' ? TAB_PAGE_SIZE : 5);
+    const webDisplayLimit = mode === 'web' ? TAB_PAGE_SIZE : 5;
+    const rawMergedWeb = mergeDedupedDocuments(naverWeb.items, daumWeb.items, mode === 'web' ? TAB_PAGE_SIZE : 10);
+    const rankedWeb = page === 1
+        ? promoteOfficialSite(q, rawMergedWeb, { primaryItems: naverWeb.items, secondaryItems: daumWeb.items })
+        : rawMergedWeb;
+    const mergedWeb = rankedWeb.slice(0, webDisplayLimit);
+    if (page === 1 && Array.isArray(google?.items) && google.items.length > 0) {
+        google.items = promoteOfficialSite(q, google.items);
+    }
     const daumBlogCafe = mergeDedupedDocuments(daumBlog.items, daumCafe.items, mode === 'blog' ? TAB_PAGE_SIZE : 6);
     const mergedBlog = mergeDedupedDocuments(naverBlog.items, daumBlogCafe, mode === 'blog' ? TAB_PAGE_SIZE : 6);
 
