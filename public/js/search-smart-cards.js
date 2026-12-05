@@ -538,6 +538,30 @@
             }
         }
 
+        const cardLinks = Array.isArray(cardData.links)
+            ? cardData.links.filter((lk) => lk && safeHref(lk.url) !== '#')
+            : [];
+        if (cardLinks.length > 0) {
+            const linkBar = makeEl('div', 'jg-sc-know-links');
+            cardLinks.slice(0, 3).forEach((lk) => {
+                const isOfficial = lk.kind === 'official';
+                const a = makeEl('a', isOfficial ? 'jg-sc-know-link is-official' : 'jg-sc-know-link');
+                a.href = safeHref(lk.url);
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                const icon = isOfficial ? '🌐' : (lk.kind === 'wiki' ? '📖' : (lk.kind === 'encyc' ? '📘' : '🔗'));
+                const labelText = isOfficial ? '공식 사이트 바로가기' : (lk.label || '관련 사이트');
+                a.appendChild(makeEl('span', 'jg-sc-know-link-label', `${icon} ${labelText}`));
+                if (isOfficial && lk.domain) {
+                    a.appendChild(makeEl('span', 'jg-sc-know-link-domain', lk.domain));
+                }
+                a.appendChild(makeEl('span', 'jg-sc-know-link-arrow', '↗'));
+                if (lk.title) a.title = lk.title;
+                linkBar.appendChild(a);
+            });
+            card.appendChild(linkBar);
+        }
+
         if (cardData.caution) {
             card.appendChild(makeEl('div', 'jg-sc-know-caution', cardData.caution));
         }

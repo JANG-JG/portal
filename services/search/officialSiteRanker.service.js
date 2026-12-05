@@ -238,6 +238,11 @@ function scoreOfficialSiteCandidate(item, core, crossHostSet, originalIndex) {
         relevanceScore += 18;
     }
 
+    // (c) 플랫폼 자체 별칭 일치 (예: "네이버" -> naver.com, "유튜브" -> youtube.com)
+    if (isPlatformSelfQuery(cleanHost, core.compact)) {
+        relevanceScore = Math.max(relevanceScore, 50);
+    }
+
     // 관련성이 전혀 없으면 즉시 탈락
     if (relevanceScore < 18) return 0;
 

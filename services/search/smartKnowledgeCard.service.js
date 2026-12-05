@@ -11,6 +11,7 @@ const { getCachedSearchContext, buildPublicContextText, resolveGeminiKey, maskSe
 const { searchExternal, isEngineEnabled, incrementUsage } = require('./externalSearch.service');
 const { OLLAMA_HOST, getBalancedModel, getChatModel } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
+const { collectCardImages, collectCardLinks } = require('./smartKnowledgeAssets.service');
 
 const ipv4HttpsAgent = new https.Agent({ family: 4 });
 const MAX_MEM_CACHE_ITEMS = 80;
@@ -159,47 +160,6 @@ function detectKnowledgeCategory(query, external) {
     return null;
 }
 
-function isSafeHttpUrl(url) {
-    return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
-}
-
-function collectCardImages(external, maxRelated = 4) {
-    const seen = new Set();
-    const list = [];
-    const pushImg = (thumb, full, alt = '', link = '') => {
-        const t = isSafeHttpUrl(thumb) ? thumb.trim() : '';
-        const f = isSafeHttpUrl(full) ? full.trim() : t;
-        const key = (t || f).split('?')[0];
-        if (!t || !key || seen.has(key)) return;
-        seen.add(key);
-        list.push({
-            thumb: t,
-            full: f,
-            alt: String(alt || '').trim().slice(0, 60),
-            link: isSafeHttpUrl(link) ? link.trim() : ''
-        });
-    };
-
-    if (external?.wikipedia?.thumbnail) {
-        pushImg(external.wikipedia.thumbnail, external.wikipedia.thumbnail, external.wikipedia.title, external.wikipedia.url);
-    }
-    (external?.naver?.encyc || []).forEach((e) => {
-        if (e?.thumbnail) pushImg(e.thumbnail, e.thumbnail, e.title, e.link);
-    });
-    (external?.images?.items || []).forEach((img) => {
-        if (img?.thumbnail || img?.imageUrl) {
-            pushImg(img.thumbnail || img.imageUrl, img.imageUrl || img.thumbnail, img.title, img.docUrl);
-        }
-    });
-    [...(external?.naver?.web || []), ...(external?.naver?.blog || [])].forEach((doc) => {
-        if (doc?.thumbnail) pushImg(doc.thumbnail, doc.thumbnail, doc.title, doc.link);
-    });
-
-    const primary = list[0]?.thumb || null;
-    const related = list.slice(1, 1 + maxRelated);
-    return { thumbnail: primary, images: related };
-}
-
 function buildKnowledgePrompt(query, category, contextText) {
     const meta = CATEGORY_META[category] || CATEGORY_META.concept;
     const systemPrompt = [
@@ -267,6 +227,7 @@ function sanitizeCardPayload(parsed, query, category, mediaAssets, modelLabel) {
 
     const thumbnail = typeof mediaAssets === 'string' ? mediaAssets : (mediaAssets?.thumbnail || null);
     const images = Array.isArray(mediaAssets?.images) ? mediaAssets.images.slice(0, 4) : [];
+    const links = Array.isArray(mediaAssets?.links) ? mediaAssets.links.slice(0, 3) : [];
 
     return {
         category,
@@ -279,6 +240,7 @@ function sanitizeCardPayload(parsed, query, category, mediaAssets, modelLabel) {
         bullets,
         thumbnail,
         images,
+        links,
         caution: category === 'medicine'
             ? '※ 이 정보는 검색 자료를 정리한 참고용이며, 정확한 진단·복용은 의사·약사와 상담하세요.'
             : null,
@@ -389,29 +351,36 @@ async function generateKnowledgeCard(user, rawQuery, options = {}) {
     const allowRefresh = wantsRefresh && (now - lastRefresh >= REFRESH_COOLDOWN_MS);
 
     const userId = user?.username || 'admin';
-    const enrichCachedCardImages = (card) => {
-        if (!card || (card.thumbnail && Array.isArray(card.images) && card.images.length > 0)) return card;
+    const enrichCachedCardAssets = (card) => {
+        if (!card) return card;
+        const needsImages = !(card.thumbnail && Array.isArray(card.images) && card.images.length > 0);
+        const needsLinks = !(Array.isArray(card.links) && card.links.length > 0);
+        if (!needsImages && !needsLinks) return card;
         const cachedCtx = getCachedSearchContext(userId, q);
         if (!cachedCtx?.external) return card;
-        const assets = collectCardImages(cachedCtx.external, 4);
-        if (!assets.thumbnail && assets.images.length === 0) return card;
+        const assets = needsImages ? collectCardImages(cachedCtx.external, 4) : null;
+        const links = needsLinks ? collectCardLinks(q, cachedCtx.external) : card.links;
+        const hasNewImages = assets && (assets.thumbnail || assets.images.length > 0);
+        const hasNewLinks = needsLinks && Array.isArray(links) && links.length > 0;
+        if (!hasNewImages && !hasNewLinks) return card;
         return {
             ...card,
-            thumbnail: card.thumbnail || assets.thumbnail,
-            images: Array.isArray(card.images) && card.images.length > 0 ? card.images : assets.images
+            thumbnail: card.thumbnail || assets?.thumbnail || null,
+            images: Array.isArray(card.images) && card.images.length > 0 ? card.images : (assets?.images || []),
+            links: Array.isArray(card.links) && card.links.length > 0 ? card.links : links
         };
     };
 
     if (!allowRefresh) {
         const memHit = knowledgeCache.get(cacheKey);
         if (memHit && memHit.expiresAt > now) {
-            const enriched = enrichCachedCardImages(memHit.card);
+            const enriched = enrichCachedCardAssets(memHit.card);
             memHit.card = enriched;
             return { eligible: true, cached: true, updatedAt: memHit.updatedAt, card: enriched };
         }
         const dbHit = await loadCardFromDb(cacheKey);
         if (dbHit) {
-            const enriched = enrichCachedCardImages(dbHit.card);
+            const enriched = enrichCachedCardAssets(dbHit.card);
             setBoundedCache(cacheKey, { expiresAt: dbHit.expiresAt, updatedAt: dbHit.updatedAt, card: enriched });
             return { eligible: true, cached: true, updatedAt: dbHit.updatedAt, card: enriched };
         }
@@ -439,7 +408,10 @@ async function generateKnowledgeCard(user, rawQuery, options = {}) {
     const contextText = maskSensitiveInfo(buildPublicContextText(null, external, 2000));
     if (!contextText || contextText.length < 35) return { eligible: false };
 
-    const mediaAssets = collectCardImages(external, 4);
+    const mediaAssets = {
+        ...collectCardImages(external, 4),
+        links: collectCardLinks(q, external)
+    };
     const { systemPrompt, userPrompt } = buildKnowledgePrompt(q, category, contextText);
     const startMs = Date.now();
     const ttlMs = getCategoryTtlMs(category);
