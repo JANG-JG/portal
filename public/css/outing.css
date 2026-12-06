@@ -89,13 +89,23 @@ body {
 
 .outing-view-switch {
     display: inline-flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
     background: #f1f5f9;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
     padding: 2px;
+    scrollbar-width: none;
+}
+
+.outing-view-switch::-webkit-scrollbar {
+    display: none;
 }
 
 .outing-switch-btn {
+    position: relative;
+    flex: none;
     border: none;
     background: transparent;
     color: #475569;
@@ -104,12 +114,20 @@ body {
     padding: 6px 12px;
     border-radius: 8px;
     cursor: pointer;
+    white-space: nowrap;
 }
 
+.outing-switch-btn[aria-selected="true"],
 .outing-switch-btn.is-active {
     background: #ffffff;
     color: #0f172a;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.outing-switch-btn[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 8px 2px;
+    border-block-end: 2px solid #0f172a;
 }
 
 /* 빠른 AI 등록 바 */
@@ -920,4 +938,368 @@ dialog.outing-dialog::backdrop {
     flex-wrap: wrap;
     gap: 5px;
 }
+
+/* ==========================================
+   3단계: 당일치기 · 1박 2일 여행 코스 & 준비물
+   ========================================== */
+.outing-trip-section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.outing-trip-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+}
+
+.outing-trip-heading {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.outing-trip-sub {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: #64748b;
+}
+
+.outing-trip-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 14px;
+}
+
+.outing-trip-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    cursor: pointer;
+    min-width: 0;
+}
+
+.outing-trip-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.outing-badge-done {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+
+.outing-trip-card-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+    word-break: keep-all;
+}
+
+.outing-trip-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: #475569;
+}
+
+.outing-trip-card-summary {
+    margin: 0;
+    font-size: 13px;
+    color: #334155;
+    line-height: 1.48;
+}
+
+.outing-trip-progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.outing-trip-progress-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: #475569;
+}
+
+.outing-progress-track {
+    width: 100%;
+    height: 7px;
+    background: #f1f5f9;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.outing-progress-fill {
+    height: 100%;
+    background: #0f172a;
+    border-radius: 999px;
+    transition: width 0.2s ease;
+}
+
+.outing-trip-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 140px;
+    overflow-y: auto;
+    padding: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.outing-trip-preview {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.outing-trip-preview-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12.5px;
+    color: #0f172a;
+}
+
+.outing-trip-preview-sum,
+.outing-trip-preview-weather {
+    margin: 0;
+    font-size: 12.5px;
+    color: #475569;
+}
+
+.outing-trip-preview-list {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    font-size: 12.5px;
+    color: #334155;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.outing-trip-detail-meta {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px;
+}
+
+.outing-trip-detail-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.outing-timeline-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.outing-day-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.outing-day-label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0f172a;
+    padding: 4px 10px;
+    background: #f1f5f9;
+    border-radius: 8px;
+    align-self: flex-start;
+}
+
+.outing-timeline-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.outing-timeline-time {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0f172a;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 3px 7px;
+    flex-shrink: 0;
+}
+
+.outing-timeline-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.outing-timeline-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 13.5px;
+    color: #0f172a;
+}
+
+.outing-timeline-memo {
+    font-size: 12px;
+    color: #475569;
+}
+
+.outing-timeline-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: #64748b;
+}
+
+.outing-checklist-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.outing-checklist-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.outing-check-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.outing-check-cat {
+    font-size: 12px;
+    font-weight: 700;
+    color: #475569;
+}
+
+.outing-check-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.outing-check-row.is-checked {
+    background: #f8fafc;
+    color: #94a3b8;
+}
+
+.outing-check-row.is-checked .outing-check-label span {
+    text-decoration: line-through;
+}
+
+.outing-check-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    flex: 1;
+    min-width: 0;
+}
+
+.outing-check-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.outing-icon-del {
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #64748b;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+.outing-inline-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #f1f5f9;
+}
+
+/* Modern Web Guidance (validate-input-after-interaction): 상호작용 후 오류 표시 */
+.outing-field-error {
+    display: none;
+    color: #dc2626;
+    font-size: 12px;
+    margin-top: 2px;
+}
+
+.outing-input:user-invalid {
+    border-color: #dc2626;
+    background-color: #fef2f2;
+}
+
+.outing-input:user-invalid + .outing-field-error {
+    display: block;
+}
+
+@media (max-width: 480px) {
+    .outing-trip-bar .outing-btn {
+        width: 100%;
+    }
+    .outing-trip-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 

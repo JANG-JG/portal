@@ -35,9 +35,10 @@
                         <span class="outing-stat-pill">다녀온 곳 <strong id="statVisited">0</strong></span>
                     </div>
                     <button type="button" id="btnAlbumSync" class="outing-btn outing-btn-secondary outing-album-btn">📸 사진첩 회고</button>
-                    <div class="outing-view-switch" role="group" aria-label="보기 전환">
-                        <button type="button" id="btnViewCards" class="outing-switch-btn is-active">카드</button>
-                        <button type="button" id="btnViewMap" class="outing-switch-btn">지도</button>
+                    <div class="outing-view-switch" role="tablist" aria-label="보기 전환">
+                        <button type="button" id="btnViewCards" role="tab" aria-selected="true" class="outing-switch-btn is-active">카드</button>
+                        <button type="button" id="btnViewMap" role="tab" aria-selected="false" class="outing-switch-btn">지도</button>
+                        <button type="button" id="btnViewTrips" role="tab" aria-selected="false" class="outing-switch-btn">🧳 여행 코스</button>
                     </div>
                 </div>
             </div>
@@ -105,13 +106,25 @@
         </section>
 
         <!-- 지도 뷰 (토글 시 표시) -->
-        <section id="mapViewSection" class="outing-map-section" hidden>
+        <section id="mapViewSection" class="outing-map-section" role="tabpanel" aria-labelledby="btnViewMap" hidden>
             <div id="outingMapCanvas" class="outing-map-canvas" aria-label="우리 가족 장소 지도"></div>
             <p id="mapCoordNotice" class="outing-map-notice"></p>
         </section>
 
         <!-- 카드 목록 뷰 -->
-        <section id="cardViewSection" class="outing-grid" aria-live="polite"></section>
+        <section id="cardViewSection" class="outing-grid" role="tabpanel" aria-labelledby="btnViewCards" aria-live="polite"></section>
+
+        <!-- 여행 코스 & 준비물 뷰 (3단계) -->
+        <section id="tripViewSection" class="outing-trip-section" role="tabpanel" aria-labelledby="btnViewTrips" hidden>
+            <div class="outing-trip-bar">
+                <div>
+                    <h2 class="outing-trip-heading">🧳 우리 가족 여행 코스 &amp; 준비물</h2>
+                    <p class="outing-trip-sub">저장해 둔 장소와 기상청 예보를 바탕으로 당일치기·1박 2일 타임라인을 자동으로 짜드려요.</p>
+                </div>
+                <button type="button" id="btnOpenTripCreate" class="outing-btn outing-btn-primary">✨ 새 여행 코스 만들기</button>
+            </div>
+            <div id="tripListGrid" class="outing-trip-grid" aria-live="polite"></div>
+        </section>
 
         <!-- 빈 상태 -->
         <section id="emptyStateSection" class="outing-empty" hidden>
@@ -297,6 +310,113 @@
         </div>
     </dialog>
 
+    <!-- 새 여행 코스 만들기 모달 (3단계) -->
+    <dialog id="tripCreateDialog" class="outing-dialog" closedby="any" aria-labelledby="tripCreateDialogTitle">
+        <div class="outing-dialog-head">
+            <h2 id="tripCreateDialogTitle" class="outing-dialog-title">✨ 새 여행 코스 만들기</h2>
+            <button type="button" class="outing-dialog-close" data-close-dialog="tripCreateDialog" aria-label="닫기">✕</button>
+        </div>
+        <form id="tripCreateForm" class="outing-dialog-body" novalidate>
+            <div class="outing-field">
+                <label for="tripTitle">여행 제목 *</label>
+                <input type="text" id="tripTitle" class="outing-input" required maxlength="80" data-error="tripTitleError" placeholder="예: 공주·부여 1박 2일 가족 나들이">
+                <div id="tripTitleError" class="outing-field-error"><span role="img" aria-label="오류">⚠️</span> 여행 제목을 입력해주세요.</div>
+            </div>
+            <div class="outing-field-row">
+                <div class="outing-field">
+                    <label for="tripType">일정 유형</label>
+                    <select id="tripType" class="outing-select">
+                        <option value="당일치기">당일치기</option>
+                        <option value="1박 2일">1박 2일</option>
+                        <option value="2박 3일">2박 3일</option>
+                    </select>
+                </div>
+                <div class="outing-field">
+                    <label for="tripRegion">여행 지역</label>
+                    <input type="text" id="tripRegion" class="outing-input" maxlength="50" placeholder="예: 충남 공주 · 부여">
+                </div>
+            </div>
+            <div class="outing-field-row">
+                <div class="outing-field">
+                    <label for="tripStartDate">출발일 *</label>
+                    <input type="date" id="tripStartDate" class="outing-input" required data-error="tripStartError">
+                    <div id="tripStartError" class="outing-field-error"><span role="img" aria-label="오류">⚠️</span> 출발일을 선택해주세요.</div>
+                </div>
+                <div class="outing-field">
+                    <label for="tripEndDate">종료일 *</label>
+                    <input type="date" id="tripEndDate" class="outing-input" required data-error="tripEndError">
+                    <div id="tripEndError" class="outing-field-error"><span role="img" aria-label="오류">⚠️</span> 출발일 이후의 종료일을 선택해주세요.</div>
+                </div>
+            </div>
+            <label class="outing-checkbox-row">
+                <input type="checkbox" id="tripHasKids" checked>
+                <span>👶 아이 동반 일정 (아이 준비물·여유 동선 자동 반영)</span>
+            </label>
+            <div class="outing-field">
+                <label>포함할 우리 가족 장소 선택 (선택 사항)</label>
+                <div id="tripPlacePicker" class="outing-trip-picker"></div>
+            </div>
+            <button type="button" id="btnGenerateTripDraft" class="outing-btn outing-btn-secondary outing-btn-full">✨ AI 코스·준비물 자동 생성</button>
+            <div id="tripDraftPreview" class="outing-trip-preview" hidden></div>
+            <button type="submit" id="btnSaveTrip" class="outing-btn outing-btn-primary outing-btn-full">여행 코스 저장</button>
+        </form>
+    </dialog>
+
+    <!-- 여행 코스 상세 (타임라인 + 준비물 체크리스트) 모달 -->
+    <dialog id="tripDetailDialog" class="outing-dialog" closedby="any" aria-labelledby="tripDetailTitle">
+        <div class="outing-dialog-head">
+            <h2 id="tripDetailTitle" class="outing-dialog-title">여행 코스 상세</h2>
+            <button type="button" class="outing-dialog-close" data-close-dialog="tripDetailDialog" aria-label="닫기">✕</button>
+        </div>
+        <div class="outing-dialog-body">
+            <div id="tripDetailMeta" class="outing-trip-detail-meta"></div>
+            <div class="outing-trip-detail-actions">
+                <button type="button" id="btnSyncTripCalendar" class="outing-btn outing-btn-primary" style="flex:1;">📅 가족 캘린더에 등록</button>
+                <button type="button" id="btnDeleteTrip" class="outing-btn outing-btn-danger" hidden>삭제</button>
+            </div>
+
+            <section class="outing-subpanel">
+                <h3 class="outing-subpanel-title">🗓️ 일차별 타임라인</h3>
+                <div id="tripTimelineList" class="outing-timeline-list"></div>
+                <form id="tripItemAddForm" class="outing-inline-form">
+                    <div class="outing-field-row">
+                        <select id="newItemDay" class="outing-select" aria-label="일차">
+                            <option value="1">1일차</option>
+                            <option value="2">2일차</option>
+                            <option value="3">3일차</option>
+                        </select>
+                        <input type="time" id="newItemTime" class="outing-input" value="12:00" aria-label="시간">
+                    </div>
+                    <div class="outing-field-row">
+                        <input type="text" id="newItemTitle" class="outing-input" maxlength="80" placeholder="일정 또는 장소명 입력" required>
+                        <input type="number" id="newItemCost" class="outing-input" min="0" step="1000" placeholder="예상 경비(원)">
+                    </div>
+                    <button type="submit" class="outing-btn outing-btn-secondary outing-btn-full">+ 타임라인 항목 추가</button>
+                </form>
+            </section>
+
+            <section class="outing-subpanel">
+                <div class="outing-checklist-head">
+                    <h3 class="outing-subpanel-title" style="margin:0;">🎒 준비물 체크리스트</h3>
+                    <span id="tripChecklistProgress" class="outing-stat-pill">0 / 0 완료</span>
+                </div>
+                <div id="tripChecklistBody" class="outing-checklist-body"></div>
+                <form id="tripCheckAddForm" class="outing-inline-form">
+                    <div class="outing-field-row">
+                        <select id="newCheckCat" class="outing-select" aria-label="준비물 분류">
+                            <option value="필수">필수</option>
+                            <option value="아이">아이</option>
+                            <option value="날씨·계절">날씨·계절</option>
+                            <option value="숙소·차량">숙소·차량</option>
+                        </select>
+                        <input type="text" id="newCheckName" class="outing-input" maxlength="60" placeholder="추가할 준비물 입력" required>
+                    </div>
+                    <button type="submit" class="outing-btn outing-btn-secondary outing-btn-full">+ 준비물 추가</button>
+                </form>
+            </section>
+        </div>
+    </dialog>
+
     <!-- 토스트 알림 -->
     <div id="outingToast" class="outing-toast" role="status" aria-live="polite" hidden></div>
 
@@ -304,6 +424,7 @@
     <script src="/js/outing-map.js" defer></script>
     <script src="/js/outing.js" defer></script>
     <script src="/js/outing-phase2.js" defer></script>
+    <script src="/js/outing-trips.js" defer></script>
     <script src="/api/jg-ui" defer></script>
 </body>
 </html>

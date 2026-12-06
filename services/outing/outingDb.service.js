@@ -126,10 +126,63 @@ outingDb.serialize(() => {
     outingDb.run(`INSERT OR IGNORE INTO outing_settings (key, value) VALUES ('weekly_recommend_day', '5')`);
     outingDb.run(`INSERT OR IGNORE INTO outing_settings (key, value) VALUES ('weekly_recommend_time', '18:00')`);
 
+    // 7. 당일치기·1박 2일 가족 여행 코스 마스터
+    outingDb.run(`
+        CREATE TABLE IF NOT EXISTS outing_trips (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            trip_type TEXT NOT NULL DEFAULT '당일치기',
+            start_date TEXT NOT NULL,
+            end_date TEXT NOT NULL,
+            region TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'planning',
+            budget_estimated INTEGER DEFAULT 0,
+            ai_summary TEXT DEFAULT '',
+            ai_mode TEXT NOT NULL DEFAULT 'fallback',
+            calendar_synced INTEGER DEFAULT 0,
+            created_by TEXT NOT NULL,
+            created_at DATETIME DEFAULT (datetime('now', 'localtime')),
+            updated_at DATETIME DEFAULT (datetime('now', 'localtime'))
+        )
+    `);
+
+    // 8. 여행 일차별 타임라인 항목
+    outingDb.run(`
+        CREATE TABLE IF NOT EXISTS outing_trip_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            trip_id INTEGER NOT NULL,
+            day_no INTEGER NOT NULL DEFAULT 1,
+            time_slot TEXT DEFAULT '10:00',
+            title TEXT NOT NULL,
+            place_id INTEGER DEFAULT NULL,
+            category TEXT DEFAULT '나들이',
+            memo TEXT DEFAULT '',
+            estimated_cost INTEGER DEFAULT 0,
+            sort_order INTEGER DEFAULT 0,
+            FOREIGN KEY (trip_id) REFERENCES outing_trips(id) ON DELETE CASCADE
+        )
+    `);
+
+    // 9. 여행 준비물 체크리스트
+    outingDb.run(`
+        CREATE TABLE IF NOT EXISTS outing_trip_checklist (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            trip_id INTEGER NOT NULL,
+            category TEXT NOT NULL DEFAULT '필수',
+            item_name TEXT NOT NULL,
+            is_checked INTEGER DEFAULT 0,
+            assignee TEXT DEFAULT '',
+            sort_order INTEGER DEFAULT 0,
+            FOREIGN KEY (trip_id) REFERENCES outing_trips(id) ON DELETE CASCADE
+        )
+    `);
+
     outingDb.run('CREATE INDEX IF NOT EXISTS idx_outing_places_status ON outing_places(status)');
     outingDb.run('CREATE INDEX IF NOT EXISTS idx_outing_places_category ON outing_places(category)');
     outingDb.run('CREATE INDEX IF NOT EXISTS idx_outing_votes_place ON outing_votes(place_id)');
     outingDb.run('CREATE INDEX IF NOT EXISTS idx_outing_visits_place ON outing_visits(place_id)');
+    outingDb.run('CREATE INDEX IF NOT EXISTS idx_outing_trip_items_trip ON outing_trip_items(trip_id)');
+    outingDb.run('CREATE INDEX IF NOT EXISTS idx_outing_trip_checklist_trip ON outing_trip_checklist(trip_id)');
 });
 
 function dbRun(sql, params = []) {

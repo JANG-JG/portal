@@ -373,13 +373,53 @@
 
     function setView(nextView) {
         state.view = nextView;
+        const isCards = nextView === 'cards';
         const isMap = nextView === 'map';
-        document.getElementById('btnViewCards').classList.toggle('is-active', !isMap);
-        document.getElementById('btnViewMap').classList.toggle('is-active', isMap);
-        document.getElementById('mapViewSection').hidden = !isMap;
-        document.getElementById('cardViewSection').style.display = isMap ? 'none' : '';
+        const isTrips = nextView === 'trips';
+
+        const tabMap = [
+            ['btnViewCards', isCards],
+            ['btnViewMap', isMap],
+            ['btnViewTrips', isTrips]
+        ];
+        tabMap.forEach(([id, active]) => {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+
+        const cardSec = document.getElementById('cardViewSection');
+        const mapSec = document.getElementById('mapViewSection');
+        const tripSec = document.getElementById('tripViewSection');
+        const filterBar = document.querySelector('.outing-filter-bar');
+        const emptySec = document.getElementById('emptyStateSection');
+
+        if (cardSec) {
+            cardSec.hidden = !isCards;
+            cardSec.style.display = isCards ? '' : 'none';
+        }
+        if (mapSec) {
+            mapSec.hidden = !isMap;
+            mapSec.style.display = isMap ? '' : 'none';
+        }
+        if (tripSec) {
+            tripSec.hidden = !isTrips;
+            tripSec.style.display = isTrips ? '' : 'none';
+        }
+        if (filterBar) {
+            filterBar.hidden = isTrips;
+            filterBar.style.display = isTrips ? 'none' : '';
+        }
+        if (emptySec && !isCards) {
+            emptySec.hidden = true;
+        }
+
         if (isMap && window.OutingMap) {
             window.OutingMap.render(state.places, state.kakaoJsKey);
+        }
+        if (isTrips && window.OutingTrips) {
+            window.OutingTrips.onEnterView();
         }
     }
 
@@ -406,6 +446,8 @@
 
         document.getElementById('btnViewCards').addEventListener('click', () => setView('cards'));
         document.getElementById('btnViewMap').addEventListener('click', () => setView('map'));
+        const btnTrips = document.getElementById('btnViewTrips');
+        if (btnTrips) btnTrips.addEventListener('click', () => setView('trips'));
 
         let searchTimer = null;
         document.getElementById('searchInput').addEventListener('input', (e) => {
@@ -536,6 +578,7 @@
 
     window.OutingApp = {
         reloadPlaces: loadPlaces,
+        getPlaces: () => state.places,
         showToast,
         escapeHtml,
         apiFetch
