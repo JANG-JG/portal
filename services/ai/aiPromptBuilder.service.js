@@ -168,7 +168,10 @@ function formatToolDataToContext(toolName, data) {
         case 'get_system_status': {
             text += `▶ 주서버(노트9): 온라인\n`;
             text += `- CPU 사용률: ${data.cpuPercent || 0}%\n`;
-            text += `- 메모리 점유율: ${data.memoryPercent || 0}% (${data.memoryUsedMb}MB / ${data.memoryTotalMb}MB)\n`;
+            const memDetail = (data.memoryUsed && data.memoryTotal)
+                ? ` (${data.memoryUsed} / ${data.memoryTotal})`
+                : ((data.memoryUsedMb && data.memoryTotalMb) ? ` (${data.memoryUsedMb}MB / ${data.memoryTotalMb}MB)` : '');
+            text += `- 메모리 점유율: ${data.memoryPercent || 0}%${memDetail}\n`;
             if (data.diskPercent) {
                 const diskDetail = (data.diskUsed && data.diskTotal) ? ` (${data.diskUsed} / ${data.diskTotal})` : '';
                 text += `- 디스크 사용량: ${data.diskPercent}${diskDetail}\n`;

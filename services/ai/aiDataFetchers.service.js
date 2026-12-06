@@ -222,9 +222,9 @@ async function fetchSystemStatus(user) {
         return {
             available: true,
             cpuPercent: cpu,
-            memoryPercent: mem.usagePercent,
-            memoryUsedMb: mem.usedMb,
-            memoryTotalMb: mem.totalMb,
+            memoryPercent: mem.percentNum ?? mem.usagePercent ?? 0,
+            memoryUsed: mem.used || null,
+            memoryTotal: mem.total || null,
             diskPercent: disk ? disk.percent : null,
             diskUsed: disk ? disk.used : null,
             diskTotal: disk ? disk.total : null,
