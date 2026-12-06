@@ -223,14 +223,16 @@ router.delete('/naver-subapi/:code', async (req, res) => {
 router.post('/clear-cache', async (req, res) => {
     const clearedExt = clearExternalCache();
     const clearedSuggest = clearExternalSuggestCache();
+    const { clearRelatedSearchCache } = require('../../services/search/relatedSearch.service');
+    const clearedRelated = clearRelatedSearchCache();
     const { clearMapWidgetCache } = require('../../services/search/kakaoMapWidget.service');
     const { clearRegionCompositeCache } = require('../../services/search/regionComposite.service');
     const { clearAiSummaryCache } = require('../../services/search/searchAiBriefing.service');
     const clearedMap = clearMapWidgetCache() + clearRegionCompositeCache();
     const clearedAi = clearAiSummaryCache();
     const clearedBot = await clearAllWebBotCaches().catch(() => 0);
-    const cleared = clearedExt + clearedSuggest + clearedMap + clearedAi + clearedBot;
-    res.json({ success: true, cleared, message: `검색·추천·지역·지도·AI·웹봇 캐시 ${cleared}건을 비웠습니다.` });
+    const cleared = clearedExt + clearedSuggest + clearedRelated + clearedMap + clearedAi + clearedBot;
+    res.json({ success: true, cleared, message: `검색·추천·연관·지역·지도·AI·웹봇 캐시 ${cleared}건을 비웠습니다.` });
 });
 
 module.exports = router;

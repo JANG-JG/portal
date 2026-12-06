@@ -156,6 +156,7 @@
         el('jgSearchTabs').style.display = 'none';
         el('jgSearchResultsSection').style.display = 'none';
         el('jgSearchHomeSection').style.display = 'block';
+        if (window.JGSearchRelated) window.JGSearchRelated.clear();
         document.title = 'JG 통합 검색';
         loadHomeData();
     }
@@ -365,6 +366,12 @@
 
         el('jgEmptyResults').style.display = shownCount === 0 ? 'block' : 'none';
         if (shownCount === 0) showEmpty(p.query);
+
+        if (window.JGSearchRelated && typeof window.JGSearchRelated.load === 'function') {
+            window.JGSearchRelated.load(p.query, tab, (nextQ) => {
+                runSearch(nextQ, state.tab, true, 1, { scrollTop: true });
+            });
+        }
     }
 
     let suggestHandle = null;

@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="/css/search-region.css">
     <link rel="stylesheet" href="/css/search-blended.css">
     <link rel="stylesheet" href="/css/search-smart-cards.css">
+    <link rel="stylesheet" href="/css/search-related.css">
     <script>
         (function() {
             try {
@@ -136,6 +137,7 @@
 
         <!-- 2. 검색 결과 화면 -->
         <section id="jgSearchResultsSection" class="jg-search-results" style="display:none;">
+            <div id="jgRelatedTopMount" class="jg-related-top-mount" style="display:none;" aria-label="연관 검색어"></div>
             <div class="jg-results-toolbar">
                 <div id="jgSearchStatusLine" class="jg-search-status-line"></div>
                 <button type="button" id="jgAiSummaryBtn" class="jg-ai-summary-btn">✨ AI 한눈에 요약</button>
@@ -149,6 +151,7 @@
             <div id="jgKnowledgeCardMount"></div>
             <div id="jgInternalResultsMount"></div>
             <div id="jgExternalResultsMount"></div>
+            <div id="jgRelatedBottomMount" class="jg-related-bottom-mount" style="display:none;" aria-label="함께 찾아보는 연관 검색어"></div>
             <div id="jgEmptyResults" class="jg-empty-box" style="display:none;">
                 <div class="jg-empty-icon">🔎</div>
                 <p id="jgEmptyResultsText">검색 결과가 없습니다.</p>
@@ -166,6 +169,7 @@
     <script src="/js/search-external-renderers.js"></script>
     <script src="/js/search-blended-view.js"></script>
     <script src="/js/search-suggest.js"></script>
+    <script src="/js/search-related.js"></script>
     <script src="/js/search-page.js"></script>
     <script src="/api/jg-ui" defer></script>
 </body>

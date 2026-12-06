@@ -417,6 +417,20 @@ router.get('/suggest', authenticateToken, async (req, res) => {
     }
 });
 
+router.get('/related', authenticateToken, async (req, res) => {
+    const q = (req.query.q || '').trim().slice(0, 80);
+    if (!q || q.length < 2) {
+        return res.json({ success: true, query: q, items: [] });
+    }
+    try {
+        const { getRelatedSearches } = require('../services/search/relatedSearch.service');
+        const items = await getRelatedSearches(req.user, q);
+        res.json({ success: true, query: q, items });
+    } catch (_) {
+        res.json({ success: true, query: q, items: [] });
+    }
+});
+
 router.post('/history', authenticateToken, async (req, res) => {
     const userId = req.user.username || 'admin';
     const q = (req.body?.query || '').trim().slice(0, 100);
