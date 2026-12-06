@@ -686,8 +686,9 @@ dialog.outing-dialog::backdrop {
 
 .outing-toast {
     position: fixed;
-    left: 50%;
-    bottom: 24px;
+    inset: auto auto calc(74px + env(safe-area-inset-bottom, 0px)) 50%;
+    margin: 0;
+    border: 0;
     transform: translateX(-50%);
     background: #0f172a;
     color: #ffffff;
@@ -697,6 +698,7 @@ dialog.outing-dialog::backdrop {
     font-weight: 600;
     z-index: 9999;
     box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+    width: max-content;
     max-width: calc(100vw - 32px);
     text-align: center;
 }

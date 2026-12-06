@@ -45,10 +45,27 @@
     function showToast(msg) {
         const el = document.getElementById('outingToast');
         if (!el) return;
-        el.textContent = msg;
+        const text = String(msg || '');
+        el.textContent = text;
         el.hidden = false;
+        if (typeof el.showPopover === 'function') {
+            try {
+                if (el.matches(':popover-open')) el.hidePopover();
+                el.showPopover();
+            } catch (_) { /* 구형/상태 예외 시 기본 표시 유지 */ }
+        }
+        if (typeof document.ariaNotify === 'function' && text) {
+            try { document.ariaNotify(text); } catch (_) { /* ignore */ }
+        }
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+        toastTimer = setTimeout(() => {
+            if (typeof el.hidePopover === 'function') {
+                try {
+                    if (el.matches(':popover-open')) el.hidePopover();
+                } catch (_) { /* ignore */ }
+            }
+            el.hidden = true;
+        }, 2600);
     }
 
     async function apiFetch(url, options = {}) {
