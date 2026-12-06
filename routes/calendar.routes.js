@@ -77,14 +77,42 @@ router.get('/events', authenticateToken, async (req, res) => {
     const hospitalPromise = new Promise((resolve) => {
         if (!hasBlood) return resolve();
         const hospQuery = isAdmin
-            ? "SELECT id, visit_date, prescription_days, next_visit_date, reservation_open_date, hospital_name, department, memo FROM hospital_visits"
-            : "SELECT id, visit_date, prescription_days, next_visit_date, reservation_open_date, hospital_name, department, memo FROM hospital_visits WHERE user_id = ?";
+            ? `SELECT hv.id, hv.visit_date, hv.prescription_days, hv.next_visit_date, hv.reservation_open_date, hv.hospital_name, hv.department, hv.memo,
+                      hv.linked_medication_id, m.med_name AS linked_med_name, m.remain_count AS linked_med_remain_count, m.weekday_times AS linked_med_weekday_times
+               FROM hospital_visits hv
+               LEFT JOIN health_medications m ON m.id = hv.linked_medication_id
+               ORDER BY hv.visit_date DESC, hv.id DESC`
+            : `SELECT hv.id, hv.visit_date, hv.prescription_days, hv.next_visit_date, hv.reservation_open_date, hv.hospital_name, hv.department, hv.memo,
+                      hv.linked_medication_id, m.med_name AS linked_med_name, m.remain_count AS linked_med_remain_count, m.weekday_times AS linked_med_weekday_times
+               FROM hospital_visits hv
+               LEFT JOIN health_medications m ON m.id = hv.linked_medication_id
+               WHERE hv.user_id = ?
+               ORDER BY hv.visit_date DESC, hv.id DESC`;
         const hospParams = isAdmin ? [] : [userId];
 
         db.all(hospQuery, hospParams, (err, rows) => {
             if (!err && rows) {
+                const latestVisitIdByMed = new Map();
+                rows.forEach(h => {
+                    if (h.linked_medication_id && !latestVisitIdByMed.has(h.linked_medication_id)) {
+                        latestVisitIdByMed.set(h.linked_medication_id, h.id);
+                    }
+                });
+                const todayKst = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 10);
+
                 rows.forEach(h => {
                     const hospName = h.hospital_name || '병원';
+                    const isLatestLinked = Boolean(h.linked_medication_id && latestVisitIdByMed.get(h.linked_medication_id) === h.id && h.linked_med_remain_count !== null && h.linked_med_remain_count !== undefined);
+                    let linkedRemDays = null;
+                    if (isLatestLinked) {
+                        let daily = 1;
+                        try {
+                            const t = JSON.parse(h.linked_med_weekday_times || '[]');
+                            if (Array.isArray(t) && t.length > 0) daily = t.length;
+                        } catch (_) {}
+                        linkedRemDays = Math.floor(Math.max(0, Number(h.linked_med_remain_count) || 0) / daily);
+                    }
+
                     if (h.next_visit_date) {
                         const nextDate = String(h.next_visit_date).trim().slice(0, 10);
                         events.push({
@@ -93,21 +121,41 @@ router.get('/events', authenticateToken, async (req, res) => {
                             date: nextDate,
                             type: 'hospital-next',
                             color: '#059669',
-                            memo: `${h.department || '외래'} 진료 예정일`
+                            memo: isLatestLinked
+                                ? `${h.department || '외래'} · ${h.linked_med_name || '연결 약'} 남은 ${linkedRemDays}일분 기준 자동 반영`
+                                : `${h.department || '외래'} 진료 예정일`
                         });
                     }
                     if (h.reservation_open_date) {
                         const resDate = String(h.reservation_open_date).trim().slice(0, 10);
+                        const resTime = String(h.reservation_open_date).trim().slice(11, 16);
                         events.push({
                             id: `hosp-res-${h.id}`,
-                            title: `🔔 ${hospName} 예약 오픈일`,
+                            title: `🔔 ${hospName} 예약 알림${resTime ? ` (${resTime})` : ''}`,
                             date: resDate,
                             type: 'hospital-res',
                             color: '#d97706',
-                            memo: '진료 예약 오픈 당일 빠른 신청 필요'
+                            memo: isLatestLinked
+                                ? `${h.linked_med_name || '연결 약'} 잔여량 기준 예약 알림일`
+                                : '진료 예약 오픈 당일 빠른 신청 필요'
                         });
                     }
-                    if (h.visit_date && h.prescription_days > 0) {
+                    if (isLatestLinked) {
+                        try {
+                            const [yy, mm, dd] = todayKst.split('-').map(Number);
+                            const dep = new Date(Date.UTC(yy, mm - 1, dd));
+                            dep.setUTCDate(dep.getUTCDate() + linkedRemDays);
+                            const expiryDateStr = dep.toISOString().slice(0, 10);
+                            events.push({
+                                id: `hosp-rx-${h.id}`,
+                                title: `💊 ${h.linked_med_name || '처방약'} 소진 예정`,
+                                date: expiryDateStr,
+                                type: 'hospital-rx',
+                                color: '#0284c7',
+                                memo: `${hospName} 연결 약 현재 잔여량 기준 (${linkedRemDays}일분 남음)`
+                            });
+                        } catch (e) {}
+                    } else if (h.visit_date && h.prescription_days > 0) {
                         try {
                             const vDate = new Date(h.visit_date);
                             vDate.setDate(vDate.getDate() + parseInt(h.prescription_days, 10));
