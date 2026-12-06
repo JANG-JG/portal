@@ -325,25 +325,31 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
             if (!ping.ok) throw new Error(`Ollama 상태 코드 ${ping.status}`);
 
             const model = getChatModel() || getBalancedModel();
-            const placeLines = mergedPlaces.length > 0
-                ? mergedPlaces.slice(0, 16).map((p) => {
-                    const tag = p.id ? `[가족저장 id:${p.id}]` : '[카카오실제장소]';
-                    const info = p.ai_summary || p.memo || '';
-                    return `- ${tag} ${p.name} (${p.category}${info ? `, ${info}` : ''}, 예상 ${p.estimated_cost || 0}원)`;
+            const pickByCat = (cat, limit) => mergedPlaces.filter((p) => p.category === cat).slice(0, limit);
+            const compactCandidates = [
+                ...places.slice(0, 4),
+                ...pickByCat('나들이', 3),
+                ...pickByCat('맛집', 3),
+                ...pickByCat('카페', 2),
+                ...(daysCount >= 2 ? pickByCat('숙소', 2) : [])
+            ].filter((p, idx, arr) => arr.findIndex((x) => x.name === p.name) === idx).slice(0, 10);
+
+            const placeLines = compactCandidates.length > 0
+                ? compactCandidates.map((p) => {
+                    const tag = p.id ? `[id:${p.id}]` : '[실제]';
+                    const info = String(p.ai_summary || p.memo || '').slice(0, 45);
+                    return `- ${tag} ${p.name} (${p.category}${info ? `, ${info}` : ''})`;
                 }).join('\n')
-                : '(저장/조회된 후보 없음 — 해당 지역의 실제 유명 가족 명소·식당·카페 이름으로 구체 제안)';
+                : '(해당 지역의 실제 유명 가족 명소·식당·카페 이름으로 구체 제안)';
 
             const prompt = [
-                '당신은 한국 가족(어린 아이 동반) 전담 여행 플래너입니다.',
-                '아래 조건과 실제 장소 후보를 활용해 시간순으로 알찬 여행 타임라인과 준비물 체크리스트를 JSON으로만 응답하세요.',
-                '중요 규칙: "현지 점심 식사", "근처 카페 휴식" 같은 막연한 표현 대신 실제 상호명·관광지명을 title에 넣고, memo에는 추천 메뉴·아이 동반 팁·주차/관람 포인트를 구체적으로 작성하세요.',
-                `제목: ${cleanTitle}`,
-                `유형: ${safeType} (${daysCount}일), 기간: ${startDate} ~ ${endDate}, 지역: ${cleanRegion || '미지정'}`,
-                `아이 동반: ${hasKids ? '예' : '아니오'}`,
+                '한국 가족(어린 아이 동반) 여행 플래너로서 아래 실제 후보를 활용해 시간순 여행 코스를 순수 JSON으로만 답하세요.',
+                '규칙: 막연한 표현 대신 실제 장소명을 title에 쓰고, memo에 추천 메뉴·아이 동반 팁·관람 포인트를 1줄로 구체 작성하세요.',
+                `제목: ${cleanTitle} / 유형: ${safeType}(${daysCount}일, ${startDate}~${endDate}) / 지역: ${cleanRegion || '미지정'} / 아이동반: ${hasKids ? '예' : '아니오'}`,
                 `기상청 예보: ${weather ? weather.summary : '예보 범위 외'}`,
-                `참고 실제 장소 후보:\n${placeLines}`,
-                '출력 JSON 스키마(필수):',
-                '{"summary":"한두 문장 한국어 요약","items":[{"day_no":1,"time_slot":"10:00","title":"실제 장소/활동명","place_id":null,"category":"나들이|맛집|카페|키즈|숙소|여행","memo":"추천 메뉴·아이 팁·관람 포인트","estimated_cost":0}],"checklist":[{"category":"필수|아이|날씨·계절|숙소·차량","item_name":"준비물명"}]}'
+                `실제 장소 후보:\n${placeLines}`,
+                'JSON 형식:',
+                '{"summary":"2문장 한국어 요약","items":[{"day_no":1,"time_slot":"10:00","title":"실제 장소명","place_id":null,"category":"나들이","memo":"추천 메뉴·아이 팁","estimated_cost":30000}]}'
             ].join('\n');
 
             const resp = await fetch(`${OLLAMA_HOST}/api/chat`, {
@@ -353,13 +359,13 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
                     model,
                     think: false,
                     stream: false,
-                    options: { temperature: 0.3, num_predict: 900 },
+                    options: { temperature: 0.3, num_predict: 650 },
                     messages: [
                         { role: 'system', content: '한국어 가족 여행 플래너입니다. 설명 없이 유효한 순수 JSON 객체만 출력하세요.' },
                         { role: 'user', content: prompt }
                     ]
                 }),
-                signal: AbortSignal.timeout(45000)
+                signal: AbortSignal.timeout(60000)
             });
 
             if (resp.ok) {
