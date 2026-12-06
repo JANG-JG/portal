@@ -26,12 +26,12 @@ const DEFAULT_AI_CONFIG = {
     chatNumCtx: 8192,
     balancedNumCtx: 8192,
     gemma4bNumCtx: 8192,
-    reasoningNumCtx: 4096,
+    reasoningNumCtx: 8192,
     // 화면 표시용 친화적 모델 라벨 (비어있으면 기본 한글 라벨 사용)
-    chatModelLabel: '⚡ 빠른 대화 (1B)',
+    chatModelLabel: '⚡ 빠른 대화 (Gemma 4)',
     balancedModelLabel: '⚖️ 균형있는 생각',
     gemma4bModelLabel: '💎 정밀 추론 (Gemma 4)',
-    reasoningModelLabel: '🧠 깊은 생각',
+    reasoningModelLabel: '🧠 깊은 생각 (Gemma 4)',
     // 대화창 영역별 데이터 생성 허용 스위치
     actionCalendarEnabled: true,
     actionMemoEnabled: true,
