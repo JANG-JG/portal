@@ -58,6 +58,9 @@
         }
 
         const pills = [];
+        if (data.weather?.source === 'kma') {
+            pills.push('<span class="outing-weekend-pill">🏛️ 기상청 공식</span>');
+        }
         if (sat) {
             pills.push(`<span class="outing-weekend-pill">토 ${esc(sat.icon)} ${esc(sat.condition)} ${esc(sat.min)}~${esc(sat.max)}</span>`);
         }

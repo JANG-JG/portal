@@ -83,6 +83,7 @@ function isRainyCondition(cond, rainProb) {
 }
 
 async function fetchWeekendWeather(satDate, sunDate) {
+    const { JWT_SECRET } = require('../../config/constants');
     let cityCode = 'Seoul';
     try {
         cityCode = (await getDefaultWeatherCity()) || 'Seoul';
@@ -90,6 +91,61 @@ async function fetchWeekendWeather(satDate, sunDate) {
     const coords = CITY_COORDS[cityCode] || CITY_COORDS.Seoul;
     const cityName = CITY_KO_MAP[cityCode] || cityCode;
 
+    const formatKmaDay = (item, targetDate, label) => {
+        if (!item) return null;
+        const cond = String(item.condition || '맑음').trim();
+        const rainProb = Number(item.rain_prob ?? 0) || 0;
+        const fmtT = (v) => (v !== null && v !== undefined && String(v).trim() !== '' && String(v).trim() !== '-'
+            ? `${Math.round(Number(String(v).replace('°C', '').replace('°', '').trim()))}°`
+            : '-');
+        return {
+            date: targetDate,
+            label,
+            condition: cond,
+            icon: getWeatherEmoji(cond),
+            min: fmtT(item.min_temp),
+            max: fmtT(item.max_temp),
+            rainProb,
+            rainy: isRainyCondition(cond, rainProb)
+        };
+    };
+
+    // 1순위: 기상청 공식 단기(0~2일) + 중기(3~7일) 통합 예보 (news-dashboard 내부 API)
+    let kmaSat = null;
+    let kmaSun = null;
+    if (JWT_SECRET) {
+        try {
+            const base = process.env.NEWS_INTERNAL_URL || 'http://127.0.0.1:5050';
+            const qs = new URLSearchParams({
+                city: cityCode,
+                lat: coords.lat.toFixed(4),
+                lon: coords.lon.toFixed(4)
+            });
+            const resp = await fetch(`${base}/api/internal/weather/mid?${qs.toString()}`, {
+                method: 'GET',
+                headers: { 'X-Internal-Secret': JWT_SECRET },
+                signal: AbortSignal.timeout(7000)
+            });
+            if (resp.ok) {
+                const json = await resp.json();
+                const daily = Array.isArray(json?.daily) ? json.daily : [];
+                const byDate = new Map(daily.map((d) => [d.date, d]));
+                kmaSat = formatKmaDay(byDate.get(satDate), satDate, '토요일');
+                kmaSun = formatKmaDay(byDate.get(sunDate), sunDate, '일요일');
+                if (kmaSat && kmaSun) {
+                    return {
+                        city: cityName,
+                        sat: kmaSat,
+                        sun: kmaSun,
+                        preferIndoor: Boolean(kmaSat.rainy || kmaSun.rainy),
+                        source: 'kma'
+                    };
+                }
+            }
+        } catch (_) {}
+    }
+
+    // 2순위: 기상청 미응답 또는 일부 날짜 누락 시 Open-Meteo로 보완 폴백
     try {
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=8&timezone=Asia%2FTokyo`;
         const controller = new AbortController();
@@ -118,30 +174,30 @@ async function fetchWeekendWeather(satDate, sunDate) {
                         rainy: isRainyCondition(cond, rainProb)
                     };
                 };
-                const sat = buildDay(satDate, '토요일');
-                const sun = buildDay(sunDate, '일요일');
+                const sat = kmaSat || buildDay(satDate, '토요일');
+                const sun = kmaSun || buildDay(sunDate, '일요일');
                 if (sat || sun) {
                     const preferIndoor = Boolean((sat && sat.rainy) || (sun && sun.rainy));
-                    return { city: cityName, sat, sun, preferIndoor, source: 'open-meteo' };
+                    return { city: cityName, sat, sun, preferIndoor, source: (kmaSat || kmaSun) ? 'kma+open-meteo' : 'open-meteo' };
                 }
             }
         }
     } catch (_) {}
 
-    // 폴백: 기존 포털 날씨 캐시 사용
+    // 3순위: 기존 포털 날씨 캐시 폴백
     try {
         const live = await getLiveWeatherData(cityCode);
         const cond = (live && live.condition) || '맑음';
         const rainy = isRainyCondition(cond, 0);
         return {
             city: (live && live.city) || cityName,
-            sat: { date: satDate, label: '토요일', condition: cond, icon: getWeatherEmoji(cond), min: live?.min_temp || '-', max: live?.max_temp || '-', rainProb: rainy ? 60 : 10, rainy },
-            sun: { date: sunDate, label: '일요일', condition: cond, icon: getWeatherEmoji(cond), min: live?.min_temp || '-', max: live?.max_temp || '-', rainProb: rainy ? 60 : 10, rainy },
+            sat: kmaSat || { date: satDate, label: '토요일', condition: cond, icon: getWeatherEmoji(cond), min: live?.min_temp || '-', max: live?.max_temp || '-', rainProb: rainy ? 60 : 10, rainy },
+            sun: kmaSun || { date: sunDate, label: '일요일', condition: cond, icon: getWeatherEmoji(cond), min: live?.min_temp || '-', max: live?.max_temp || '-', rainProb: rainy ? 60 : 10, rainy },
             preferIndoor: rainy,
             source: 'portal-cache'
         };
     } catch (_) {
-        return { city: cityName, sat: null, sun: null, preferIndoor: false, source: 'none' };
+        return { city: cityName, sat: kmaSat, sun: kmaSun, preferIndoor: false, source: 'none' };
     }
 }
 
