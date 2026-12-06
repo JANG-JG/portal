@@ -331,8 +331,8 @@ async function streamAnswerFromThinking({ messages, thinkingText, model, keepAli
 [답변 작성 필수 지침]
 위 질문과 실시간 데이터를 바탕으로, 생각 메모나 표 없이 첫 문장부터 사용자에게 다정하고 친절한 완성된 한국어 존댓말 본문으로 상세하고 풍부하게 설명해 주세요.`;
 
-    // EXAONE 단일 모델로 즉시 복구 (gemma 등 타 모델 로딩 방지)
-    const candidateModels = [model, 'exaone4:opt'].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+    // Gemma 4 단일 상주 모델로 즉시 복구 (타 모델 로딩 방지)
+    const candidateModels = [model, 'gemma4:e2b-it-qat'].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
 
     for (const targetModel of candidateModels) {
         try {

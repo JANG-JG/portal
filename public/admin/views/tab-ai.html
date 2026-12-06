@@ -92,15 +92,15 @@
                         모델명을 비워 두면 서버 기본값(<span id="aiEnvModelHint">.env</span>)을 사용합니다. 답변 길이(컨텍스트 창)는 0이면 모델 기본값이며, 크게 할수록 긴 답변이 가능하지만 보조서버 메모리를 더 사용합니다. 저장 즉시 반영됩니다.
                     </p>
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap:0.75rem;">
-                        <!-- 1. 빠른 대화 (1B) -->
+                        <!-- 1. 빠른 대화 (Gemma 4) -->
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">⚡ 빠른 대화 모델 (1B Ollama)</label>
-                            <input type="text" id="inputAiChatModel" maxlength="100" placeholder="기본값: gemma3:1b" autocomplete="off"
+                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">⚡ 빠른 대화 모델 (Ollama)</label>
+                            <input type="text" id="inputAiChatModel" maxlength="100" placeholder="기본값: gemma4:e2b-it-qat" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
                             <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🏷️ 빠른 대화 화면 표시명</label>
-                            <input type="text" id="inputAiChatModelLabel" maxlength="50" placeholder="예: ⚡ 빠른 대화 (1B)" autocomplete="off"
+                            <input type="text" id="inputAiChatModelLabel" maxlength="50" placeholder="예: ⚡ 빠른 대화 (Gemma 4)" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
@@ -109,15 +109,15 @@
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem; font-weight:700; text-align:right;">
                         </div>
 
-                        <!-- 2. 균형 대화 (3B) -->
+                        <!-- 2. 균형 대화 (Gemma 4) -->
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">⚖️ 균형 대화 모델 (3B Ollama)</label>
+                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">⚖️ 균형 대화 모델 (Ollama)</label>
                             <input type="text" id="inputAiBalancedModel" maxlength="100" placeholder="기본값: gemma4:e2b-it-qat" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
                             <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🏷️ 균형 대화 화면 표시명</label>
-                            <input type="text" id="inputAiBalancedModelLabel" maxlength="50" placeholder="예: ⚖️ 균형 대화 (3B)" autocomplete="off"
+                            <input type="text" id="inputAiBalancedModelLabel" maxlength="50" placeholder="예: ⚖️ 균형 대화 (Gemma 4)" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
@@ -126,15 +126,15 @@
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem; font-weight:700; text-align:right;">
                         </div>
 
-                        <!-- 2-2. 정밀 대화 (Gemma 4B · 절반 컨텍스트 2048 권장) -->
+                        <!-- 2-2. 정밀 대화 (Gemma 4) -->
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">💎 정밀 대화 모델 (Gemma 4B Ollama)</label>
+                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">💎 정밀 대화 모델 (Ollama)</label>
                             <input type="text" id="inputAiGemma4bModel" maxlength="100" placeholder="기본값: gemma4:e2b-it-qat" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
                             <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🏷️ 정밀 대화 화면 표시명</label>
-                            <input type="text" id="inputAiGemma4bModelLabel" maxlength="50" placeholder="예: 💎 정밀 대화 (Gemma 4B)" autocomplete="off"
+                            <input type="text" id="inputAiGemma4bModelLabel" maxlength="50" placeholder="예: 💎 정밀 추론 (Gemma 4)" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
@@ -143,15 +143,15 @@
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem; font-weight:700; text-align:right;">
                         </div>
 
-                        <!-- 3. 깊은 생각 (EXAONE) -->
+                        <!-- 3. 깊은 생각 (Gemma 4) -->
                         <div style="min-width:0;">
                             <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🧠 깊은 생각 모델 (Ollama)</label>
-                            <input type="text" id="inputAiReasoningModel" maxlength="100" placeholder="기본값: exaone4:opt" autocomplete="off"
+                            <input type="text" id="inputAiReasoningModel" maxlength="100" placeholder="기본값: gemma4:e2b-it-qat" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
                             <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🏷️ 깊은 생각 화면 표시명</label>
-                            <input type="text" id="inputAiReasoningModelLabel" maxlength="50" placeholder="예: 🧠 깊은 생각 (EXAONE)" autocomplete="off"
+                            <input type="text" id="inputAiReasoningModelLabel" maxlength="50" placeholder="예: 🧠 깊은 생각 (Gemma 4)" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
@@ -375,7 +375,7 @@
             <div class="admin-card-header" style="flex-wrap:wrap; gap:0.5rem;">
                 <div>
                     <h3>🛡️ 포털 AI 비서 대화·라우팅 비식별 감사 이력</h3>
-                    <p style="font-size:0.8rem; color:#64748b; margin:0.2rem 0 0;">질문 의도별 모델 자동 분기(빠른 1B · 균형 4B · 깊은 생각 EXAONE) 현황과 응답 시간을 확인합니다.</p>
+                    <p style="font-size:0.8rem; color:#64748b; margin:0.2rem 0 0;">질문 의도별 응답 모드 분기(빠른 대화 · 깊은 생각 · Gemma 4) 현황과 응답 시간을 확인합니다.</p>
                 </div>
                 <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadAdminAiAuditLogs()">🔄 새로고침</button>
             </div>
@@ -386,11 +386,11 @@
                     <div id="aiAuditTotalCount" style="font-size:1.1rem; font-weight:800; color:#0f172a; margin-top:0.2rem;">-</div>
                 </div>
                 <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:0.5rem; padding:0.65rem; text-align:center; min-width:0;">
-                    <div style="font-size:0.72rem; color:#065f46; font-weight:700;">⚡ 빠른 대화 (1B)</div>
+                    <div style="font-size:0.72rem; color:#065f46; font-weight:700;">⚡ 빠른 대화</div>
                     <div id="aiAuditChatCount" style="font-size:1.1rem; font-weight:800; color:#059669; margin-top:0.2rem;">-</div>
                 </div>
                 <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:0.5rem; padding:0.65rem; text-align:center; min-width:0;">
-                    <div style="font-size:0.72rem; color:#1e40af; font-weight:700;">⚖️ 균형 대화 (4B)</div>
+                    <div style="font-size:0.72rem; color:#1e40af; font-weight:700;">⚖️ 균형 대화</div>
                     <div id="aiAuditBalancedCount" style="font-size:1.1rem; font-weight:800; color:#2563eb; margin-top:0.2rem;">-</div>
                 </div>
                 <div style="background:#f5f3ff; border:1px solid #ddd6fe; border-radius:0.5rem; padding:0.65rem; text-align:center; min-width:0;">

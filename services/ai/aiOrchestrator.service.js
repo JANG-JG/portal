@@ -347,9 +347,7 @@ async function orchestrateChatRequest({ req, res, prompt, history = [], user, pr
     try {
         const slotResult = await ensureModelSlot(activeModel);
         if (slotResult && slotResult.isAlreadyLoaded === false) {
-            const friendlyName = picked.mode === 'gemma4b' || /gemma4|gemma3:4b/i.test(activeModel)
-                ? '💎 정밀 추론 (Gemma 4)'
-                : (activeModel.includes('qwen') || activeModel.includes('3b') || activeModel.includes('4b') ? '⚖️ 균형 대화' : activeModel.includes('1b') ? '⚡ 빠른 대화 (1B)' : '🧠 깊은 생각');
+            const friendlyName = isReasoning ? '🧠 깊은 생각 (Gemma 4)' : '⚡ 빠른 대화 (Gemma 4)';
             res.write(`data: ${JSON.stringify({
                 type: 'thinking',
                 delta: `[안내] ${friendlyName} 모델을 메모리에 새로 불러오는 중입니다... ⏳\n(모델 전환 시 약 30~50초 소요됩니다. 잠시만 기다려 주세요 😊)\n\n`,

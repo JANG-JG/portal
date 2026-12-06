@@ -439,7 +439,7 @@ async function loadAssetAiCheckupAdmin() {
             'gemini-3.8-flash': '🧠 Gemini 3.8 Flash (레거시 플래시)',
             'gemini-4-neon': '💎 Gemini 4 Neon (유료 티어 고성능)'
         };
-        const localModels = data.localModels || ['exaone4:opt', 'exaone3.5:7.8b'];
+        const localModels = data.localModels || ['gemma4:e2b-it-qat'];
         const rows = (data.reports || []).slice(0, 10).map((r) => {
             const tr = r.trace || {};
             const statusBadge = tr.hasFallbackOrError
