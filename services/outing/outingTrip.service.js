@@ -343,13 +343,14 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
                 : '(해당 지역의 실제 유명 가족 명소·식당·카페 이름으로 구체 제안)';
 
             const prompt = [
-                '한국 가족(어린 아이 동반) 여행 플래너로서 아래 실제 후보를 활용해 시간순 여행 코스를 순수 JSON으로만 답하세요.',
-                '규칙: 막연한 표현 대신 실제 장소명을 title에 쓰고, memo에 추천 메뉴·아이 동반 팁·관람 포인트를 1줄로 구체 작성하세요.',
+                '한국 가족(어린 아이 동반) 여행 플래너로서 아래 실제 후보를 활용해 시간순 여행 코스를 작성하세요.',
+                '규칙: 막연한 표현 대신 실제 장소명을 쓰고, 팁에 추천 메뉴·아이 동반 팁·관람 포인트를 구체 작성하세요.',
                 `제목: ${cleanTitle} / 유형: ${safeType}(${daysCount}일, ${startDate}~${endDate}) / 지역: ${cleanRegion || '미지정'} / 아이동반: ${hasKids ? '예' : '아니오'}`,
                 `기상청 예보: ${weather ? weather.summary : '예보 범위 외'}`,
                 `실제 장소 후보:\n${placeLines}`,
-                'JSON 형식:',
-                '{"summary":"2문장 한국어 요약","items":[{"day_no":1,"time_slot":"10:00","title":"실제 장소명","place_id":null,"category":"나들이","memo":"추천 메뉴·아이 팁","estimated_cost":30000}]}'
+                '출력 형식(반드시 이 형식으로만 출력, 다른 설명 금지):',
+                'SUMMARY: 한두 문장 한국어 요약',
+                'ITEM|일차숫자|HH:MM|카테고리(나들이/맛집/카페/키즈/숙소/여행)|실제 장소명|추천 메뉴·아이 팁·관람 포인트|예상경비숫자'
             ].join('\n');
 
             const resp = await fetch(`${OLLAMA_HOST}/api/chat`, {
@@ -359,9 +360,9 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
                     model,
                     think: false,
                     stream: false,
-                    options: { temperature: 0.3, num_predict: 650 },
+                    options: { temperature: 0.3, num_predict: 550 },
                     messages: [
-                        { role: 'system', content: '한국어 가족 여행 플래너입니다. 설명 없이 유효한 순수 JSON 객체만 출력하세요.' },
+                        { role: 'system', content: '한국어 가족 여행 플래너입니다. 지정된 SUMMARY / ITEM 형식으로만 간결하게 출력하세요.' },
                         { role: 'user', content: prompt }
                     ]
                 }),
@@ -371,29 +372,35 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
             if (resp.ok) {
                 const raw = await resp.json();
                 const content = String(raw?.message?.content || raw?.response || '').trim();
-                const jsonMatch = content.match(/\{[\s\S]*\}/);
-                const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : {};
-                const placeIdSet = new Set(places.map((p) => p.id));
+                const placeByName = new Map(places.map((p) => [String(p.name || '').trim().toLowerCase(), p.id]));
+                const parsedItems = [];
+                let parsedSummary = '';
 
-                if (Array.isArray(parsed.items) && parsed.items.length >= 2) {
-                    items = parsed.items.slice(0, 24).map((it, idx) => ({
-                        day_no: Math.min(daysCount, Math.max(1, parseInt(it.day_no, 10) || 1)),
-                        time_slot: /^\d{2}:\d{2}$/.test(String(it.time_slot || '')) ? String(it.time_slot) : '10:00',
-                        title: String(it.title || '').trim().slice(0, 80) || `코스 ${idx + 1}`,
-                        place_id: placeIdSet.has(Number(it.place_id)) ? Number(it.place_id) : null,
-                        category: String(it.category || '나들이').trim().slice(0, 20),
-                        memo: String(it.memo || '').trim().slice(0, 200),
-                        estimated_cost: Math.max(0, parseInt(it.estimated_cost, 10) || 0)
-                    }));
-                    if (typeof parsed.summary === 'string' && parsed.summary.trim().length > 5) {
-                        summary = parsed.summary.trim().slice(0, 300);
+                for (const rawLine of content.split(/\r?\n/)) {
+                    const line = rawLine.replace(/^[-*\d.\s]+/, '').trim();
+                    if (/^SUMMARY\s*:/i.test(line)) {
+                        parsedSummary = line.replace(/^SUMMARY\s*:\s*/i, '').trim().slice(0, 300);
+                    } else if (/^ITEM\s*\|/i.test(line)) {
+                        const cols = line.split('|').map((s) => s.trim());
+                        if (cols.length >= 6) {
+                            const titleTxt = cols[4].slice(0, 80);
+                            if (!titleTxt) continue;
+                            parsedItems.push({
+                                day_no: Math.min(daysCount, Math.max(1, parseInt(cols[1], 10) || 1)),
+                                time_slot: /^\d{1,2}:\d{2}$/.test(cols[2]) ? cols[2].padStart(5, '0') : '10:00',
+                                category: (cols[3] || '나들이').slice(0, 20),
+                                title: titleTxt,
+                                place_id: placeByName.get(titleTxt.toLowerCase()) || null,
+                                memo: (cols[5] || '').slice(0, 200),
+                                estimated_cost: Math.max(0, parseInt(String(cols[6] || '0').replace(/[^\d]/g, ''), 10) || 0)
+                            });
+                        }
                     }
-                    if (Array.isArray(parsed.checklist) && parsed.checklist.length >= 4) {
-                        checklist = parsed.checklist.slice(0, 25).map((c) => ({
-                            category: VALID_CHECKLIST_CATS.has(c.category) ? c.category : '필수',
-                            item_name: String(c.item_name || '').trim().slice(0, 60)
-                        })).filter((c) => c.item_name);
-                    }
+                }
+
+                if (parsedItems.length >= 2) {
+                    items = parsedItems.slice(0, 24);
+                    if (parsedSummary.length > 5) summary = parsedSummary;
                     aiMode = 'hp17_llm';
                 }
             }
