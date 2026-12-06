@@ -352,7 +352,7 @@
                 <div class="outing-visit-item">
                     <div class="outing-visit-head">
                         <strong>${escapeHtml(v.visited_date)} · ★ ${v.rating}${v.revisit_badge ? ' · ⭐ 재방문 강추' : ''}</strong>
-                        ${v.can_delete ? `<button type="button" class="outing-mini-btn" style="flex:0;min-height:26px;padding:0 8px;" data-del-visit="${v.id}">삭제</button>` : ''}
+                        ${v.can_delete ? `<button type="button" class="outing-mini-btn" style="flex:0 0 auto;min-height:26px;padding:0 8px;" data-del-visit="${v.id}">삭제</button>` : ''}
                     </div>
                     ${v.comment ? `<div style="margin-bottom:4px;color:#334155;">${escapeHtml(v.comment)}</div>` : ''}
                     <div style="color:#64748b;">

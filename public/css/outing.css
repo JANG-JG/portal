@@ -245,6 +245,13 @@ body {
     gap: 6px;
     padding-bottom: 2px;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+
+@supports not (scrollbar-color: auto) {
+    .outing-chips::-webkit-scrollbar {
+        display: none;
+    }
 }
 
 .outing-chip {
@@ -447,6 +454,10 @@ body {
 
 .outing-mini-btn {
     flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
     min-height: 36px;
     padding: 0 10px;
     border-radius: 8px;
@@ -457,6 +468,7 @@ body {
     font-weight: 600;
     cursor: pointer;
     font-family: inherit;
+    white-space: nowrap;
 }
 
 .outing-mini-btn:hover {
@@ -788,6 +800,11 @@ dialog.outing-dialog::backdrop {
     justify-content: space-between;
     gap: 8px;
     padding-top: 12px;
+}
+
+.outing-weekend-refresh-btn {
+    flex: 0 0 auto;
+    padding: 0 12px;
 }
 
 .outing-weekend-meta {
