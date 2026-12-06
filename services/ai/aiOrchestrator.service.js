@@ -462,7 +462,7 @@ async function runChatCompletion({
                 ...streamOptions
             }
         };
-        if (/gemma4|qwen3\.5/i.test(String(activeModel || ''))) {
+        if (/gemma4|qwen3/i.test(String(activeModel || ''))) {
             completionBody.think = Boolean(isReasoning);
         }
         const ollamaRes = await fetch(`${DEFAULT_OLLAMA_HOST}/api/chat`, {

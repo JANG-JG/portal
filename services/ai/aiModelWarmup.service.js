@@ -11,7 +11,7 @@ const { OLLAMA_HOST, getBalancedModel, getChatModel, ensureModelSlot } = require
 
 const WARMUP_INTERVAL_MS = 10 * 60 * 1000; // 10분마다 VRAM 상주 상태 점검
 const IDLE_GUARD_SEC = 300; // 최근 5분 이내 4B/비전 모델 사용 중이면 자동 복구 대기 (keep_alive 5m 동기화)
-const CO_RESIDENT_MODEL_MAX_MB = 2200; // 상시 프리워밍은 2개 동시 상주 가능한 주력 모델(gemma3:1b, qwen2.5:3b, exaone4:opt)로 한정
+const CO_RESIDENT_MODEL_MAX_MB = 2700; // 상시 프리워밍 상한 (qwen3:4b 2.5GB 단독 상주 또는 경량 모델 2개 동시 상주)
 const DUAL_MODELS_MAX_MB = 2950; // 2개 동시 상주 시 파일 크기 합계 상한 (4GB VRAM + q8_0 기준)
 const DEFAULT_WARMUP_NUM_CTX = 4096;
 const CONFIG_KEY_ENABLED = 'autoWarmupEnabled';
@@ -186,9 +186,9 @@ function selectWarmupTargets(installedModels, usageStats) {
         }
     };
 
+    pushCandidate(getChatModel());
     (usageStats.ranking || []).forEach(r => pushCandidate(r.model));
     pushCandidate(getBalancedModel());
-    pushCandidate(getChatModel());
 
     const candidates = candidateNames
         .map(name => findInstalled(name))
