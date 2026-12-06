@@ -206,6 +206,9 @@
         try {
             const data = await apiFetch(`/api/outing/places?${params.toString()}`);
             state.places = data.places || [];
+            if (data.meta && typeof data.meta.kakaoJsKey === 'string') {
+                state.kakaoJsKey = data.meta.kakaoJsKey;
+            }
             const st = data.stats || {};
             document.getElementById('statTotal').textContent = st.total || 0;
             document.getElementById('statWishlist').textContent = st.wishlist || 0;
@@ -213,7 +216,7 @@
 
             renderCards();
             if (state.view === 'map' && window.OutingMap) {
-                window.OutingMap.render(state.places);
+                window.OutingMap.render(state.places, state.kakaoJsKey);
             }
         } catch (err) {
             showToast(err.message);
@@ -376,7 +379,7 @@
         document.getElementById('mapViewSection').hidden = !isMap;
         document.getElementById('cardViewSection').style.display = isMap ? 'none' : '';
         if (isMap && window.OutingMap) {
-            window.OutingMap.render(state.places);
+            window.OutingMap.render(state.places, state.kakaoJsKey);
         }
     }
 

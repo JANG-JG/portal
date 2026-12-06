@@ -176,7 +176,11 @@ router.get('/places', authenticateToken, async (req, res) => {
             success: true,
             places,
             stats,
-            meta: { categories: VALID_CATEGORIES, tags: VALID_TAGS }
+            meta: {
+                categories: VALID_CATEGORIES,
+                tags: VALID_TAGS,
+                kakaoJsKey: (process.env.KAKAO_JS_KEY || '').trim()
+            }
         });
     } catch (err) {
         console.error('❌ [Outing] 목록 조회 오류:', err.message);
