@@ -179,6 +179,65 @@ async function searchKakaoPlace(query) {
     }
 }
 
+async function searchKakaoRegionCandidates(region, { includeStay = false } = {}) {
+    const kakaoKey = (process.env.KAKAO_REST_API_KEY || '').trim();
+    const cleanRegion = String(region || '').trim().slice(0, 40);
+    if (!kakaoKey || cleanRegion.length < 2) return [];
+
+    const specs = [
+        { query: `${cleanRegion} 관광명소`, code: 'AT4', category: '나들이', size: 6 },
+        { query: `${cleanRegion} 맛집`, code: 'FD6', category: '맛집', size: 5 },
+        { query: `${cleanRegion} 카페`, code: 'CE7', category: '카페', size: 4 }
+    ];
+    if (includeStay) {
+        specs.push({ query: `${cleanRegion} 숙소`, code: 'AD5', category: '숙소', size: 3 });
+    }
+
+    const fetchOne = async (spec) => {
+        try {
+            const qs = new URLSearchParams({
+                query: spec.query,
+                category_group_code: spec.code,
+                size: String(spec.size)
+            });
+            const res = await fetch(`${KAKAO_KEYWORD_URL}?${qs.toString()}`, {
+                headers: { Authorization: `KakaoAK ${kakaoKey}` },
+                signal: AbortSignal.timeout(4500)
+            });
+            if (!res.ok) return [];
+            const data = await res.json();
+            return (Array.isArray(data?.documents) ? data.documents : []).map((doc) => {
+                const subCat = String(doc.category_name || '').split('>').pop()?.trim() || spec.category;
+                const addr = doc.road_address_name || doc.address_name || '';
+                return {
+                    id: null,
+                    name: String(doc.place_name || '').trim(),
+                    category: spec.category,
+                    region: cleanRegion,
+                    indoor_outdoor: spec.category === '나들이' ? 'both' : 'indoor',
+                    estimated_cost: spec.category === '맛집' ? 45000 : spec.category === '카페' ? 20000 : spec.category === '숙소' ? 150000 : 15000,
+                    ai_summary: [subCat, addr].filter(Boolean).join(' · '),
+                    memo: addr,
+                    source: 'kakao'
+                };
+            }).filter((p) => p.name);
+        } catch (_) {
+            return [];
+        }
+    };
+
+    const chunks = await Promise.all(specs.map(fetchOne));
+    const seen = new Set();
+    const out = [];
+    for (const item of chunks.flat()) {
+        const key = item.name.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(item);
+    }
+    return out;
+}
+
 function cleanPlaceTitle(rawTitle) {
     return String(rawTitle || '')
         .replace(/\s*[-:|]\s*(네이버\s*지도|네이버\s*블로그|카카오맵|카카오\s*맵|인스타그램|Instagram|티스토리|Tistory).*$/i, '')
@@ -213,7 +272,7 @@ function inferByRules(text, kakaoCategory = '') {
 }
 
 async function enrichWithLocalLlm(rawText, webMeta, kakaoInfo) {
-    const model = getBalancedModel() || getChatModel();
+    const model = getChatModel() || getBalancedModel();
     const prompt = [
         '당신은 한국 가족(어린 아이 동반)을 위한 나들이·맛집 정리 도우미입니다.',
         '아래 입력에서 장소 정보를 추출해 반드시 순수 JSON 객체만 출력하세요. 다른 설명은 쓰지 마세요.',
@@ -242,7 +301,7 @@ async function enrichWithLocalLlm(rawText, webMeta, kakaoInfo) {
                 { role: 'user', content: prompt }
             ]
         }),
-        signal: AbortSignal.timeout(12000)
+        signal: AbortSignal.timeout(30000)
     });
 
     if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
@@ -332,5 +391,6 @@ module.exports = {
     VALID_TAGS,
     assertSafeExternalUrl,
     searchKakaoPlace,
+    searchKakaoRegionCandidates,
     parseOutingInput
 };

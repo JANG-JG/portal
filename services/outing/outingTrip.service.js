@@ -7,10 +7,11 @@
 const { portalDb } = require('../db');
 const { encryptCalendarText } = require('../crypto.service');
 const { invalidateSummaryCache } = require('../portalSummary.service');
-const { OLLAMA_HOST, getBalancedModel } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, getChatModel, getBalancedModel } = require('../aiModelRouter.service');
 const { CITY_COORDS, getDefaultWeatherCity } = require('../weather.service');
 const { JWT_SECRET } = require('../../config/constants');
 const { dbRun, dbGet, dbAll, writeOutingLog } = require('./outingDb.service');
+const { searchKakaoRegionCandidates } = require('./outingParser.service');
 
 const VALID_TRIP_TYPES = new Set(['당일치기', '1박 2일', '2박 3일']);
 const VALID_CHECKLIST_CATS = new Set(['필수', '아이', '날씨·계절', '숙소·차량']);
@@ -292,12 +293,22 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
         );
     }
 
-    const weather = await fetchTripWeatherBrief(startDate, endDate);
+    // 여행 지역이 있으면 카카오 로컬 실제 명소·맛집·카페·숙소 후보를 보강 (저장 장소와 중복 제거)
+    const [weather, kakaoCandidates] = await Promise.all([
+        fetchTripWeatherBrief(startDate, endDate),
+        cleanRegion ? searchKakaoRegionCandidates(cleanRegion, { includeStay: daysCount >= 2 }) : Promise.resolve([])
+    ]);
+    const savedNames = new Set(places.map((p) => String(p.name || '').trim().toLowerCase()));
+    const mergedPlaces = [
+        ...places,
+        ...kakaoCandidates.filter((c) => !savedNames.has(String(c.name || '').trim().toLowerCase()))
+    ];
+
     const fallbackTimeline = buildFallbackTimeline({
         title: cleanTitle,
         region: cleanRegion,
         daysCount,
-        places,
+        places: mergedPlaces,
         weather
     });
     const fallbackChecklist = buildSmartChecklist({ daysCount, hasKids, startDate, weather });
@@ -309,33 +320,43 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
 
     if (OLLAMA_HOST) {
         try {
-            const placeLines = places.length > 0
-                ? places.map((p) => `- [id:${p.id}] ${p.name} (${p.category}, ${p.indoor_outdoor}, 예상 ${p.estimated_cost || 0}원)`).join('\n')
-                : '(선택된 장소 없음 — 지역 대표 가족 코스로 제안)';
+            // 1) 오프라인 서버 대기 방지: 2초 내 빠른 연결 확인 후 켜져 있을 때만 45초 추론 수행
+            const ping = await fetch(`${OLLAMA_HOST}/api/tags`, { signal: AbortSignal.timeout(2000) });
+            if (!ping.ok) throw new Error(`Ollama 상태 코드 ${ping.status}`);
+
+            const model = getChatModel() || getBalancedModel();
+            const placeLines = mergedPlaces.length > 0
+                ? mergedPlaces.slice(0, 16).map((p) => {
+                    const tag = p.id ? `[가족저장 id:${p.id}]` : '[카카오실제장소]';
+                    const info = p.ai_summary || p.memo || '';
+                    return `- ${tag} ${p.name} (${p.category}${info ? `, ${info}` : ''}, 예상 ${p.estimated_cost || 0}원)`;
+                }).join('\n')
+                : '(저장/조회된 후보 없음 — 해당 지역의 실제 유명 가족 명소·식당·카페 이름으로 구체 제안)';
 
             const prompt = [
                 '당신은 한국 가족(어린 아이 동반) 전담 여행 플래너입니다.',
-                '아래 조건으로 시간순 여행 타임라인과 준비물 체크리스트를 JSON으로만 응답하세요.',
+                '아래 조건과 실제 장소 후보를 활용해 시간순으로 알찬 여행 타임라인과 준비물 체크리스트를 JSON으로만 응답하세요.',
+                '중요 규칙: "현지 점심 식사", "근처 카페 휴식" 같은 막연한 표현 대신 실제 상호명·관광지명을 title에 넣고, memo에는 추천 메뉴·아이 동반 팁·주차/관람 포인트를 구체적으로 작성하세요.',
                 `제목: ${cleanTitle}`,
                 `유형: ${safeType} (${daysCount}일), 기간: ${startDate} ~ ${endDate}, 지역: ${cleanRegion || '미지정'}`,
                 `아이 동반: ${hasKids ? '예' : '아니오'}`,
                 `기상청 예보: ${weather ? weather.summary : '예보 범위 외'}`,
-                `포함 희망 장소:\n${placeLines}`,
+                `참고 실제 장소 후보:\n${placeLines}`,
                 '출력 JSON 스키마(필수):',
-                '{"summary":"한두 문장 한국어 요약","items":[{"day_no":1,"time_slot":"10:00","title":"장소/활동명","place_id":null,"category":"나들이","memo":"짧은 팁","estimated_cost":0}],"checklist":[{"category":"필수|아이|날씨·계절|숙소·차량","item_name":"준비물명"}]}'
+                '{"summary":"한두 문장 한국어 요약","items":[{"day_no":1,"time_slot":"10:00","title":"실제 장소/활동명","place_id":null,"category":"나들이|맛집|카페|키즈|숙소|여행","memo":"추천 메뉴·아이 팁·관람 포인트","estimated_cost":0}],"checklist":[{"category":"필수|아이|날씨·계절|숙소·차량","item_name":"준비물명"}]}'
             ].join('\n');
 
             const resp = await fetch(`${OLLAMA_HOST}/api/generate`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    model: getBalancedModel(),
+                    model,
                     prompt,
                     format: 'json',
                     stream: false,
-                    options: { temperature: 0.35, num_predict: 950 }
+                    options: { temperature: 0.35, num_predict: 1200 }
                 }),
-                signal: AbortSignal.timeout(12000)
+                signal: AbortSignal.timeout(45000)
             });
 
             if (resp.ok) {

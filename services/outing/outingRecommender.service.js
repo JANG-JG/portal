@@ -5,7 +5,7 @@
  */
 const { portalDb } = require('../db');
 const { decryptCalendarText } = require('../crypto.service');
-const { OLLAMA_HOST, getBalancedModel } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, getChatModel, getBalancedModel } = require('../aiModelRouter.service');
 const {
     CITY_COORDS,
     CITY_KO_MAP,
@@ -314,7 +314,7 @@ async function generateAiBriefing(candidates, weather, calInfo) {
         return { briefing: buildFallbackBriefing(candidates, weather, calInfo), aiMode: 'fallback' };
     }
 
-    const model = getBalancedModel();
+    const model = getChatModel() || getBalancedModel();
     const satTxt = weather?.sat ? `토(${weather.sat.condition}, ${weather.sat.min}~${weather.sat.max}, 강수${weather.sat.rainProb}%)` : '토(예보없음)';
     const sunTxt = weather?.sun ? `일(${weather.sun.condition}, ${weather.sun.min}~${weather.sun.max}, 강수${weather.sun.rainProb}%)` : '일(예보없음)';
     const freeTxt = calInfo.freeDays.length ? calInfo.freeDays.join('·') : '양일 일정 있음';
@@ -330,7 +330,7 @@ async function generateAiBriefing(candidates, weather, calInfo) {
 
     try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 10000);
+        const timer = setTimeout(() => controller.abort(), 25000);
         const resp = await fetch(`${OLLAMA_HOST}/api/generate`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
