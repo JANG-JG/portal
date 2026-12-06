@@ -11,6 +11,10 @@ body {
     font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 .outing-sr-only {
     position: absolute;
     width: 1px;
@@ -498,6 +502,7 @@ body {
 
 /* 네이티브 Modal Dialog (Modern Web Guidance 준수) */
 dialog.outing-dialog {
+    margin: auto;
     width: min(520px, calc(100vw - 24px));
     max-height: 90dvh;
     padding: 0;
@@ -1094,6 +1099,10 @@ dialog.outing-dialog::backdrop {
     display: flex;
     flex-direction: column;
     gap: 6px;
+}
+
+.outing-trip-preview:empty {
+    display: none;
 }
 
 .outing-trip-preview-head {
