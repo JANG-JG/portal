@@ -165,11 +165,46 @@ function formatToolDataToContext(toolName, data) {
             }
             break;
 
-        case 'get_system_status':
+        case 'get_system_status': {
+            text += `▶ 주서버(노트9): 온라인\n`;
             text += `- CPU 사용률: ${data.cpuPercent || 0}%\n`;
             text += `- 메모리 점유율: ${data.memoryPercent || 0}% (${data.memoryUsedMb}MB / ${data.memoryTotalMb}MB)\n`;
-            if (data.diskPercent) text += `- 디스크 사용량: ${data.diskPercent}%\n`;
+            if (data.diskPercent) {
+                const diskDetail = (data.diskUsed && data.diskTotal) ? ` (${data.diskUsed} / ${data.diskTotal})` : '';
+                text += `- 디스크 사용량: ${data.diskPercent}${diskDetail}\n`;
+            }
+            if (data.uptime) text += `- 가동 시간: ${data.uptime}\n`;
+            if (data.pm2 && data.pm2.available) {
+                const appSummary = (data.pm2.apps || []).map((a) => `${a.name}(${a.status === 'online' ? '가동' : a.status})`).join(', ');
+                text += `- PM2 서비스: 총 ${data.pm2.totalCount}개 중 ${data.pm2.onlineCount}개 가동 중${data.pm2.stoppedNames?.length ? ` | 중단/오류: ${data.pm2.stoppedNames.join(', ')}` : ' (전원 정상)'}\n`;
+                if (appSummary) text += `- PM2 앱 목록: ${appSummary}\n`;
+            }
+            if (data.secondary) {
+                if (data.secondary.online) {
+                    const secParts = [
+                        data.secondary.cpuPercent ? `CPU ${data.secondary.cpuPercent}` : '',
+                        data.secondary.memoryPercent ? `메모리 ${data.secondary.memoryPercent}` : '',
+                        data.secondary.diskPercent ? `디스크 ${data.secondary.diskPercent}` : '',
+                        data.secondary.uptime ? `가동 ${data.secondary.uptime}` : '',
+                        data.secondary.latency ? `응답 ${data.secondary.latency}` : ''
+                    ].filter(Boolean).join(', ');
+                    text += `▶ 보조서버(HP15): 온라인${secParts ? ` (${secParts})` : ''}\n`;
+                } else {
+                    text += `▶ 보조서버(HP15): 오프라인/응답 없음\n`;
+                }
+            }
+            if (data.aiServer) {
+                if (data.aiServer.online) {
+                    const loadedList = (data.aiServer.models || []).map((m) =>
+                        `${m.name}${m.contextLength ? ` (컨텍스트 ${m.contextLength})` : ''}`
+                    ).join(', ');
+                    text += `▶ AI 서버(HP17 Ollama): 온라인 (${loadedList ? `탑재 모델: ${loadedList}` : '현재 탑재 모델 없음/대기 중'})\n`;
+                } else {
+                    text += `▶ AI 서버(HP17 Ollama): 오프라인/응답 없음\n`;
+                }
+            }
             break;
+        }
 
         case 'get_weather': {
             const formatUnit = (val, unit) => {

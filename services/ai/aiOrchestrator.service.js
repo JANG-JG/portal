@@ -43,7 +43,7 @@ function resolveNeededTools(prompt, user) {
     if (/(자산|주식|포트폴리오|계좌|잔액|수익률|배당|보유\s*종목)/.test(text) && isUserAdmin) {
         tools.add('get_asset_summary');
     }
-    if (/(서버\s*(상태|cpu|메모리|자원|점유)|디스크\s*용량|시스템\s*관제)/.test(text) && isUserAdmin) {
+    if (/(주\s*서버|보조\s*서버|ai\s*서버|홈\s*서버|노트\s*9|hp\s*15|hp\s*17|ollama|올라마|pm2|서버\s*(가동|상태|현황|점검|동작|돌아가|켜져|살아|다운|cpu|메모리|자원|점유|디스크|업타임)|디스크\s*용량|시스템\s*(관제|상태|현황))/.test(text) && isUserAdmin) {
         tools.add('get_system_status');
     }
     if (/(어린이집|유치원|키즈노트)/.test(text) && isUserAdmin) {
@@ -125,7 +125,7 @@ function checkUnauthorizedAdminQuery(prompt, user) {
     if (/(자산|주식|계좌|잔액|수익률|배당|포트폴리오)/.test(text)) {
         return '금융 자산 및 계좌 정보는 관리자 전용 정보입니다. 가족 계정에서는 조회가 제한되어 있어요.';
     }
-    if (/(관리자\s*페이지|서버\s*(설정|상태|cpu|메모리)|db\s*관리|시스템\s*(설정|관제)|어린이집|키즈노트)/.test(text)) {
+    if (/(관리자\s*페이지|주\s*서버|보조\s*서버|ai\s*서버|홈\s*서버|노트\s*9|hp\s*15|hp\s*17|ollama|올라마|pm2|서버\s*(설정|가동|상태|현황|점검|cpu|메모리|자원|디스크|업타임)|db\s*관리|시스템\s*(설정|관제|상태|현황)|어린이집|키즈노트)/.test(text)) {
         return '시스템 관제, 어린이집 수집기 및 관리자 설정은 관리자 전용 기능입니다.';
     }
     if (!isServiceAllowed(user, 'blood') && /(혈압|수축기|이완기|복약|약\s*먹|투약|해열제|체온)/.test(text)) {

@@ -5,10 +5,12 @@
  * - [규칙 2] 100% 한국어 인터페이스 | [규칙 3] 500줄 이하 모듈화
  */
 
+const { execFile } = require('child_process');
 const { db, assetDb, newsDb, portalDb } = require('../db');
 const { getLiveWeatherData, getDefaultWeatherCity } = require('../weather.service');
 const { getLiveMarketData, enrichAssetsWithQuotes } = require('../market.service');
-const { getCurrentCpuPercent, getRealMemoryInfo, getDiskUsage, formatUptime } = require('../systemMonitor.service');
+const { getCurrentCpuPercent, getRealMemoryInfo, getRealServerUptime, getSecondaryServerStatus, getDiskUsage, formatUptime } = require('../systemMonitor.service');
+const { OLLAMA_HOST } = require('../aiModelRouter.service');
 const { decryptMemoText, decryptCalendarText } = require('../crypto.service');
 const { classifyBloodPressure } = require('../bloodClassifier.util');
 const { searchWikiContent, getWikiSummary } = require('../wikiSummary.service');
@@ -150,20 +152,86 @@ async function fetchAssetSummary(user) {
     });
 }
 
-/** 관리자 전용: 시스템 관제 상태 */
+/** PM2 프로세스 요약 조회 (안전 execFile, 실패 시 미사용 반환) */
+function fetchPm2Summary() {
+    return new Promise((resolve) => {
+        execFile('pm2', ['jlist'], { timeout: 3000, maxBuffer: 1024 * 1024 * 2 }, (err, stdout) => {
+            if (err || !stdout) return resolve({ available: false });
+            try {
+                const list = JSON.parse(stdout);
+                if (!Array.isArray(list)) return resolve({ available: false });
+                const apps = list.map((p) => ({
+                    name: p.name || 'unknown',
+                    status: p.pm2_env?.status || 'unknown',
+                    restarts: Number(p.pm2_env?.restart_time || 0)
+                }));
+                const onlineCount = apps.filter((a) => a.status === 'online').length;
+                const stoppedNames = apps.filter((a) => a.status !== 'online').map((a) => `${a.name}(${a.status})`);
+                resolve({
+                    available: true,
+                    totalCount: apps.length,
+                    onlineCount,
+                    stoppedNames,
+                    apps
+                });
+            } catch {
+                resolve({ available: false });
+            }
+        });
+    });
+}
+
+/** AI 서버(HP17 Ollama) 실시간 가동 및 탑재 모델 조회 */
+async function fetchOllamaRuntimeStatus() {
+    if (!OLLAMA_HOST || typeof fetch !== 'function') return { online: false, models: [] };
+    try {
+        const res = await fetch(new URL('/api/ps', OLLAMA_HOST), { signal: AbortSignal.timeout(2000) });
+        if (!res.ok) return { online: false, models: [] };
+        const json = await res.json();
+        const models = (Array.isArray(json?.models) ? json.models : []).map((m) => ({
+            name: m.name || m.model || 'unknown',
+            contextLength: m.context_length || null
+        }));
+        return { online: true, models };
+    } catch {
+        return { online: false, models: [] };
+    }
+}
+
+/** 관리자 전용: 시스템 관제 상태 (주서버 노트9 + PM2 + 보조서버 HP15 + AI 서버 HP17) */
 async function fetchSystemStatus(user) {
     if (!isAdmin(user)) return null;
     try {
         const cpu = getCurrentCpuPercent();
         const mem = getRealMemoryInfo();
-        const disk = await getDiskUsage();
+        const [disk, uptime, secInfo, pm2, aiServer] = await Promise.all([
+            getDiskUsage().catch(() => null),
+            getRealServerUptime().catch(() => null),
+            getSecondaryServerStatus().catch(() => null),
+            fetchPm2Summary(),
+            fetchOllamaRuntimeStatus()
+        ]);
+        const secondary = secInfo ? {
+            online: Boolean(secInfo.online),
+            latency: secInfo.latency || null,
+            uptime: secInfo.uptimeStr || null,
+            cpuPercent: secInfo.cpu?.percent || null,
+            memoryPercent: secInfo.memory?.percent || null,
+            diskPercent: secInfo.disk?.percent || null
+        } : { online: false };
         return {
             available: true,
             cpuPercent: cpu,
             memoryPercent: mem.usagePercent,
             memoryUsedMb: mem.usedMb,
             memoryTotalMb: mem.totalMb,
-            diskPercent: disk ? disk.percent : null
+            diskPercent: disk ? disk.percent : null,
+            diskUsed: disk ? disk.used : null,
+            diskTotal: disk ? disk.total : null,
+            uptime: uptime || formatUptime(process.uptime()),
+            pm2,
+            secondary,
+            aiServer
         };
     } catch (e) {
         return { available: false, message: '시스템 관제 지표 조회 실패' };
