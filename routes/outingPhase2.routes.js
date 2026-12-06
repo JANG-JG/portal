@@ -7,10 +7,10 @@
 const express = require('express');
 const router = express.Router();
 
-const { authenticateToken, requireAdmin } = require('../middleware/auth.middleware');
+const { authenticateToken, requireAdmin } = require('../middleware/auth');
 const { portalDb } = require('../services/db');
 const { encryptCalendarText } = require('../services/crypto.service');
-const { invalidateSummaryCache } = require('../services/calendarSummary.service');
+const { invalidateSummaryCache } = require('../services/portalSummary.service');
 const {
     dbGet,
     dbRun,
