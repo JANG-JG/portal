@@ -346,22 +346,27 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
                 '{"summary":"한두 문장 한국어 요약","items":[{"day_no":1,"time_slot":"10:00","title":"실제 장소/활동명","place_id":null,"category":"나들이|맛집|카페|키즈|숙소|여행","memo":"추천 메뉴·아이 팁·관람 포인트","estimated_cost":0}],"checklist":[{"category":"필수|아이|날씨·계절|숙소·차량","item_name":"준비물명"}]}'
             ].join('\n');
 
-            const resp = await fetch(`${OLLAMA_HOST}/api/generate`, {
+            const resp = await fetch(`${OLLAMA_HOST}/api/chat`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     model,
-                    prompt,
-                    format: 'json',
+                    think: false,
                     stream: false,
-                    options: { temperature: 0.35, num_predict: 1200 }
+                    options: { temperature: 0.3, num_predict: 900 },
+                    messages: [
+                        { role: 'system', content: '한국어 가족 여행 플래너입니다. 설명 없이 유효한 순수 JSON 객체만 출력하세요.' },
+                        { role: 'user', content: prompt }
+                    ]
                 }),
                 signal: AbortSignal.timeout(45000)
             });
 
             if (resp.ok) {
                 const raw = await resp.json();
-                const parsed = JSON.parse(String(raw?.response || '{}').trim());
+                const content = String(raw?.message?.content || raw?.response || '').trim();
+                const jsonMatch = content.match(/\{[\s\S]*\}/);
+                const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : {};
                 const placeIdSet = new Set(places.map((p) => p.id));
 
                 if (Array.isArray(parsed.items) && parsed.items.length >= 2) {

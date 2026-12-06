@@ -293,11 +293,11 @@ async function enrichWithLocalLlm(rawText, webMeta, kakaoInfo) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             model,
+            think: false,
             stream: false,
-            format: 'json',
             options: { temperature: 0.2, num_predict: 260 },
             messages: [
-                { role: 'system', content: '한국어 JSON만 출력하세요.' },
+                { role: 'system', content: '한국어 JSON 객체만 출력하세요.' },
                 { role: 'user', content: prompt }
             ]
         }),
