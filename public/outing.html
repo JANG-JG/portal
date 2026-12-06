@@ -34,6 +34,7 @@
                         <span class="outing-stat-pill">가고 싶은 곳 <strong id="statWishlist">0</strong></span>
                         <span class="outing-stat-pill">다녀온 곳 <strong id="statVisited">0</strong></span>
                     </div>
+                    <button type="button" id="btnAlbumSync" class="outing-btn outing-btn-secondary outing-album-btn">📸 사진첩 회고</button>
                     <div class="outing-view-switch" role="group" aria-label="보기 전환">
                         <button type="button" id="btnViewCards" class="outing-switch-btn is-active">카드</button>
                         <button type="button" id="btnViewMap" class="outing-switch-btn">지도</button>
@@ -53,6 +54,22 @@
                 </div>
             </section>
         </header>
+
+        <!-- 이번 주말 추천 & 가족 투표 (네이티브 details 접기/펼치기) -->
+        <details id="weekendRecDetails" class="outing-weekend-panel" open>
+            <summary class="outing-weekend-summary">
+                <span>🌤️ 이번 주말 추천 &amp; 가족 투표</span>
+                <span id="weekendSummaryBadge" class="outing-weekend-badge">불러오는 중...</span>
+            </summary>
+            <div class="outing-weekend-body">
+                <div class="outing-weekend-toolbar">
+                    <div id="weekendMetaRow" class="outing-weekend-meta"></div>
+                    <button type="button" id="btnRefreshWeekend" class="outing-mini-btn" style="flex:0;padding:0 10px;">🔄 새로 추천</button>
+                </div>
+                <p id="weekendBriefingText" class="outing-weekend-briefing">주말 날씨와 가족 일정을 확인하고 있어요...</p>
+                <div id="weekendCandidatesGrid" class="outing-weekend-grid"></div>
+            </div>
+        </details>
 
         <!-- 검색 & 필터 바 -->
         <section class="outing-filter-bar" aria-label="검색 및 필터">
@@ -263,12 +280,30 @@
         </div>
     </dialog>
 
+    <!-- 가족 사진첩 GPS 자동 회고 모달 -->
+    <dialog id="albumSyncDialog" class="outing-dialog" closedby="any" aria-labelledby="albumSyncDialogTitle">
+        <div class="outing-dialog-head">
+            <h2 id="albumSyncDialogTitle" class="outing-dialog-title">📸 가족 사진첩 자동 회고</h2>
+            <form method="dialog">
+                <button type="submit" class="outing-icon-btn" aria-label="닫기">✕</button>
+            </form>
+        </div>
+        <div class="outing-dialog-body">
+            <p class="outing-weekend-briefing" style="margin-bottom:10px;">
+                가족 사진첩의 GPS 위치(반경 500m)와 촬영일을 비교해 다녀온 나들이·맛집 추억을 자동으로 찾아 연결해요.
+            </p>
+            <div id="albumSyncList" class="outing-album-list"></div>
+            <button type="button" id="btnApplyAlbumSync" class="outing-btn outing-btn-primary outing-btn-full" disabled>선택한 추억 연결하기</button>
+        </div>
+    </dialog>
+
     <!-- 토스트 알림 -->
     <div id="outingToast" class="outing-toast" role="status" aria-live="polite" hidden></div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous" defer></script>
     <script src="/js/outing-map.js" defer></script>
     <script src="/js/outing.js" defer></script>
+    <script src="/js/outing-phase2.js" defer></script>
     <script src="/api/jg-ui" defer></script>
 </body>
 </html>

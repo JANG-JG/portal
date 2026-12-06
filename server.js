@@ -479,6 +479,7 @@ app.use('/api/kindergarten', kindergartenRoutes);
 
 // 🗺️ 우리 가족 나들이·맛집 API (/api/outing/*)
 app.use('/api/outing', outingRoutes);
+app.use('/api/outing', require('./routes/outingPhase2.routes'));
 
 // 🎒 어린이 적응형 학습실 (/study, /study/*, /api/study/*)
 const studyRoutes = require('./routes/study.routes');

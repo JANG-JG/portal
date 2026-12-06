@@ -364,6 +364,12 @@ function initUnifiedNotificationScheduler(db, sendBroadcastPush, getLiveWeatherD
         const kstDayNum = new Date(`${kstDateStr}T12:00:00+09:00`).getDay();
         const isMedWeekend = (kstDayNum === 0 || kstDayNum === 6);
         checkFamilyMedicationsAndNotify(db, kstDateStr, kstTimeStr, isMedWeekend, sentHistoryCache);
+
+        // ======================================================================
+        // [E] 🗺️ 금요일 저녁 주말 나들이·맛집 AI 추천 자동 알림 (주 1회)
+        // ======================================================================
+        const { checkAndDispatchWeeklyOuting } = require('./outing/outingRecommender.service');
+        checkAndDispatchWeeklyOuting(kstDateStr, kstTimeStr, sendBroadcastPush, sentHistoryCache);
     }
 
     // [트리거 1] node-cron 1분 스케줄러 (지연 허용 오차 120초 지정)

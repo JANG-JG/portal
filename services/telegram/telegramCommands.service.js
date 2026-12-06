@@ -38,6 +38,10 @@ const {
     getBloodStatusPayload,
     recordQuickMedicationFromTelegram
 } = require('./telegramBlood.service');
+const {
+    handleOutingSaveCommand,
+    handleWeekendRecommendCommand
+} = require('./telegramOuting.service');
 
 function pGet(sql, params = []) {
     return new Promise((resolve, reject) => {
@@ -95,7 +99,9 @@ function buildHelpText() {
         '• <code>/삭제 메모 12</code> / <code>/삭제 일정 5</code> / <code>/삭제 할일 3</code> — 해당 번호 삭제',
         '• <code>/위키 공기청정기</code> / <code>/위키등록 제목 | 내용</code> — 가족 위키 검색·등록',
         '• <code>/장보기 우유, 계란</code> / <code>/할일 필터 청소</code> / <code>/완료 3</code> — 위키 버튼 원탭 완료 연동',
-        '• <code>/학습지 첫째 공룡</code> (또는 <code>/학습지 둘째 한글 딸기</code>) — 태블릿 학습지 생성 후 링크 발송'
+        '• <code>/학습지 첫째 공룡</code> (또는 <code>/학습지 둘째 한글 딸기</code>) — 태블릿 학습지 생성 후 링크 발송',
+        '• <code>/나들이</code> · <code>/맛집 [링크/메모]</code> (또는 지도 링크 바로 전송) — 우리 가족 나들이·맛집 위시리스트 저장',
+        '• <code>/주말추천</code> — 주말 날씨·가족 일정 기반 나들이·맛집 후보 3곳 추천'
     ].join('\n');
 }
 
@@ -361,6 +367,10 @@ async function executeTelegramCommand(rawText, authUser, senderId) {
                 const card = await getBloodStatusPayload();
                 reply = { text: card.text, replyMarkup: card.replyMarkup };
             }
+        } else if (cmd === '/나들이' || cmd === '/맛집' || cmd === '/장소' || cmd === '/outing') {
+            reply = await handleOutingSaveCommand(argText, authUser);
+        } else if (cmd === '/주말추천' || cmd === '/나들이추천' || cmd === '/weekend') {
+            reply = await handleWeekendRecommendCommand(authUser);
         } else {
             reply = `❓ 알 수 없는 명령어예요.\n\n${buildHelpText()}`;
         }

@@ -675,6 +675,9 @@ dialog.outing-dialog::backdrop {
     .outing-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .outing-weekend-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
     .outing-map-canvas {
         height: 460px;
     }
@@ -685,3 +688,236 @@ dialog.outing-dialog::backdrop {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
+
+/* ===== 2단계: 이번 주말 추천 & 가족 투표 (차분한 화이트 서피스 + 네이티브 details) ===== */
+.outing-weekend-panel {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    margin-bottom: 14px;
+    overflow: hidden;
+}
+
+.outing-weekend-summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 16px;
+    cursor: pointer;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #0f172a;
+    user-select: none;
+}
+
+.outing-weekend-summary::-webkit-details-marker {
+    display: none;
+}
+
+.outing-weekend-summary::before {
+    content: "";
+    inline-size: 0.65em;
+    block-size: 0.65em;
+    flex-shrink: 0;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+}
+
+.outing-weekend-panel[open] > .outing-weekend-summary::before {
+    transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .outing-weekend-summary::before {
+        transition: transform 0.2s ease;
+    }
+    .outing-weekend-panel::details-content {
+        interpolate-size: allow-keywords;
+        overflow: clip;
+        contain: layout;
+        transition: block-size 0.25s ease, content-visibility 0.25s ease allow-discrete;
+    }
+    .outing-weekend-panel:not([open])::details-content {
+        block-size: 0;
+    }
+}
+
+.outing-weekend-badge {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+    background: #f1f5f9;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.outing-weekend-body {
+    padding: 0 16px 16px;
+    border-top: 1px solid #f1f5f9;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.outing-weekend-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 12px;
+}
+
+.outing-weekend-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.outing-weekend-pill {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 4px 9px;
+    border-radius: 999px;
+}
+
+.outing-weekend-briefing {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #334155;
+}
+
+.outing-weekend-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+}
+
+.outing-weekend-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.outing-weekend-card.is-confirmed {
+    border-color: #0284c7;
+    background: #ffffff;
+}
+
+.outing-weekend-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.outing-weekend-card-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 4px;
+}
+
+.outing-weekend-card-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+    word-break: keep-all;
+}
+
+.outing-weekend-card-sub {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.outing-weekend-card-desc {
+    margin: 0;
+    font-size: 12.5px;
+    color: #475569;
+    line-height: 1.45;
+}
+
+.outing-weekend-card-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: auto;
+}
+
+.outing-weekend-empty {
+    margin: 0;
+    font-size: 13px;
+    color: #64748b;
+}
+
+/* ===== 2단계: 사진첩 자동 회고 모달 항목 ===== */
+.outing-album-btn {
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 12.5px;
+}
+
+.outing-album-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.outing-album-match {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+    cursor: pointer;
+}
+
+.outing-album-match.is-linked {
+    opacity: 0.72;
+}
+
+.outing-album-match-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.outing-album-match-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 13.5px;
+    color: #0f172a;
+}
+
+.outing-album-match-meta {
+    font-size: 12px;
+    color: #64748b;
+}
+
+.outing-album-sample-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+

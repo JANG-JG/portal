@@ -143,6 +143,19 @@ async function tryFastShortcutIntent(text, portalUser) {
         return { handled: true, text: res.text, replyMarkup: res.replyMarkup };
     }
 
+    // 🗺️ 네이버·카카오맵 링크 감지 시 나들이·맛집 위시리스트 자동 저장
+    const { tryAutoDetectOutingUrl, handleWeekendRecommendCommand } = require('./telegramOuting.service');
+    const urlDrop = await tryAutoDetectOutingUrl(normalized, portalUser);
+    if (urlDrop.handled) {
+        return urlDrop;
+    }
+
+    // 🌤️ 주말 나들이·맛집 추천 빠른 응답
+    if (/^(?:이번\s*)?주말\s*(?:나들이|맛집|어디\s*갈까|추천|어디가)[?？!]?$/.test(normalized)) {
+        const recText = await handleWeekendRecommendCommand({ portalUsername: portalUser?.username || 'upt0731' });
+        return { handled: true, text: recText };
+    }
+
     return { handled: false };
 }
 

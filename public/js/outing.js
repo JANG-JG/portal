@@ -355,6 +355,12 @@
                     <div style="color:#64748b;">
                         ${v.expense_amount > 0 ? `경비 ${formatWon(v.expense_amount)}${v.expense_memo ? ` (${escapeHtml(v.expense_memo)})` : ''} · ` : ''}작성: ${escapeHtml(v.created_by)}
                     </div>
+                    ${Array.isArray(v.album_photo_ids) && v.album_photo_ids.length > 0 ? `
+                        <div class="outing-album-sample-links" style="margin-top:6px;">
+                            ${v.album_photo_ids.slice(0, 5).map((pid) => `<a href="https://album.j-jg.cc/#photo-${encodeURIComponent(pid)}" target="_blank" rel="noopener noreferrer" class="outing-nav-link">📸 사진 #${escapeHtml(pid)}</a>`).join('')}
+                            ${v.album_photo_ids.length > 5 ? `<span class="outing-tag">외 ${v.album_photo_ids.length - 5}장</span>` : ''}
+                        </div>
+                    ` : ''}
                 </div>
             `).join('');
         } catch (err) {
@@ -524,6 +530,13 @@
             } catch (err) { showToast(err.message); }
         });
     }
+
+    window.OutingApp = {
+        reloadPlaces: loadPlaces,
+        showToast,
+        escapeHtml,
+        apiFetch
+    };
 
     document.addEventListener('DOMContentLoaded', () => {
         initDialogFallbacks();

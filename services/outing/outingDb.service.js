@@ -96,6 +96,36 @@ outingDb.serialize(() => {
         )
     `);
 
+    // 5. 주간 주말 AI 추천 스냅샷 및 투표·확정 기록
+    outingDb.run(`
+        CREATE TABLE IF NOT EXISTS outing_weekly_picks (
+            week_key TEXT PRIMARY KEY,
+            weekend_sat TEXT NOT NULL,
+            weekend_sun TEXT NOT NULL,
+            weather_json TEXT NOT NULL DEFAULT '{}',
+            free_days_json TEXT NOT NULL DEFAULT '[]',
+            candidate_ids_json TEXT NOT NULL DEFAULT '[]',
+            ai_briefing TEXT DEFAULT '',
+            ai_mode TEXT NOT NULL DEFAULT 'fallback',
+            confirmed_place_id INTEGER DEFAULT NULL,
+            confirmed_date TEXT DEFAULT '',
+            created_at DATETIME DEFAULT (datetime('now', 'localtime'))
+        )
+    `);
+
+    // 6. 나들이·맛집 운영 설정 (금요일 자동 추천 ON/OFF, 발송 시간 등)
+    outingDb.run(`
+        CREATE TABLE IF NOT EXISTS outing_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL DEFAULT '',
+            updated_at DATETIME DEFAULT (datetime('now', 'localtime'))
+        )
+    `);
+
+    outingDb.run(`INSERT OR IGNORE INTO outing_settings (key, value) VALUES ('weekly_recommend_enabled', '1')`);
+    outingDb.run(`INSERT OR IGNORE INTO outing_settings (key, value) VALUES ('weekly_recommend_day', '5')`);
+    outingDb.run(`INSERT OR IGNORE INTO outing_settings (key, value) VALUES ('weekly_recommend_time', '18:00')`);
+
     outingDb.run('CREATE INDEX IF NOT EXISTS idx_outing_places_status ON outing_places(status)');
     outingDb.run('CREATE INDEX IF NOT EXISTS idx_outing_places_category ON outing_places(category)');
     outingDb.run('CREATE INDEX IF NOT EXISTS idx_outing_votes_place ON outing_votes(place_id)');
@@ -129,6 +159,24 @@ function dbAll(sql, params = []) {
     });
 }
 
+async function getOutingSetting(key, defaultValue = '') {
+    try {
+        const row = await dbGet('SELECT value FROM outing_settings WHERE key = ?', [String(key)]);
+        return row && row.value !== undefined && row.value !== null ? String(row.value) : String(defaultValue);
+    } catch (_) {
+        return String(defaultValue);
+    }
+}
+
+async function setOutingSetting(key, value) {
+    await dbRun(
+        `INSERT INTO outing_settings (key, value, updated_at)
+         VALUES (?, ?, datetime('now', 'localtime'))
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now', 'localtime')`,
+        [String(key), String(value)]
+    );
+}
+
 /**
  * 선별적 로깅 (AI 호출/폴백, 외부 API 오류 등 중요 이벤트만 기록, 200건 롤링)
  */
@@ -149,5 +197,7 @@ module.exports = {
     dbRun,
     dbGet,
     dbAll,
+    getOutingSetting,
+    setOutingSetting,
     writeOutingLog
 };
