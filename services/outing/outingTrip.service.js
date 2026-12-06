@@ -279,13 +279,13 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
     if (validIds.length > 0) {
         const placeholders = validIds.map(() => '?').join(',');
         places = await dbAll(
-            `SELECT id, name, category, region, indoor_type, estimated_cost, ai_summary, memo
+            `SELECT id, name, category, region, indoor_outdoor, estimated_cost, ai_summary, memo
              FROM outing_places WHERE id IN (${placeholders})`,
             validIds
         );
     } else if (cleanRegion) {
         places = await dbAll(
-            `SELECT id, name, category, region, indoor_type, estimated_cost, ai_summary, memo
+            `SELECT id, name, category, region, indoor_outdoor, estimated_cost, ai_summary, memo
              FROM outing_places WHERE region LIKE ? OR address LIKE ?
              ORDER BY updated_at DESC LIMIT 6`,
             [`%${cleanRegion}%`, `%${cleanRegion}%`]
@@ -310,7 +310,7 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
     if (OLLAMA_HOST) {
         try {
             const placeLines = places.length > 0
-                ? places.map((p) => `- [id:${p.id}] ${p.name} (${p.category}, ${p.indoor_type}, 예상 ${p.estimated_cost || 0}원)`).join('\n')
+                ? places.map((p) => `- [id:${p.id}] ${p.name} (${p.category}, ${p.indoor_outdoor}, 예상 ${p.estimated_cost || 0}원)`).join('\n')
                 : '(선택된 장소 없음 — 지역 대표 가족 코스로 제안)';
 
             const prompt = [
