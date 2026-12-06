@@ -47,6 +47,7 @@ const modulesRoutes = require('./routes/modules.routes');
 const aiRoutes = require('./routes/ai.routes');
 const aiHistoryRoutes = require('./routes/ai-history.routes');
 const kindergartenRoutes = require('./routes/kindergarten.routes');
+const outingRoutes = require('./routes/outing.routes');
 
 const app = express();
 app.disable('x-powered-by');
@@ -279,6 +280,11 @@ app.get(['/calendar', '/calendar.html'], authenticateToken, (req, res) => {
     sendHtml(res, 'calendar.html');
 });
 
+// 1-3-1. 우리 가족 나들이·맛집 화면
+app.get(['/outing', '/outing.html'], authenticateToken, (req, res) => {
+    sendHtml(res, 'outing.html');
+});
+
 // 1-4. 유치원 사진 수집 관리 화면 (관리자 전용)
 app.get(['/kindergarten', '/kindergarten.html'], authenticateToken, requireAdmin, (req, res) => {
     sendHtml(res, 'kindergarten.html');
@@ -470,6 +476,9 @@ app.use('/', aiHistoryRoutes);
 
 // 🏫 유치원 사진 수집 API (/api/kindergarten/*)
 app.use('/api/kindergarten', kindergartenRoutes);
+
+// 🗺️ 우리 가족 나들이·맛집 API (/api/outing/*)
+app.use('/api/outing', outingRoutes);
 
 // 🎒 어린이 적응형 학습실 (/study, /study/*, /api/study/*)
 const studyRoutes = require('./routes/study.routes');

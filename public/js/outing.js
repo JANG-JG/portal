@@ -1,0 +1,533 @@
+/**
+ * 🗺️ 우리 가족 나들이·맛집 클라이언트 컨트롤러
+ * - 링크/텍스트 AI 자동 정리, 카드/지도 전환, 가족 ❤️ 투표, 방문 기록·경비, 캘린더 등록
+ */
+(function () {
+    const TAG_OPTIONS = ['주차 편함', '키즈존', '아기의자', '유모차 가능', '예약 추천', '당일치기', '근교 드라이브', '반나절 코스'];
+    const INDOOR_LABELS = { indoor: '🏠 실내', outdoor: '☀️ 야외', both: '실내·야외' };
+
+    const state = {
+        places: [],
+        view: 'cards',
+        status: '',
+        category: '',
+        indoor: '',
+        tag: '',
+        q: '',
+        sort: 'recent',
+        selectedTags: new Set(),
+        activeVisitPlaceId: null
+    };
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatWon(num) {
+        const n = Number(num) || 0;
+        return n > 0 ? `${n.toLocaleString('ko-KR')}원` : '';
+    }
+
+    function todayYmd() {
+        const d = new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+        const el = document.getElementById('outingToast');
+        if (!el) return;
+        el.textContent = msg;
+        el.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+    }
+
+    async function apiFetch(url, options = {}) {
+        const res = await fetch(url, {
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+            ...options
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            throw new Error(data.message || '요청 처리 중 오류가 발생했습니다.');
+        }
+        return data;
+    }
+
+    // Modern Web Guidance: Safari 등 closedBy 미지원 브라우저용 light-dismiss 폴백
+    function initDialogFallbacks() {
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+            const isOutside = (e, dialog) => {
+                const r = dialog.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            document.querySelectorAll('dialog[closedby="any"]').forEach((dialog) => {
+                let pressedOutside = false;
+                dialog.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e, dialog); });
+                dialog.addEventListener('pointerup', (e) => {
+                    if (pressedOutside && isOutside(e, dialog)) dialog.close();
+                });
+            });
+        }
+
+        document.querySelectorAll('dialog').forEach((dialog) => {
+            dialog.addEventListener('close', () => { dialog.returnValue = ''; });
+        });
+
+        document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const dlg = document.getElementById(btn.dataset.closeDialog);
+                if (dlg && dlg.open) dlg.close();
+            });
+        });
+    }
+
+    function renderTagPicker() {
+        const wrap = document.getElementById('placeTagPicker');
+        if (!wrap) return;
+        wrap.innerHTML = TAG_OPTIONS.map((tag) => {
+            const active = state.selectedTags.has(tag) ? 'is-selected' : '';
+            return `<button type="button" class="outing-tag-toggle ${active}" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`;
+        }).join('');
+        wrap.querySelectorAll('.outing-tag-toggle').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const t = btn.dataset.tag;
+                if (state.selectedTags.has(t)) state.selectedTags.delete(t);
+                else state.selectedTags.add(t);
+                btn.classList.toggle('is-selected', state.selectedTags.has(t));
+            });
+        });
+    }
+
+    function buildNavLinks(place) {
+        const query = encodeURIComponent(`${place.name}${place.region ? ' ' + place.region : ''}`);
+        const naverUrl = `https://map.naver.com/p/search/${query}`;
+        const kakaoUrl = Number.isFinite(place.lat) && Number.isFinite(place.lng)
+            ? `https://map.kakao.com/link/to/${encodeURIComponent(place.name)},${place.lat},${place.lng}`
+            : `https://map.kakao.com/link/search/${query}`;
+        const tmapUrl = Number.isFinite(place.lat) && Number.isFinite(place.lng)
+            ? `https://apis.openapi.sk.com/tmap/app/routes?appKey=&name=${encodeURIComponent(place.name)}&lon=${place.lng}&lat=${place.lat}`
+            : `tmap://search?name=${encodeURIComponent(place.name)}`;
+
+        const links = [
+            `<a class="outing-nav-link" href="${naverUrl}" target="_blank" rel="noopener noreferrer">네이버지도</a>`,
+            `<a class="outing-nav-link" href="${kakaoUrl}" target="_blank" rel="noopener noreferrer">카카오맵</a>`,
+            `<a class="outing-nav-link" href="${tmapUrl}" target="_blank" rel="noopener noreferrer">티맵</a>`
+        ];
+        if (place.source_url) {
+            links.push(`<a class="outing-nav-link" href="${escapeHtml(place.source_url)}" target="_blank" rel="noopener noreferrer">원본 링크</a>`);
+        }
+        return links.join('');
+    }
+
+    function renderCards() {
+        const grid = document.getElementById('cardViewSection');
+        const empty = document.getElementById('emptyStateSection');
+        if (!grid || !empty) return;
+
+        if (!state.places.length) {
+            grid.innerHTML = '';
+            empty.hidden = false;
+            return;
+        }
+        empty.hidden = true;
+
+        grid.innerHTML = state.places.map((p) => {
+            const statusBadge = p.revisit_badge
+                ? '<span class="outing-badge outing-badge-revisit">⭐ 재방문 강추</span>'
+                : (p.status === 'visited'
+                    ? '<span class="outing-badge outing-badge-visited">다녀온 곳</span>'
+                    : '<span class="outing-badge">가고 싶은 곳</span>');
+
+            const indoorBadge = `<span class="outing-badge">${escapeHtml(INDOOR_LABELS[p.indoor_outdoor] || '실내·야외')}</span>`;
+            const tagsHtml = (p.tags || []).map(t => `<span class="outing-tag">#${escapeHtml(t)}</span>`).join('');
+
+            const metaItems = [];
+            if (p.visit_count > 0) metaItems.push(`방문 ${p.visit_count}회 · ★ ${p.avg_rating}`);
+            if (p.total_expense > 0) metaItems.push(`누적 경비 ${formatWon(p.total_expense)}`);
+            else if (p.estimated_cost > 0) metaItems.push(`예상 ${formatWon(p.estimated_cost)}`);
+            metaItems.push(`등록: ${escapeHtml(p.created_by)}`);
+
+            const enrichBtn = !p.ai_enriched
+                ? `<button type="button" class="outing-mini-btn" data-action="enrich" data-id="${p.id}">✨ AI 보강</button>`
+                : '';
+
+            return `
+                <article class="outing-card">
+                    <div class="outing-card-top">
+                        <div class="outing-card-title-wrap">
+                            <div class="outing-card-badges">
+                                <span class="outing-badge">${escapeHtml(p.category)}</span>
+                                ${statusBadge}
+                                ${indoorBadge}
+                            </div>
+                            <h2 class="outing-card-name">${escapeHtml(p.name)}</h2>
+                            <p class="outing-card-region">${escapeHtml(p.address || p.region || '지역 정보 미입력')}</p>
+                        </div>
+                        <button type="button" class="outing-vote-btn ${p.voted_by_me ? 'is-voted' : ''}" data-action="vote" data-id="${p.id}" aria-label="가고 싶어요 투표">
+                            <span>${p.voted_by_me ? '❤️' : '🤍'}</span>
+                            <span>${p.vote_count}</span>
+                        </button>
+                    </div>
+                    ${p.ai_summary ? `<p class="outing-card-summary">${escapeHtml(p.ai_summary)}</p>` : ''}
+                    ${p.memo ? `<p class="outing-card-summary" style="color:#64748b;">메모: ${escapeHtml(p.memo)}</p>` : ''}
+                    ${tagsHtml ? `<div class="outing-card-tags">${tagsHtml}</div>` : ''}
+                    <div class="outing-nav-links">${buildNavLinks(p)}</div>
+                    <div class="outing-card-meta">${metaItems.map(m => `<span>${m}</span>`).join('')}</div>
+                    <div class="outing-card-actions">
+                        <button type="button" class="outing-mini-btn" data-action="visit" data-id="${p.id}">✍️ 기록·캘린더</button>
+                        ${enrichBtn}
+                        <button type="button" class="outing-mini-btn" data-action="edit" data-id="${p.id}">수정</button>
+                    </div>
+                </article>
+            `;
+        }).join('');
+    }
+
+    async function loadPlaces() {
+        const params = new URLSearchParams();
+        if (state.status) params.set('status', state.status);
+        if (state.category) params.set('category', state.category);
+        if (state.indoor) params.set('indoor', state.indoor);
+        if (state.tag) params.set('tag', state.tag);
+        if (state.q) params.set('q', state.q);
+        if (state.sort) params.set('sort', state.sort);
+
+        try {
+            const data = await apiFetch(`/api/outing/places?${params.toString()}`);
+            state.places = data.places || [];
+            const st = data.stats || {};
+            document.getElementById('statTotal').textContent = st.total || 0;
+            document.getElementById('statWishlist').textContent = st.wishlist || 0;
+            document.getElementById('statVisited').textContent = st.visited || 0;
+
+            renderCards();
+            if (state.view === 'map' && window.OutingMap) {
+                window.OutingMap.render(state.places);
+            }
+        } catch (err) {
+            showToast(err.message);
+        }
+    }
+
+    function openPlaceDialog(mode, data = {}, noticeText = '') {
+        const dlg = document.getElementById('placeDialog');
+        const titleEl = document.getElementById('placeDialogTitle');
+        const noticeEl = document.getElementById('aiModeNotice');
+        const deleteBtn = document.getElementById('btnDeletePlace');
+
+        titleEl.textContent = mode === 'edit' ? '장소 정보 수정' : '새 장소 등록';
+        document.getElementById('placeId').value = mode === 'edit' ? String(data.id || '') : '';
+        document.getElementById('placeName').value = data.name || '';
+        document.getElementById('placeCategory').value = data.category || '나들이';
+        document.getElementById('placeIndoor').value = data.indoor_outdoor || 'both';
+        document.getElementById('placeRegion').value = data.region || '';
+        document.getElementById('placeAddress').value = data.address || '';
+        document.getElementById('placeSourceUrl').value = data.source_url || '';
+        document.getElementById('placeSummary').value = data.ai_summary || '';
+        document.getElementById('placeMemo').value = data.memo || '';
+        document.getElementById('placeCost').value = data.estimated_cost || '';
+        document.getElementById('placeLat').value = Number.isFinite(data.lat) ? String(data.lat) : '';
+        document.getElementById('placeLng').value = Number.isFinite(data.lng) ? String(data.lng) : '';
+        document.getElementById('placeAiEnriched').value = data.ai_enriched ? '1' : '0';
+
+        state.selectedTags = new Set(Array.isArray(data.tags) ? data.tags : []);
+        renderTagPicker();
+
+        if (noticeText) {
+            noticeEl.textContent = noticeText;
+            noticeEl.hidden = false;
+        } else {
+            noticeEl.hidden = true;
+        }
+
+        deleteBtn.hidden = !(mode === 'edit' && data.can_delete);
+        dlg.showModal();
+    }
+
+    async function handleAiParse() {
+        const inputEl = document.getElementById('quickParseInput');
+        const btn = document.getElementById('btnAiParse');
+        const raw = (inputEl.value || '').trim();
+        if (!raw) {
+            showToast('링크나 장소 메모를 먼저 입력해 주세요.');
+            inputEl.focus();
+            return;
+        }
+        btn.disabled = true;
+        btn.textContent = '정리하는 중...';
+        try {
+            const { draft } = await apiFetch('/api/outing/parse', {
+                method: 'POST',
+                body: JSON.stringify({ input: raw })
+            });
+            const notice = draft.ai_mode === 'hp17_llm'
+                ? '✨ HP17 로컬 AI와 카카오 로컬로 정보를 자동 정리했어요. 확인 후 저장해 주세요.'
+                : '💡 HP17 AI가 오프라인이라 웹 제목·카카오 로컬·규칙 기반으로 정리했어요. 바로 저장하고 나중에 [AI 보강]을 누를 수 있어요.';
+            openPlaceDialog('create', draft, notice);
+        } catch (err) {
+            showToast(err.message);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '✨ AI 자동 정리로 등록';
+        }
+    }
+
+    async function handleSavePlace(e) {
+        e.preventDefault();
+        const id = document.getElementById('placeId').value;
+        const payload = {
+            name: document.getElementById('placeName').value.trim(),
+            category: document.getElementById('placeCategory').value,
+            indoor_outdoor: document.getElementById('placeIndoor').value,
+            region: document.getElementById('placeRegion').value.trim(),
+            address: document.getElementById('placeAddress').value.trim(),
+            source_url: document.getElementById('placeSourceUrl').value.trim(),
+            ai_summary: document.getElementById('placeSummary').value.trim(),
+            memo: document.getElementById('placeMemo').value.trim(),
+            estimated_cost: parseInt(document.getElementById('placeCost').value, 10) || 0,
+            lat: document.getElementById('placeLat').value ? Number(document.getElementById('placeLat').value) : null,
+            lng: document.getElementById('placeLng').value ? Number(document.getElementById('placeLng').value) : null,
+            ai_enriched: document.getElementById('placeAiEnriched').value === '1',
+            tags: Array.from(state.selectedTags)
+        };
+
+        try {
+            if (id) {
+                await apiFetch(`/api/outing/places/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+                showToast('장소 정보가 수정되었어요.');
+            } else {
+                await apiFetch('/api/outing/places', { method: 'POST', body: JSON.stringify(payload) });
+                document.getElementById('quickParseInput').value = '';
+                showToast('새 장소가 저장되었어요.');
+            }
+            document.getElementById('placeDialog').close();
+            await loadPlaces();
+        } catch (err) {
+            showToast(err.message);
+        }
+    }
+
+    async function openVisitDialog(placeId) {
+        const place = state.places.find(p => p.id === placeId);
+        if (!place) return;
+        state.activeVisitPlaceId = placeId;
+        document.getElementById('visitPlaceName').textContent = `${place.name}${place.region ? ` (${place.region})` : ''}`;
+        document.getElementById('visitDate').value = todayYmd();
+        document.getElementById('calDate').value = todayYmd();
+        document.getElementById('calTime').value = '';
+        document.getElementById('visitRating').value = '5';
+        document.getElementById('visitExpense').value = '';
+        document.getElementById('visitExpenseMemo').value = '';
+        document.getElementById('visitComment').value = '';
+        document.getElementById('visitRevisit').checked = false;
+
+        document.getElementById('visitDialog').showModal();
+        await loadVisits(placeId);
+    }
+
+    async function loadVisits(placeId) {
+        const listEl = document.getElementById('visitHistoryList');
+        listEl.innerHTML = '<p style="font-size:12.5px;color:#64748b;margin:0;">불러오는 중...</p>';
+        try {
+            const { visits } = await apiFetch(`/api/outing/places/${placeId}/visits`);
+            if (!visits.length) {
+                listEl.innerHTML = '<p style="font-size:12.5px;color:#64748b;margin:0;">아직 남겨진 방문 기록이 없어요.</p>';
+                return;
+            }
+            listEl.innerHTML = visits.map((v) => `
+                <div class="outing-visit-item">
+                    <div class="outing-visit-head">
+                        <strong>${escapeHtml(v.visited_date)} · ★ ${v.rating}${v.revisit_badge ? ' · ⭐ 재방문 강추' : ''}</strong>
+                        ${v.can_delete ? `<button type="button" class="outing-mini-btn" style="flex:0;min-height:26px;padding:0 8px;" data-del-visit="${v.id}">삭제</button>` : ''}
+                    </div>
+                    ${v.comment ? `<div style="margin-bottom:4px;color:#334155;">${escapeHtml(v.comment)}</div>` : ''}
+                    <div style="color:#64748b;">
+                        ${v.expense_amount > 0 ? `경비 ${formatWon(v.expense_amount)}${v.expense_memo ? ` (${escapeHtml(v.expense_memo)})` : ''} · ` : ''}작성: ${escapeHtml(v.created_by)}
+                    </div>
+                </div>
+            `).join('');
+        } catch (err) {
+            listEl.innerHTML = `<p style="font-size:12.5px;color:#dc2626;margin:0;">${escapeHtml(err.message)}</p>`;
+        }
+    }
+
+    function setView(nextView) {
+        state.view = nextView;
+        const isMap = nextView === 'map';
+        document.getElementById('btnViewCards').classList.toggle('is-active', !isMap);
+        document.getElementById('btnViewMap').classList.toggle('is-active', isMap);
+        document.getElementById('mapViewSection').hidden = !isMap;
+        document.getElementById('cardViewSection').style.display = isMap ? 'none' : '';
+        if (isMap && window.OutingMap) {
+            window.OutingMap.render(state.places);
+        }
+    }
+
+    function bindEvents() {
+        document.getElementById('btnAiParse').addEventListener('click', handleAiParse);
+        document.getElementById('quickParseInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); handleAiParse(); }
+        });
+        document.getElementById('btnManualAdd').addEventListener('click', () => openPlaceDialog('create', {}));
+        document.getElementById('placeForm').addEventListener('submit', handleSavePlace);
+
+        document.getElementById('btnDeletePlace').addEventListener('click', async () => {
+            const id = document.getElementById('placeId').value;
+            if (!id || !confirm('이 장소를 삭제할까요?')) return;
+            try {
+                await apiFetch(`/api/outing/places/${id}`, { method: 'DELETE' });
+                document.getElementById('placeDialog').close();
+                showToast('장소가 삭제되었어요.');
+                await loadPlaces();
+            } catch (err) {
+                showToast(err.message);
+            }
+        });
+
+        document.getElementById('btnViewCards').addEventListener('click', () => setView('cards'));
+        document.getElementById('btnViewMap').addEventListener('click', () => setView('map'));
+
+        let searchTimer = null;
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => {
+                state.q = e.target.value.trim();
+                loadPlaces();
+            }, 220);
+        });
+
+        document.getElementById('sortSelect').addEventListener('change', (e) => {
+            state.sort = e.target.value;
+            loadPlaces();
+        });
+
+        document.getElementById('statusFilterChips').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-status]');
+            if (!btn) return;
+            state.status = btn.dataset.status;
+            document.querySelectorAll('#statusFilterChips .outing-chip').forEach(c => c.classList.toggle('is-active', c === btn));
+            loadPlaces();
+        });
+
+        document.getElementById('subFilterChips').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-filter-type]');
+            if (!btn) return;
+            const type = btn.dataset.filterType;
+            const val = btn.dataset.val;
+            if (type === 'category') {
+                state.category = val;
+                state.indoor = '';
+                state.tag = '';
+            } else if (type === 'indoor') {
+                state.indoor = state.indoor === val ? '' : val;
+            } else if (type === 'tag') {
+                state.tag = state.tag === val ? '' : val;
+            }
+            document.querySelectorAll('#subFilterChips .outing-chip').forEach((c) => {
+                const t = c.dataset.filterType;
+                const v = c.dataset.val;
+                const active = (t === 'category' && state.category === v)
+                    || (t === 'indoor' && state.indoor === v)
+                    || (t === 'tag' && state.tag === v);
+                c.classList.toggle('is-active', active);
+            });
+            loadPlaces();
+        });
+
+        document.getElementById('cardViewSection').addEventListener('click', async (e) => {
+            const btn = e.target.closest('[data-action]');
+            if (!btn) return;
+            const id = Number(btn.dataset.id);
+            const action = btn.dataset.action;
+            if (action === 'vote') {
+                try {
+                    await apiFetch(`/api/outing/places/${id}/vote`, { method: 'POST' });
+                    await loadPlaces();
+                } catch (err) { showToast(err.message); }
+            } else if (action === 'edit') {
+                const place = state.places.find(p => p.id === id);
+                if (place) openPlaceDialog('edit', place);
+            } else if (action === 'visit') {
+                await openVisitDialog(id);
+            } else if (action === 'enrich') {
+                btn.disabled = true;
+                btn.textContent = 'AI 보강 중...';
+                try {
+                    await apiFetch(`/api/outing/places/${id}/enrich`, { method: 'POST' });
+                    showToast('HP17 AI 정보 보강이 완료되었어요.');
+                    await loadPlaces();
+                } catch (err) {
+                    showToast(err.message);
+                    btn.disabled = false;
+                    btn.textContent = '✨ AI 보강';
+                }
+            }
+        });
+
+        document.getElementById('visitForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!state.activeVisitPlaceId) return;
+            try {
+                await apiFetch(`/api/outing/places/${state.activeVisitPlaceId}/visits`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        visited_date: document.getElementById('visitDate').value,
+                        rating: Number(document.getElementById('visitRating').value) || 5,
+                        expense_amount: parseInt(document.getElementById('visitExpense').value, 10) || 0,
+                        expense_memo: document.getElementById('visitExpenseMemo').value.trim(),
+                        comment: document.getElementById('visitComment').value.trim(),
+                        revisit_badge: document.getElementById('visitRevisit').checked
+                    })
+                });
+                showToast('방문 기록이 저장되었어요.');
+                document.getElementById('visitComment').value = '';
+                document.getElementById('visitExpense').value = '';
+                document.getElementById('visitExpenseMemo').value = '';
+                await loadVisits(state.activeVisitPlaceId);
+                await loadPlaces();
+            } catch (err) { showToast(err.message); }
+        });
+
+        document.getElementById('btnAddCalendar').addEventListener('click', async () => {
+            if (!state.activeVisitPlaceId) return;
+            try {
+                const res = await apiFetch(`/api/outing/places/${state.activeVisitPlaceId}/calendar`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        event_date: document.getElementById('calDate').value,
+                        event_time: document.getElementById('calTime').value
+                    })
+                });
+                showToast(res.message || '캘린더에 등록되었어요.');
+            } catch (err) { showToast(err.message); }
+        });
+
+        document.getElementById('visitHistoryList').addEventListener('click', async (e) => {
+            const btn = e.target.closest('[data-del-visit]');
+            if (!btn || !confirm('이 방문 기록을 삭제할까요?')) return;
+            try {
+                await apiFetch(`/api/outing/visits/${btn.dataset.delVisit}`, { method: 'DELETE' });
+                showToast('방문 기록이 삭제되었어요.');
+                await loadVisits(state.activeVisitPlaceId);
+                await loadPlaces();
+            } catch (err) { showToast(err.message); }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        initDialogFallbacks();
+        bindEvents();
+        loadPlaces();
+    });
+})();

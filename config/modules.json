@@ -358,6 +358,59 @@
     "dbPath": "portal/portal.db"
   },
   {
+    "id": "outing",
+    "name": "나들이·맛집",
+    "icon": "🗺️",
+    "description": "우리 가족 가고 싶은 곳, AI 링크 자동 정리, 지도 탐색 및 방문·경비 기록",
+    "category": "라이프",
+    "entryUrl": "/outing",
+    "baseUrl": "",
+    "ssoEnabled": false,
+    "adminOnly": false,
+    "defaultFamilyAllowed": true,
+    "order": 65,
+    "enabled": true,
+    "nav": {
+      "enabled": true,
+      "label": "나들이·맛집",
+      "entryUrl": "/outing",
+      "subLinks": [
+        {
+          "name": "전체 장소·지도",
+          "url": "/outing",
+          "icon": "🗺️",
+          "desc": "가고 싶은 곳과 다녀온 곳 카드·지도 보기"
+        }
+      ]
+    },
+    "quickStrip": [
+      {
+        "id": "outing-quick",
+        "label": "나들이·맛집",
+        "icon": "🗺️",
+        "type": "link",
+        "url": "/outing"
+      }
+    ],
+    "portalWidget": null,
+    "admin": {
+      "enabled": true,
+      "title": "나들이·맛집 관리",
+      "icon": "🗺️",
+      "tabId": "tab-outing",
+      "subMenus": [
+        {
+          "id": "subpane-outing-main",
+          "title": "장소·지도 현황",
+          "icon": "🗺️",
+          "type": "iframe",
+          "src": "/outing"
+        }
+      ]
+    },
+    "dbPath": "portal/data/outing.db"
+  },
+  {
     "id": "album",
     "name": "우리 가족 사진첩",
     "icon": "📸",

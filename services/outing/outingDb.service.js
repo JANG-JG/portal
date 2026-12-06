@@ -1,0 +1,153 @@
+/**
+ * 🗺️ 우리 가족 나들이·맛집 독립 SQLite DB 서비스 (portal/data/outing.db)
+ * - portal.db와 분리된 독립 파일로 쓰기 경합 방지 및 향후 분리 이식성 확보
+ * - WAL 모드, 권한 600, 선별적 작업 로그(200건 롤링) 관리
+ */
+const fs = require('fs');
+const path = require('path');
+const sqlite3 = require('sqlite3').verbose();
+
+const DATA_DIR = path.join(__dirname, '../../data');
+const DB_PATH = path.join(DATA_DIR, 'outing.db');
+
+if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+}
+
+const outingDb = new sqlite3.Database(DB_PATH, (err) => {
+    if (err) {
+        console.error('❌ [OutingDB] 연결 실패:', err.message);
+        return;
+    }
+    try { fs.chmodSync(DB_PATH, 0o600); } catch (_) {}
+    console.log('✅ [OutingDB] 독립 SQLite 연결 완료:', DB_PATH);
+});
+
+outingDb.serialize(() => {
+    outingDb.run('PRAGMA journal_mode = WAL');
+    outingDb.run('PRAGMA foreign_keys = ON');
+    outingDb.run('PRAGMA busy_timeout = 5000');
+
+    // 1. 장소 마스터 (위시리스트 / 다녀온 곳 / 재방문 강추)
+    outingDb.run(`
+        CREATE TABLE IF NOT EXISTS outing_places (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT '나들이',
+            status TEXT NOT NULL DEFAULT 'wishlist',
+            region TEXT DEFAULT '',
+            address TEXT DEFAULT '',
+            lat REAL,
+            lng REAL,
+            indoor_outdoor TEXT NOT NULL DEFAULT 'both',
+            tags_json TEXT NOT NULL DEFAULT '[]',
+            source_url TEXT DEFAULT '',
+            ai_summary TEXT DEFAULT '',
+            memo TEXT DEFAULT '',
+            estimated_cost INTEGER DEFAULT 0,
+            ai_enriched INTEGER NOT NULL DEFAULT 0,
+            created_by TEXT NOT NULL,
+            created_at DATETIME DEFAULT (datetime('now', 'localtime')),
+            updated_at DATETIME DEFAULT (datetime('now', 'localtime'))
+        )
+    `);
+
+    // 2. 가족 '가고 싶어요 ❤️' 투표
+    outingDb.run(`
+        CREATE TABLE IF NOT EXISTS outing_votes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            place_id INTEGER NOT NULL,
+            user_id TEXT NOT NULL,
+            week_key TEXT DEFAULT '',
+            created_at DATETIME DEFAULT (datetime('now', 'localtime')),
+            UNIQUE(place_id, user_id, week_key),
+            FOREIGN KEY (place_id) REFERENCES outing_places(id) ON DELETE CASCADE
+        )
+    `);
+
+    // 3. 방문 기록 · 별점 · 한줄평 · 재방문 강추 · 간단 경비
+    outingDb.run(`
+        CREATE TABLE IF NOT EXISTS outing_visits (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            place_id INTEGER NOT NULL,
+            visited_date TEXT NOT NULL,
+            rating INTEGER NOT NULL DEFAULT 5,
+            revisit_badge INTEGER NOT NULL DEFAULT 0,
+            comment TEXT DEFAULT '',
+            expense_amount INTEGER DEFAULT 0,
+            expense_memo TEXT DEFAULT '',
+            album_photo_ids_json TEXT NOT NULL DEFAULT '[]',
+            created_by TEXT NOT NULL,
+            created_at DATETIME DEFAULT (datetime('now', 'localtime')),
+            FOREIGN KEY (place_id) REFERENCES outing_places(id) ON DELETE CASCADE
+        )
+    `);
+
+    // 4. 선별적 운영 로그 (AI 파싱·폴백·카카오 API 오류 등 최근 200건 롤링)
+    outingDb.run(`
+        CREATE TABLE IF NOT EXISTS outing_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_type TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'ok',
+            actor TEXT DEFAULT 'system',
+            detail TEXT DEFAULT '',
+            duration_ms INTEGER DEFAULT 0,
+            created_at DATETIME DEFAULT (datetime('now', 'localtime'))
+        )
+    `);
+
+    outingDb.run('CREATE INDEX IF NOT EXISTS idx_outing_places_status ON outing_places(status)');
+    outingDb.run('CREATE INDEX IF NOT EXISTS idx_outing_places_category ON outing_places(category)');
+    outingDb.run('CREATE INDEX IF NOT EXISTS idx_outing_votes_place ON outing_votes(place_id)');
+    outingDb.run('CREATE INDEX IF NOT EXISTS idx_outing_visits_place ON outing_visits(place_id)');
+});
+
+function dbRun(sql, params = []) {
+    return new Promise((resolve, reject) => {
+        outingDb.run(sql, params, function (err) {
+            if (err) return reject(err);
+            resolve({ lastID: this.lastID, changes: this.changes });
+        });
+    });
+}
+
+function dbGet(sql, params = []) {
+    return new Promise((resolve, reject) => {
+        outingDb.get(sql, params, (err, row) => {
+            if (err) return reject(err);
+            resolve(row || null);
+        });
+    });
+}
+
+function dbAll(sql, params = []) {
+    return new Promise((resolve, reject) => {
+        outingDb.all(sql, params, (err, rows) => {
+            if (err) return reject(err);
+            resolve(rows || []);
+        });
+    });
+}
+
+/**
+ * 선별적 로깅 (AI 호출/폴백, 외부 API 오류 등 중요 이벤트만 기록, 200건 롤링)
+ */
+function writeOutingLog(eventType, status = 'ok', actor = 'system', detail = '', durationMs = 0) {
+    const safeDetail = String(detail || '').slice(0, 300);
+    outingDb.run(
+        `INSERT INTO outing_logs (event_type, status, actor, detail, duration_ms) VALUES (?, ?, ?, ?, ?)`,
+        [String(eventType || 'unknown').slice(0, 40), String(status || 'ok').slice(0, 20), String(actor || 'system').slice(0, 40), safeDetail, Math.max(0, parseInt(durationMs, 10) || 0)],
+        () => {
+            outingDb.run(`DELETE FROM outing_logs WHERE id NOT IN (SELECT id FROM outing_logs ORDER BY id DESC LIMIT 200)`);
+        }
+    );
+}
+
+module.exports = {
+    outingDb,
+    DB_PATH,
+    dbRun,
+    dbGet,
+    dbAll,
+    writeOutingLog
+};

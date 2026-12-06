@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리 가족 나들이·맛집 - JG 포털</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon-v2.svg">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-v2-192.png">
+    <link rel="apple-touch-icon" href="/icon-v2-192.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="color-scheme" content="light">
+
+    <link rel="stylesheet" href="/css/pretendard.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+    <link rel="stylesheet" href="/css/outing.css">
+</head>
+<body>
+    <!-- JG 통합 상단 내비게이션 바 -->
+    <div id="unified-nav-root" style="min-height: 54px;"></div>
+
+    <main class="outing-page">
+        <!-- 상단 헤더 -->
+        <header class="outing-header">
+            <div class="outing-header-main">
+                <div>
+                    <h1 class="outing-title">🗺️ 우리 가족 나들이·맛집</h1>
+                    <p class="outing-subtitle">가고 싶은 곳을 모아두고, 다녀온 추억과 경비를 함께 기록해요.</p>
+                </div>
+                <div class="outing-header-actions">
+                    <div class="outing-stats" aria-label="장소 통계">
+                        <span class="outing-stat-pill">전체 <strong id="statTotal">0</strong></span>
+                        <span class="outing-stat-pill">가고 싶은 곳 <strong id="statWishlist">0</strong></span>
+                        <span class="outing-stat-pill">다녀온 곳 <strong id="statVisited">0</strong></span>
+                    </div>
+                    <div class="outing-view-switch" role="group" aria-label="보기 전환">
+                        <button type="button" id="btnViewCards" class="outing-switch-btn is-active">카드</button>
+                        <button type="button" id="btnViewMap" class="outing-switch-btn">지도</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 빠른 AI 링크/메모 정리 바 -->
+            <section class="outing-quick-box" aria-label="빠른 장소 등록">
+                <label for="quickParseInput" class="outing-sr-only">네이버·카카오맵 링크나 장소 메모 입력</label>
+                <div class="outing-quick-row">
+                    <input type="text" id="quickParseInput" class="outing-input" placeholder="네이버·카카오맵 링크나 장소 메모를 붙여넣어 보세요 (예: 용인 어린이박물관 주차 편함)" maxlength="1000">
+                </div>
+                <div class="outing-quick-btns">
+                    <button type="button" id="btnAiParse" class="outing-btn outing-btn-primary">✨ AI 자동 정리로 등록</button>
+                    <button type="button" id="btnManualAdd" class="outing-btn outing-btn-secondary">+ 직접 입력</button>
+                </div>
+            </section>
+        </header>
+
+        <!-- 검색 & 필터 바 -->
+        <section class="outing-filter-bar" aria-label="검색 및 필터">
+            <div class="outing-search-row">
+                <input type="search" id="searchInput" class="outing-input" placeholder="장소명, 지역, 태그, 메모 검색..." aria-label="장소 검색">
+                <select id="sortSelect" class="outing-select" aria-label="정렬 기준">
+                    <option value="recent">최신순</option>
+                    <option value="votes">가고 싶어요순</option>
+                    <option value="rating">별점순</option>
+                </select>
+            </div>
+
+            <div class="outing-chips" id="statusFilterChips" role="group" aria-label="상태 필터">
+                <button type="button" class="outing-chip is-active" data-status="">전체</button>
+                <button type="button" class="outing-chip" data-status="wishlist">가고 싶은 곳</button>
+                <button type="button" class="outing-chip" data-status="visited">다녀온 곳</button>
+                <button type="button" class="outing-chip" data-status="favorite">⭐ 재방문 강추</button>
+            </div>
+
+            <div class="outing-chips" id="subFilterChips" role="group" aria-label="카테고리 및 조건 필터">
+                <button type="button" class="outing-chip is-active" data-filter-type="category" data-val="">전체 분류</button>
+                <button type="button" class="outing-chip" data-filter-type="category" data-val="맛집">🍽️ 맛집</button>
+                <button type="button" class="outing-chip" data-filter-type="category" data-val="카페">☕ 카페</button>
+                <button type="button" class="outing-chip" data-filter-type="category" data-val="나들이">🌿 나들이</button>
+                <button type="button" class="outing-chip" data-filter-type="category" data-val="키즈">🧸 키즈</button>
+                <button type="button" class="outing-chip" data-filter-type="category" data-val="숙소">🏡 숙소</button>
+                <button type="button" class="outing-chip" data-filter-type="category" data-val="여행">🚗 여행</button>
+                <button type="button" class="outing-chip" data-filter-type="indoor" data-val="indoor">🏠 실내</button>
+                <button type="button" class="outing-chip" data-filter-type="indoor" data-val="outdoor">☀️ 야외</button>
+                <button type="button" class="outing-chip" data-filter-type="tag" data-val="주차 편함">🅿️ 주차</button>
+                <button type="button" class="outing-chip" data-filter-type="tag" data-val="키즈존">👶 키즈존</button>
+            </div>
+        </section>
+
+        <!-- 지도 뷰 (토글 시 표시) -->
+        <section id="mapViewSection" class="outing-map-section" hidden>
+            <div id="outingMapCanvas" class="outing-map-canvas" aria-label="우리 가족 장소 지도"></div>
+            <p id="mapCoordNotice" class="outing-map-notice"></p>
+        </section>
+
+        <!-- 카드 목록 뷰 -->
+        <section id="cardViewSection" class="outing-grid" aria-live="polite"></section>
+
+        <!-- 빈 상태 -->
+        <section id="emptyStateSection" class="outing-empty" hidden>
+            <p class="outing-empty-title">아직 조건에 맞는 장소가 없어요</p>
+            <p class="outing-empty-desc">위 입력창에 네이버·카카오맵 링크나 가고 싶은 곳을 적어 첫 장소를 등록해 보세요.</p>
+        </section>
+    </main>
+
+    <!-- 1. 장소 등록 / 수정 모달 (네이티브 dialog + light-dismiss) -->
+    <dialog id="placeDialog" class="outing-dialog" closedby="any" aria-labelledby="placeDialogTitle">
+        <div class="outing-dialog-head">
+            <h1 id="placeDialogTitle" class="outing-dialog-title">새 장소 등록</h1>
+            <button type="button" class="outing-dialog-close" data-close-dialog="placeDialog" aria-label="닫기">✕</button>
+        </div>
+        <form id="placeForm" class="outing-dialog-body">
+            <input type="hidden" id="placeId">
+            <input type="hidden" id="placeLat">
+            <input type="hidden" id="placeLng">
+            <input type="hidden" id="placeAiEnriched" value="0">
+
+            <div id="aiModeNotice" class="outing-notice-banner" hidden></div>
+
+            <div class="outing-field">
+                <label for="placeName">장소 이름 *</label>
+                <input type="text" id="placeName" class="outing-input" required maxlength="80" autofocus placeholder="예: 경기도어린이박물관">
+            </div>
+
+            <div class="outing-field-row">
+                <div class="outing-field">
+                    <label for="placeCategory">분류</label>
+                    <select id="placeCategory" class="outing-select">
+                        <option value="나들이">나들이</option>
+                        <option value="맛집">맛집</option>
+                        <option value="카페">카페</option>
+                        <option value="키즈">키즈</option>
+                        <option value="숙소">숙소</option>
+                        <option value="여행">여행</option>
+                    </select>
+                </div>
+                <div class="outing-field">
+                    <label for="placeIndoor">실내/야외</label>
+                    <select id="placeIndoor" class="outing-select">
+                        <option value="both">실내·야외 모두</option>
+                        <option value="indoor">실내 (비 와도 OK)</option>
+                        <option value="outdoor">야외 (맑은 날 추천)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="outing-field-row">
+                <div class="outing-field">
+                    <label for="placeRegion">지역</label>
+                    <input type="text" id="placeRegion" class="outing-input" maxlength="50" placeholder="예: 경기 용인시">
+                </div>
+                <div class="outing-field">
+                    <label for="placeCost">예상 경비 (원)</label>
+                    <input type="number" id="placeCost" class="outing-input" min="0" step="1000" placeholder="0">
+                </div>
+            </div>
+
+            <div class="outing-field">
+                <label for="placeAddress">도로명 주소</label>
+                <input type="text" id="placeAddress" class="outing-input" maxlength="150" placeholder="비워두면 저장 시 카카오 로컬로 자동 검색돼요">
+            </div>
+
+            <div class="outing-field">
+                <label for="placeSourceUrl">참고 링크 (네이버·카카오맵·블로그)</label>
+                <input type="url" id="placeSourceUrl" class="outing-input" maxlength="500" placeholder="https://...">
+            </div>
+
+            <div class="outing-field">
+                <span class="outing-field-label">아이 동반 · 편의 태그</span>
+                <div class="outing-tag-picker" id="placeTagPicker"></div>
+            </div>
+
+            <div class="outing-field">
+                <label for="placeSummary">한줄 요약 / AI 팁</label>
+                <input type="text" id="placeSummary" class="outing-input" maxlength="200" placeholder="아이 동반 팁이나 대표 메뉴를 짧게 적어주세요">
+            </div>
+
+            <div class="outing-field">
+                <label for="placeMemo">우리 가족 메모</label>
+                <textarea id="placeMemo" class="outing-textarea" rows="3" maxlength="500" placeholder="주차 팁, 영업시간, 예약 필요 여부 등"></textarea>
+            </div>
+
+            <div class="outing-dialog-foot">
+                <button type="submit" id="btnSavePlace" class="outing-btn outing-btn-primary outing-btn-full">저장하기</button>
+                <div class="outing-dialog-subfoot">
+                    <button type="button" id="btnDeletePlace" class="outing-btn outing-btn-danger" hidden>삭제</button>
+                    <button type="button" class="outing-btn outing-btn-secondary" data-close-dialog="placeDialog">취소</button>
+                </div>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- 2. 다녀왔어요 방문 기록 & 캘린더 등록 모달 -->
+    <dialog id="visitDialog" class="outing-dialog" closedby="any" aria-labelledby="visitDialogTitle">
+        <div class="outing-dialog-head">
+            <h1 id="visitDialogTitle" class="outing-dialog-title">방문 기록 & 캘린더</h1>
+            <button type="button" class="outing-dialog-close" data-close-dialog="visitDialog" aria-label="닫기">✕</button>
+        </div>
+        <div class="outing-dialog-body">
+            <p id="visitPlaceName" class="outing-dialog-place-name"></p>
+
+            <!-- 캘린더 빠른 등록 -->
+            <section class="outing-subpanel">
+                <h2 class="outing-subpanel-title">📅 가족 캘린더에 일정 넣기</h2>
+                <div class="outing-field-row">
+                    <div class="outing-field">
+                        <label for="calDate">날짜</label>
+                        <input type="date" id="calDate" class="outing-input">
+                    </div>
+                    <div class="outing-field">
+                        <label for="calTime">시간 (선택)</label>
+                        <input type="time" id="calTime" class="outing-input">
+                    </div>
+                </div>
+                <button type="button" id="btnAddCalendar" class="outing-btn outing-btn-secondary outing-btn-full">캘린더에 바로 등록</button>
+            </section>
+
+            <!-- 다녀왔어요 기록 추가 -->
+            <form id="visitForm" class="outing-subpanel">
+                <h2 class="outing-subpanel-title">✍️ 다녀왔어요 기록 남기기</h2>
+                <div class="outing-field-row">
+                    <div class="outing-field">
+                        <label for="visitDate">방문 날짜 *</label>
+                        <input type="date" id="visitDate" class="outing-input" required>
+                    </div>
+                    <div class="outing-field">
+                        <label for="visitRating">별점</label>
+                        <select id="visitRating" class="outing-select">
+                            <option value="5">★★★★★ (5점)</option>
+                            <option value="4">★★★★☆ (4점)</option>
+                            <option value="3">★★★☆☆ (3점)</option>
+                            <option value="2">★★☆☆☆ (2점)</option>
+                            <option value="1">★☆☆☆☆ (1점)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="outing-field-row">
+                    <div class="outing-field">
+                        <label for="visitExpense">사용 경비 (원)</label>
+                        <input type="number" id="visitExpense" class="outing-input" min="0" step="1000" placeholder="예: 45000">
+                    </div>
+                    <div class="outing-field">
+                        <label for="visitExpenseMemo">경비 메모</label>
+                        <input type="text" id="visitExpenseMemo" class="outing-input" maxlength="120" placeholder="입장료+점심 등">
+                    </div>
+                </div>
+                <div class="outing-field">
+                    <label for="visitComment">가족 한줄평</label>
+                    <textarea id="visitComment" class="outing-textarea" rows="2" maxlength="400" placeholder="아이 반응이나 다음에 챙길 점을 남겨주세요"></textarea>
+                </div>
+                <label class="outing-checkbox-row">
+                    <input type="checkbox" id="visitRevisit">
+                    <span>⭐ 또 가고 싶은 '재방문 강추' 장소로 표시</span>
+                </label>
+                <button type="submit" class="outing-btn outing-btn-primary outing-btn-full">방문 기록 저장</button>
+            </form>
+
+            <!-- 기존 방문 히스토리 -->
+            <section class="outing-subpanel">
+                <h2 class="outing-subpanel-title">🗂️ 지난 방문 기록</h2>
+                <div id="visitHistoryList" class="outing-visit-list"></div>
+            </section>
+        </div>
+    </dialog>
+
+    <!-- 토스트 알림 -->
+    <div id="outingToast" class="outing-toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous" defer></script>
+    <script src="/js/outing-map.js" defer></script>
+    <script src="/js/outing.js" defer></script>
+    <script src="/api/jg-ui" defer></script>
+</body>
+</html>
