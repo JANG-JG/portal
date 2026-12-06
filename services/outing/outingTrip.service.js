@@ -243,9 +243,21 @@ function buildFallbackTimeline({ title, region, daysCount, places, weather }) {
                 estimated_cost: dinner ? (Number(dinner.estimated_cost || 0) || 55000) : 55000
             });
         } else {
+            const dinner = foodPlaces[fIdx++];
+            if (dinner) {
+                items.push({
+                    day_no: day,
+                    time_slot: '17:30',
+                    title: dinner.name,
+                    place_id: dinner.id,
+                    category: '맛집',
+                    memo: dinner.ai_summary || dinner.memo || '이른 저녁 식사 후 귀가',
+                    estimated_cost: Number(dinner.estimated_cost || 0) || 50000
+                });
+            }
             items.push({
                 day_no: day,
-                time_slot: '17:30',
+                time_slot: dinner ? '19:00' : '17:30',
                 title: '집으로 출발 및 마무리',
                 place_id: null,
                 category: '여행',
@@ -320,37 +332,24 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
 
     if (OLLAMA_HOST) {
         try {
-            // 1) 오프라인 서버 대기 방지: 2초 내 빠른 연결 확인 후 켜져 있을 때만 45초 추론 수행
+            // 1) 오프라인 서버 대기 방지: 2초 내 빠른 연결 확인
             const ping = await fetch(`${OLLAMA_HOST}/api/tags`, { signal: AbortSignal.timeout(2000) });
             if (!ping.ok) throw new Error(`Ollama 상태 코드 ${ping.status}`);
 
+            // 2) 실제 카카오·가족 장소로 확정된 타임라인을 바탕으로 상주 모델(exaone4:opt)이 2문장 한국어 브리핑·아이 팁을 고속 생성
             const model = getChatModel() || getBalancedModel();
-            const pickByCat = (cat, limit) => mergedPlaces.filter((p) => p.category === cat).slice(0, limit);
-            const compactCandidates = [
-                ...places.slice(0, 4),
-                ...pickByCat('나들이', 3),
-                ...pickByCat('맛집', 3),
-                ...pickByCat('카페', 2),
-                ...(daysCount >= 2 ? pickByCat('숙소', 2) : [])
-            ].filter((p, idx, arr) => arr.findIndex((x) => x.name === p.name) === idx).slice(0, 10);
-
-            const placeLines = compactCandidates.length > 0
-                ? compactCandidates.map((p) => {
-                    const tag = p.id ? `[id:${p.id}]` : '[실제]';
-                    const info = String(p.ai_summary || p.memo || '').slice(0, 45);
-                    return `- ${tag} ${p.name} (${p.category}${info ? `, ${info}` : ''})`;
-                }).join('\n')
-                : '(해당 지역의 실제 유명 가족 명소·식당·카페 이름으로 구체 제안)';
+            const spotSummary = items
+                .filter((it) => it.category !== '여행')
+                .slice(0, 8)
+                .map((it) => `${it.day_no}일차 ${it.time_slot} ${it.title}(${it.category})`)
+                .join(', ');
 
             const prompt = [
-                '한국 가족(어린 아이 동반) 여행 플래너로서 아래 실제 후보를 활용해 시간순 여행 코스를 작성하세요.',
-                '규칙: 막연한 표현 대신 실제 장소명을 쓰고, 팁에 추천 메뉴·아이 동반 팁·관람 포인트를 구체 작성하세요.',
-                `제목: ${cleanTitle} / 유형: ${safeType}(${daysCount}일, ${startDate}~${endDate}) / 지역: ${cleanRegion || '미지정'} / 아이동반: ${hasKids ? '예' : '아니오'}`,
-                `기상청 예보: ${weather ? weather.summary : '예보 범위 외'}`,
-                `실제 장소 후보:\n${placeLines}`,
-                '출력 형식(반드시 이 형식으로만 출력, 다른 설명 금지):',
-                'SUMMARY: 한두 문장 한국어 요약',
-                'ITEM|일차숫자|HH:MM|카테고리(나들이/맛집/카페/키즈/숙소/여행)|실제 장소명|추천 메뉴·아이 팁·관람 포인트|예상경비숫자'
+                '한국 가족 여행 플래너로서 아래 확정된 여행 코스와 날씨를 보고,',
+                '따뜻하고 실용적인 2문장 한국어 요약(동선 매력 + 아이 동반 꿀팁)을 작성하세요. 마크다운·목록 기호 없이 평문 2문장만 출력하세요.',
+                `- 여행: ${cleanTitle} (${safeType}, 지역: ${cleanRegion || '미지정'}, 아이 동반: ${hasKids ? '예' : '아니오'})`,
+                `- 기상청 예보: ${weather ? weather.summary : '예보 범위 외'}`,
+                `- 확정 코스: ${spotSummary || cleanTitle}`
             ].join('\n');
 
             const resp = await fetch(`${OLLAMA_HOST}/api/chat`, {
@@ -360,47 +359,25 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
                     model,
                     think: false,
                     stream: false,
-                    options: { temperature: 0.3, num_predict: 550 },
+                    options: { temperature: 0.35, num_predict: 160 },
                     messages: [
-                        { role: 'system', content: '한국어 가족 여행 플래너입니다. 지정된 SUMMARY / ITEM 형식으로만 간결하게 출력하세요.' },
+                        { role: 'system', content: '한국어 가족 여행 플래너입니다. 자연스러운 평문 2문장만 출력하세요.' },
                         { role: 'user', content: prompt }
                     ]
                 }),
-                signal: AbortSignal.timeout(60000)
+                signal: AbortSignal.timeout(18000)
             });
 
             if (resp.ok) {
                 const raw = await resp.json();
-                const content = String(raw?.message?.content || raw?.response || '').trim();
-                const placeByName = new Map(places.map((p) => [String(p.name || '').trim().toLowerCase(), p.id]));
-                const parsedItems = [];
-                let parsedSummary = '';
-
-                for (const rawLine of content.split(/\r?\n/)) {
-                    const line = rawLine.replace(/^[-*\d.\s]+/, '').trim();
-                    if (/^SUMMARY\s*:/i.test(line)) {
-                        parsedSummary = line.replace(/^SUMMARY\s*:\s*/i, '').trim().slice(0, 300);
-                    } else if (/^ITEM\s*\|/i.test(line)) {
-                        const cols = line.split('|').map((s) => s.trim());
-                        if (cols.length >= 6) {
-                            const titleTxt = cols[4].slice(0, 80);
-                            if (!titleTxt) continue;
-                            parsedItems.push({
-                                day_no: Math.min(daysCount, Math.max(1, parseInt(cols[1], 10) || 1)),
-                                time_slot: /^\d{1,2}:\d{2}$/.test(cols[2]) ? cols[2].padStart(5, '0') : '10:00',
-                                category: (cols[3] || '나들이').slice(0, 20),
-                                title: titleTxt,
-                                place_id: placeByName.get(titleTxt.toLowerCase()) || null,
-                                memo: (cols[5] || '').slice(0, 200),
-                                estimated_cost: Math.max(0, parseInt(String(cols[6] || '0').replace(/[^\d]/g, ''), 10) || 0)
-                            });
-                        }
-                    }
-                }
-
-                if (parsedItems.length >= 2) {
-                    items = parsedItems.slice(0, 24);
-                    if (parsedSummary.length > 5) summary = parsedSummary;
+                const text = String(raw?.message?.content || raw?.response || '')
+                    .replace(/```[\s\S]*?```/g, '')
+                    .replace(/[\r\n]+/g, ' ')
+                    .replace(/\*\*/g, '')
+                    .trim()
+                    .slice(0, 280);
+                if (text.length >= 15) {
+                    summary = text;
                     aiMode = 'hp17_llm';
                 }
             }

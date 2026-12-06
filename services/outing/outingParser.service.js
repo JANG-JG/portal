@@ -207,16 +207,22 @@ async function searchKakaoRegionCandidates(region, { includeStay = false } = {})
             if (!res.ok) return [];
             const data = await res.json();
             return (Array.isArray(data?.documents) ? data.documents : []).map((doc) => {
-                const subCat = String(doc.category_name || '').split('>').pop()?.trim() || spec.category;
+                const rawCat = String(doc.category_name || '');
+                const subCat = rawCat.split('>').pop()?.trim() || spec.category;
                 const addr = doc.road_address_name || doc.address_name || '';
+                const phone = String(doc.phone || '').trim();
+                let cat = spec.category;
+                if (cat === '맛집' && /제과|베이커리|카페|디저트|커피|도넛|떡/i.test(rawCat)) {
+                    cat = '카페';
+                }
                 return {
                     id: null,
                     name: String(doc.place_name || '').trim(),
-                    category: spec.category,
+                    category: cat,
                     region: cleanRegion,
-                    indoor_outdoor: spec.category === '나들이' ? 'both' : 'indoor',
-                    estimated_cost: spec.category === '맛집' ? 45000 : spec.category === '카페' ? 20000 : spec.category === '숙소' ? 150000 : 15000,
-                    ai_summary: [subCat, addr].filter(Boolean).join(' · '),
+                    indoor_outdoor: cat === '나들이' ? 'both' : 'indoor',
+                    estimated_cost: cat === '맛집' ? 45000 : cat === '카페' ? 20000 : cat === '숙소' ? 150000 : 15000,
+                    ai_summary: [subCat, addr, phone].filter(Boolean).join(' · '),
                     memo: addr,
                     source: 'kakao'
                 };
