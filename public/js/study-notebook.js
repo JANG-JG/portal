@@ -128,49 +128,49 @@
         if (speak) speakText(clean);
     }
 
+    let voiceCtrl = null;
+    function getVoiceController() {
+        if (voiceCtrl) return voiceCtrl;
+        if (!window.StudyNotebookVoice?.createVoiceController) return null;
+        voiceCtrl = window.StudyNotebookVoice.createVoiceController({
+            getLang: () => state.lang,
+            onStatusText: (txt) => {
+                const st = $('nbTraceStatus');
+                if (st && txt) st.textContent = txt;
+            },
+            onToast: (msg) => showToast(msg),
+            onTranscript: (text) => {
+                if (window.StudyFx) window.StudyFx.success();
+                setTraceTarget(text, { speak: true, clear: true });
+            },
+            onStateChange: (mode) => {
+                const btn = $('btnNbMic');
+                state.listening = mode === 'recording' || mode === 'speech';
+                if (!btn) return;
+                btn.classList.toggle('is-listening', state.listening);
+                btn.disabled = mode === 'processing';
+                if (mode === 'recording') {
+                    btn.textContent = '⏹️ 다 말했어요! (듣고 있어요...)';
+                } else if (mode === 'speech') {
+                    btn.textContent = '🔴 듣고 있어요... 단어를 말해 보세요!';
+                } else if (mode === 'processing') {
+                    btn.textContent = '🔎 목소리를 알아듣고 있어요...';
+                } else {
+                    btn.textContent = '🎤 단어 말하기 (눌러서 말해요)';
+                }
+            }
+        });
+        return voiceCtrl;
+    }
+
     function toggleSpeechInput() {
-        const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!Rec) {
-            showToast('이 기기에서는 음성 인식을 지원하지 않아 아래 입력창에 직접 적어 주세요!');
+        const ctrl = getVoiceController();
+        if (!ctrl) {
+            showToast('음성 입력을 준비하지 못했어요. 아래 입력창에 직접 적어 주세요!');
             $('nbTraceInput')?.focus();
             return;
         }
-        if (state.listening && state.recognition) {
-            try { state.recognition.stop(); } catch (_) {}
-            return;
-        }
-        const btn = $('btnNbMic');
-        const st = $('nbTraceStatus');
-        const rec = new Rec();
-        rec.lang = state.lang === 'en' ? 'en-US' : 'ko-KR';
-        rec.interimResults = false;
-        rec.maxAlternatives = 1;
-        state.recognition = rec;
-        state.listening = true;
-        btn?.classList.add('is-listening');
-        if (btn) btn.textContent = '🔴 듣고 있어요... 단어를 말해 보세요!';
-        if (st) st.textContent = state.lang === 'en' ? '영어 단어를 또렷하게 말해 보세요!' : '한글 단어를 또렷하게 말해 보세요!';
-
-        rec.onresult = (event) => {
-            const transcript = event?.results?.[0]?.[0]?.transcript || '';
-            if (transcript.trim()) {
-                if (window.StudyFx) window.StudyFx.success();
-                setTraceTarget(transcript.trim(), { speak: true, clear: true });
-            } else {
-                showToast('목소리가 잘 안 들렸어요. 다시 한 번 말해 볼까요?');
-            }
-        };
-        rec.onerror = () => showToast('마이크 권한을 확인하거나 아래 입력창에 직접 적어 보세요!');
-        rec.onend = () => {
-            state.listening = false;
-            btn?.classList.remove('is-listening');
-            if (btn) btn.textContent = '🎤 단어 말하기 (눌러서 말해요)';
-        };
-        try { rec.start(); } catch (_) {
-            state.listening = false;
-            btn?.classList.remove('is-listening');
-            if (btn) btn.textContent = '🎤 단어 말하기 (눌러서 말해요)';
-        }
+        ctrl.toggle();
     }
 
     function renderResultCard(res) {

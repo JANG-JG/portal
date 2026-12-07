@@ -179,11 +179,71 @@ async function callOllamaVision({ base64, prompt }) {
     return parsed;
 }
 
+function parseAudioDataUrl(audioDataUrl) {
+    if (typeof audioDataUrl !== 'string') throw new Error('음성 데이터가 올바르지 않습니다.');
+    const trimmed = audioDataUrl.trim();
+    const match = trimmed.match(/^data:(audio\/[a-z0-9.+-]+)(?:;[^,]*)?;base64,([A-Za-z0-9+/=\s]+)$/i);
+    if (!match) throw new Error('지원하지 않는 음성 형식입니다.');
+    let mimeType = match[1].toLowerCase();
+    if (mimeType === 'audio/x-m4a' || mimeType === 'audio/m4a') mimeType = 'audio/mp4';
+    const allowed = new Set(['audio/webm', 'audio/mp4', 'audio/ogg', 'audio/wav', 'audio/mpeg', 'audio/aac']);
+    if (!allowed.has(mimeType)) throw new Error('지원하지 않는 음성 형식입니다.');
+    const base64 = match[2].replace(/\s+/g, '');
+    const approxBytes = Math.floor((base64.length * 3) / 4);
+    if (approxBytes < 200) throw new Error('녹음된 목소리가 너무 짧아요. 조금 더 크게 말해 볼까요?');
+    if (approxBytes > 1.5 * 1024 * 1024) throw new Error('음성 파일 크기가 너무 큽니다.');
+    return { mimeType, base64 };
+}
+
+async function callGeminiAudioStt({ audioDataUrl, lang }) {
+    const { mimeType, base64 } = parseAudioDataUrl(audioDataUrl);
+    const apiKey = resolveGeminiApiKey();
+    if (!apiKey) throw new Error('GEMINI_API_KEY_MISSING');
+    const langHint = lang === 'en'
+        ? 'The child is trying to say an English word, letter, number, or short phrase. Transcribe in English (letters/words).'
+        : '아이가 한글 단어, 글자, 숫자 또는 짧은 문장을 말하고 있습니다. 자연스러운 한국어 맞춤법(또는 숫자)으로 정확히 받아적으세요.';
+    const prompt = [
+        'You are a warm, accurate speech-to-text assistant for a children\'s speaking sketchbook.',
+        langHint,
+        'Return ONLY a valid JSON object: {"heard": true|false, "text": "..."}',
+        '- Remove trailing punctuation like period or question mark.',
+        '- Keep it short (max 20 characters).',
+        '- If there is only silence or background noise with no clear speech, return {"heard": false, "text": ""}.'
+    ].join('\n');
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_VISION_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType, data: base64 } }] }],
+            generationConfig: { temperature: 0.1, maxOutputTokens: 120, responseMimeType: 'application/json' }
+        }),
+        signal: AbortSignal.timeout(15000)
+    });
+    if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`GEMINI_STT_HTTP_${res.status}:${errText.slice(0, 80)}`);
+    }
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+    const parsed = extractJsonObject(rawText);
+    const text = String(parsed?.text || '').replace(/[\r\n]+/g, ' ').replace(/[.?!,~]+$/g, '').trim().slice(0, 20);
+    if (!parsed?.heard || !text) {
+        return { heard: false, text: '' };
+    }
+    if (containsBannedWord(text)) {
+        return { heard: false, text: '', blocked: true };
+    }
+    return { heard: true, text };
+}
+
 module.exports = {
     splitSyllables,
     parseImageDataUrl,
     buildVisionPrompt,
     normalizeVisionResult,
     callGeminiVision,
-    callOllamaVision
+    callOllamaVision,
+    callGeminiAudioStt
 };

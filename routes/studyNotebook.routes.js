@@ -23,6 +23,7 @@ const {
     deleteNotebookWord,
     getNotebookAdminSummary
 } = require('../services/study/studyNotebook.service');
+const { callGeminiAudioStt } = require('../services/study/studyNotebookVision.helper');
 
 const recognizeRateMap = new Map();
 function allowRecognize(key, maxCount = 20, windowMs = 5 * 60 * 1000) {
@@ -141,6 +142,53 @@ router.post('/api/study/notebook/recognize', authenticateToken, async (req, res)
             message: isClientErr
                 ? err.message
                 : '글씨를 읽는 중 잠시 문제가 생겼어요. 다시 한 번 눌러 주세요!'
+        });
+    }
+});
+
+// 3-2. 말하고 따라쓰기 음성 받아쓰기 (Gemini Audio STT, 전 기기 호환)
+router.post('/api/study/notebook/transcribe', authenticateToken, async (req, res) => {
+    try {
+        const rateKey = `stt:${req.user?.id || req.ip || 'anon'}`;
+        if (!allowRecognize(rateKey, 25, 5 * 60 * 1000)) {
+            return res.status(429).json({
+                success: false,
+                message: '잠시 숨을 고른 뒤 다시 말해 볼까요?'
+            });
+        }
+        const config = await getNotebookConfig();
+        if (!config.enabled) {
+            return res.status(403).json({
+                success: false,
+                message: '말하는 종합장 기능이 잠시 꺼져 있어요.'
+            });
+        }
+        const { audioDataUrl, lang } = req.body || {};
+        const result = await callGeminiAudioStt({
+            audioDataUrl,
+            lang: lang === 'en' ? 'en' : 'ko'
+        });
+        if (result.blocked) {
+            return res.json({
+                success: true,
+                heard: false,
+                text: '',
+                message: '예쁘고 고운 말로 다시 말해 볼까요?'
+            });
+        }
+        res.json({
+            success: true,
+            heard: Boolean(result.heard),
+            text: result.text || ''
+        });
+    } catch (err) {
+        console.error('말하는 종합장 음성 인식 오류:', err?.message || err);
+        const isClientErr = /형식|크기|짧아요|올바르지/.test(String(err?.message || ''));
+        res.status(isClientErr ? 400 : 500).json({
+            success: false,
+            message: isClientErr
+                ? err.message
+                : '목소리를 알아듣는 중 잠시 문제가 생겼어요. 다시 말해 보거나 아래에 직접 입력해 주세요!'
         });
     }
 });
