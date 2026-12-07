@@ -36,10 +36,13 @@ const DEFAULT_AI_CONFIG = {
     actionCalendarEnabled: true,
     actionMemoEnabled: true,
     actionHealthEnabled: true,
-    actionWikiEnabled: true
+    actionWikiEnabled: true,
+    // 검색 스마트 지식 카드 AI 프로바이더 모드 ('local_first' | 'local_only' | 'gemini_first')
+    smartCardProvider: 'local_first'
 };
 
 const MODEL_NAME_REGEX = /^[A-Za-z0-9._:\/-]{1,100}$/;
+const PROVIDER_MODES = new Set(['local_first', 'local_only', 'gemini_first']);
 const MODEL_KEYS = [
     'chatModel', 'balancedModel', 'gemma4bModel', 'reasoningModel',
     'chatNumCtx', 'balancedNumCtx', 'gemma4bNumCtx', 'reasoningNumCtx',
@@ -118,6 +121,9 @@ function initAiConfigDb() {
                 ACTION_TOGGLE_KEYS.forEach((k) => {
                     if (dbMap[k] !== undefined) merged[k] = !(dbMap[k] === 'false' || dbMap[k] === '0' || dbMap[k] === false);
                 });
+                if (dbMap.smartCardProvider && PROVIDER_MODES.has(String(dbMap.smartCardProvider).trim())) {
+                    merged.smartCardProvider = String(dbMap.smartCardProvider).trim();
+                }
 
                 // 옛 기본 문구의 모델명 브랜딩 → JG 포털로 치환 (나머지 사용자 문구는 보존)
                 if (merged.welcomeMessage) merged.welcomeMessage = String(merged.welcomeMessage).replace(/\s*\(LG EXAONE 4\.0\)/g, '');
@@ -208,6 +214,14 @@ function sanitizeConfig(input = {}) {
             output[k] = cachedConfig[k] !== undefined ? Boolean(cachedConfig[k]) : true;
         }
     });
+
+    if (input.smartCardProvider !== undefined && PROVIDER_MODES.has(String(input.smartCardProvider).trim())) {
+        output.smartCardProvider = String(input.smartCardProvider).trim();
+    } else {
+        output.smartCardProvider = PROVIDER_MODES.has(cachedConfig.smartCardProvider)
+            ? cachedConfig.smartCardProvider
+            : DEFAULT_AI_CONFIG.smartCardProvider;
+    }
 
     return output;
 }

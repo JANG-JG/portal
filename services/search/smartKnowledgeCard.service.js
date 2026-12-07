@@ -9,7 +9,9 @@ const https = require('https');
 const { portalDb } = require('../db');
 const { getCachedSearchContext, buildPublicContextText, resolveGeminiKey, maskSensitiveInfo } = require('./searchAiBriefing.service');
 const { searchExternal, isEngineEnabled, incrementUsage } = require('./externalSearch.service');
-const { OLLAMA_HOST, getBalancedModel, getChatModel } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, getBalancedModel, getChatModel, getGemma4bModel } = require('../aiModelRouter.service');
+const { ensureModelSlot } = require('../ai/aiModelWarmup.service');
+const { getAiConfig } = require('../aiConfig.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 const { collectCardImages, collectCardLinks } = require('./smartKnowledgeAssets.service');
 
@@ -248,16 +250,18 @@ function sanitizeCardPayload(parsed, query, category, mediaAssets, modelLabel) {
     };
 }
 
-async function callOllamaJson(systemPrompt, userPrompt) {
-    const model = getBalancedModel() || getChatModel() || 'gemma4:e2b-it-qat';
+async function callOllamaJson(systemPrompt, userPrompt, opts = {}) {
+    const model = opts.modelOverride || getBalancedModel() || getChatModel() || 'gemma4:e2b-it-qat';
+    const keepAlive = opts.keepAlive || '24h';
+    const timeoutMs = opts.timeoutMs || 35000;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 35000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
         const reqBody = {
             model,
             stream: false,
             format: 'json',
-            keep_alive: '24h',
+            keep_alive: keepAlive,
             options: { temperature: 0.2, num_ctx: 4096, num_predict: 600 },
             messages: [
                 { role: 'system', content: systemPrompt },
@@ -434,33 +438,50 @@ async function generateKnowledgeCard(user, rawQuery, options = {}) {
         return { eligible: true, cached: false, updatedAt: savedAt, card };
     };
 
-    // 1) 공개 자료 한정 Gemini (gemini-3.5-flash-lite) 1순위
-    const geminiAllowed = await isEngineEnabled('geminiSummary').catch(() => true);
-    const apiKey = geminiAllowed ? resolveGeminiKey() : '';
-    if (apiKey) {
+    const providerMode = getAiConfig().smartCardProvider || 'local_first';
+
+    const tryGemini = async (isFallback) => {
+        const geminiAllowed = await isEngineEnabled('geminiSummary').catch(() => true);
+        const apiKey = geminiAllowed ? resolveGeminiKey() : '';
+        if (!apiKey) return null;
         for (const mName of GEMINI_CARD_MODELS) {
             const gRes = await callGeminiJson(apiKey, mName, systemPrompt, userPrompt);
-            if (gRes.ok) {
-                const card = sanitizeCardPayload(gRes.parsed, q, category, mediaAssets, `Gemini (${mName})`);
-                if (card) {
-                    const tools = allowRefresh ? ['search_knowledge_card', 'manual_refresh'] : ['search_knowledge_card'];
-                    return persistAndReturn(card, 'search_cloud', mName, tools);
-                }
+            if (!gRes.ok) continue;
+            const card = sanitizeCardPayload(gRes.parsed, q, category, mediaAssets, `Gemini (${mName})`);
+            if (card) {
+                const tools = ['search_knowledge_card'];
+                if (isFallback) tools.push('cloud_fallback');
+                if (allowRefresh) tools.push('manual_refresh');
+                return persistAndReturn(card, 'search_cloud', mName, tools);
             }
         }
-    }
+        return null;
+    };
 
-    // 2) 로컬 Ollama 폴백 (Gemini 미설정·장애·비활성화 시)
-    const localRes = await callOllamaJson(systemPrompt, userPrompt);
-    if (localRes.ok) {
-        const card = sanitizeCardPayload(localRes.parsed, q, category, mediaAssets, `로컬 AI (${localRes.model})`);
-        if (card) {
-            const tools = allowRefresh
-                ? ['search_knowledge_card', 'local_fallback', 'manual_refresh']
-                : ['search_knowledge_card', 'local_fallback'];
-            return persistAndReturn(card, 'search_local', localRes.model, tools);
+    const tryLocal = async (allowE4bRetry, isFallback) => {
+        const e2bRes = await callOllamaJson(systemPrompt, userPrompt);
+        if (e2bRes.ok) {
+            const card = sanitizeCardPayload(e2bRes.parsed, q, category, mediaAssets, `로컬 AI (${e2bRes.model})`);
+            if (card) return persistAndReturn(card, 'search_local', e2bRes.model, ['search_knowledge_card', isFallback ? 'local_fallback' : 'local_primary', ...(allowRefresh ? ['manual_refresh'] : [])]);
         }
-    }
+        const e4bModel = allowE4bRetry ? getGemma4bModel() : '';
+        if (e4bModel && e4bModel !== e2bRes.model) {
+            await ensureModelSlot(e4bModel).catch(() => {});
+            const e4bRes = await callOllamaJson(systemPrompt, userPrompt, { modelOverride: e4bModel, keepAlive: '5m', timeoutMs: 60000 });
+            if (e4bRes.ok) {
+                const card = sanitizeCardPayload(e4bRes.parsed, q, category, mediaAssets, `로컬 정밀 AI (${e4bRes.model})`);
+                if (card) return persistAndReturn(card, 'search_local_e4b', e4bRes.model, ['search_knowledge_card', 'local_e4b_retry', ...(allowRefresh ? ['manual_refresh'] : [])]);
+            }
+        }
+        return null;
+    };
+
+    const result = providerMode === 'gemini_first'
+        ? (await tryGemini(false)) || (await tryLocal(false, true))
+        : providerMode === 'local_only'
+            ? await tryLocal(true, false)
+            : (await tryLocal(true, false)) || (await tryGemini(true));
+    if (result) return result;
 
     incrementUsage('smartKnowledge', true).catch(() => {});
     return { eligible: false };

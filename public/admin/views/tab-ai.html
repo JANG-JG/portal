@@ -207,6 +207,16 @@
                             <input type="checkbox" id="toggleAiActionWiki" checked style="width:18px; height:18px; accent-color:#2563eb; cursor:pointer;">
                         </label>
                     </div>
+                    <div style="margin-top:0.85rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.6rem; padding:0.75rem 0.85rem;">
+                        <label for="selectAiSmartCardProvider" style="display:block; font-size:0.84rem; font-weight:600; color:#1e293b; margin-bottom:0.35rem;">
+                            🧠 통합 검색 지식 카드 AI 엔진 우선순위
+                        </label>
+                        <select id="selectAiSmartCardProvider" style="width:100%; max-width:100%; box-sizing:border-box; padding:0.5rem 0.65rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.84rem; background:#fff; color:#0f172a;">
+                            <option value="local_first">로컬 우선 (Gemma 4 E2B → E4B 재시도 → Gemini 폴백)</option>
+                            <option value="local_only">완전 로컬 전용 (Gemma 4 E2B → E4B, 외부 API 미사용)</option>
+                            <option value="gemini_first">Gemini 우선 (외부 API → 로컬 폴백)</option>
+                        </select>
+                    </div>
                 </div>
 
                 <!-- 3. 대화창 대표 아이콘 및 히어로 카드 설정 -->

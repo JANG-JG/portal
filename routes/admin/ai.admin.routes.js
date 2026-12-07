@@ -63,8 +63,13 @@ router.post('/', async (req, res) => {
             actionCalendarEnabled,
             actionMemoEnabled,
             actionHealthEnabled,
-            actionWikiEnabled
+            actionWikiEnabled,
+            smartCardProvider
         } = req.body;
+
+        if (smartCardProvider !== undefined && !['local_first', 'local_only', 'gemini_first'].includes(String(smartCardProvider).trim())) {
+            return res.status(400).json({ success: false, message: '프로바이더 모드는 local_first, local_only, gemini_first 중 하나여야 합니다.' });
+        }
 
         const result = await updateAiConfig({
             welcomeMessage,
@@ -87,7 +92,8 @@ router.post('/', async (req, res) => {
             actionCalendarEnabled,
             actionMemoEnabled,
             actionHealthEnabled,
-            actionWikiEnabled
+            actionWikiEnabled,
+            smartCardProvider
         });
 
         if (!result.success) {

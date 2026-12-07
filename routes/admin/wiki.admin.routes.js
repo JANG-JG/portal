@@ -168,8 +168,9 @@ router.get('/governance', async (req, res) => {
         configuredModels: {
             draftModel: wCfg.draft_model || 'gemma4:e2b-it-qat',
             summaryModel: wCfg.summary_model || 'gemma4:e2b-it-qat',
-            visionModel: wCfg.vision_model || 'qwen3-vl:2b-instruct',
+            visionModel: wCfg.vision_model || 'gemma4:e2b-it-qat',
             prescriptionLocalFirst: wCfg.prescription_local_first !== undefined ? Boolean(wCfg.prescription_local_first) : true,
+            visionProviderMode: wCfg.vision_provider_mode || 'local_first',
             envDefaults: wCfg.env_defaults || null,
             portalModel: activePortalModel
         },
@@ -244,6 +245,7 @@ router.post('/models', async (req, res) => {
     const summaryModel = req.body?.summaryModel !== undefined ? String(req.body.summaryModel).trim() : undefined;
     const visionModel = req.body?.visionModel !== undefined ? String(req.body.visionModel).trim() : undefined;
     const prescriptionLocalFirst = req.body?.prescriptionLocalFirst;
+    const visionProviderMode = req.body?.visionProviderMode !== undefined ? String(req.body.visionProviderMode).trim() : undefined;
 
     for (const m of [draftModel, summaryModel, visionModel]) {
         if (m !== undefined && !MODEL_RE.test(m)) {
@@ -253,12 +255,16 @@ router.post('/models', async (req, res) => {
             });
         }
     }
+    if (visionProviderMode !== undefined && visionProviderMode !== '' && !['local_first', 'local_only', 'gemini_first'].includes(visionProviderMode)) {
+        return res.status(400).json({ success: false, message: '비전 프로바이더 모드는 local_first, local_only, gemini_first 중 하나여야 합니다.' });
+    }
 
     const payload = {};
     if (draftModel !== undefined) payload.draft_model = draftModel;
     if (summaryModel !== undefined) payload.summary_model = summaryModel;
     if (visionModel !== undefined) payload.vision_model = visionModel;
     if (prescriptionLocalFirst !== undefined) payload.prescription_local_first = Boolean(prescriptionLocalFirst);
+    if (visionProviderMode !== undefined) payload.vision_provider_mode = visionProviderMode;
 
     try {
         const saveRes = await wikiInternalRequest('POST', '/api/wiki/ai/models', payload);
