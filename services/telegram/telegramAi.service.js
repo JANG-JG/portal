@@ -150,6 +150,13 @@ async function tryFastShortcutIntent(text, portalUser) {
         return urlDrop;
     }
 
+    // 📌 일반 웹 링크 또는 '스크랩해줘 ...' 감지 시 내 스크랩함 자동 저장 + E2B 요약
+    const { tryAutoDetectClipMessage } = require('./telegramClip.service');
+    const clipDrop = await tryAutoDetectClipMessage(normalized, portalUser);
+    if (clipDrop.handled) {
+        return clipDrop;
+    }
+
     // 🌤️ 주말 나들이·맛집 추천 빠른 응답
     if (/^(?:이번\s*)?주말\s*(?:나들이|맛집|어디\s*갈까|추천|어디가)[?？!]?$/.test(normalized)) {
         const recText = await handleWeekendRecommendCommand({ portalUsername: portalUser?.username || 'upt0731' });

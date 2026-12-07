@@ -371,6 +371,9 @@ async function executeTelegramCommand(rawText, authUser, senderId) {
             reply = await handleOutingSaveCommand(argText, authUser);
         } else if (cmd === '/주말추천' || cmd === '/나들이추천' || cmd === '/weekend') {
             reply = await handleWeekendRecommendCommand(authUser);
+        } else if (cmd === '/스크랩' || cmd === '/보관' || cmd === '/clip') {
+            const { handleClipCommand } = require('./telegramClip.service');
+            reply = await handleClipCommand(argText, authUser);
         } else {
             reply = `❓ 알 수 없는 명령어예요.\n\n${buildHelpText()}`;
         }

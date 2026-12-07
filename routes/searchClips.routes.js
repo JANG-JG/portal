@@ -9,6 +9,7 @@ const router = express.Router();
 const { authenticateToken } = require('../middleware/auth');
 const { listUserClips, removeUserClip } = require('../services/search/webBotStore.service');
 const { scrapeAndSaveUserClip } = require('../services/search/webBotScheduler.service');
+const { enrichClipWithE2B, saveQuickNoteClip } = require('../services/knowledge/clipAiEnricher.service');
 const {
     generateWikiDraftFromUrl,
     savePendingWikiDraft,
@@ -20,8 +21,11 @@ router.get('/', authenticateToken, async (req, res) => {
     const limit = Math.max(1, Math.min(50, parseInt(req.query.limit, 10) || 20));
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const offset = (page - 1) * limit;
+    const category = String(req.query.category || '').trim().slice(0, 24);
+    const tag = String(req.query.tag || '').trim().slice(0, 32);
+    const q = String(req.query.q || '').trim().slice(0, 80);
     try {
-        const clips = await listUserClips(userId, limit, offset);
+        const clips = await listUserClips(userId, limit, offset, { category, tag, q });
         res.json({ success: true, clips, page });
     } catch (_) {
         res.status(500).json({ success: false, message: '보관함 목록을 불러오지 못했습니다.' });
@@ -31,6 +35,30 @@ router.get('/', authenticateToken, async (req, res) => {
 router.post('/', authenticateToken, async (req, res) => {
     const userId = req.user.username || 'admin';
     const body = req.body || {};
+    const sourceType = body.sourceType === 'note' ? 'note' : 'url';
+    const syncAi = Boolean(body.syncAi);
+
+    if (sourceType === 'note') {
+        const content = String(body.content || body.snippet || '').trim().slice(0, 4000);
+        if (!content) {
+            return res.status(400).json({ success: false, message: '저장할 메모 내용이 필요합니다.' });
+        }
+        try {
+            const result = await saveQuickNoteClip(userId, {
+                title: String(body.title || '').slice(0, 120),
+                content,
+                syncAi,
+                user: req.user
+            });
+            if (!result.success) {
+                return res.status(400).json({ success: false, message: result.message || '메모 스크랩 저장에 실패했습니다.' });
+            }
+            return res.json({ success: true, clip: result.clip });
+        } catch (_) {
+            return res.status(500).json({ success: false, message: '메모 스크랩 저장 중 오류가 발생했습니다.' });
+        }
+    }
+
     const url = String(body.url || '').trim().slice(0, 1000);
     if (!url || !/^https?:\/\//i.test(url)) {
         return res.status(400).json({ success: false, message: '올바른 웹문서 주소(http/https)가 필요합니다.' });
@@ -48,9 +76,35 @@ router.post('/', authenticateToken, async (req, res) => {
         if (!result.success) {
             return res.status(400).json({ success: false, message: result.message || '보관 처리에 실패했습니다.' });
         }
-        res.json({ success: true, clip: result.clip });
+        let finalClip = result.clip;
+        if (finalClip && finalClip.id) {
+            if (syncAi) {
+                const enriched = await enrichClipWithE2B(userId, finalClip.id, { user: req.user }).catch(() => null);
+                if (enriched) finalClip = enriched;
+            } else {
+                enrichClipWithE2B(userId, finalClip.id, { user: req.user }).catch(() => {});
+            }
+        }
+        res.json({ success: true, clip: finalClip });
     } catch (_) {
         res.status(500).json({ success: false, message: '보관함 저장 중 오류가 발생했습니다.' });
+    }
+});
+
+router.post('/:id/enrich', authenticateToken, async (req, res) => {
+    const userId = req.user.username || 'admin';
+    const clipId = parseInt(req.params.id, 10);
+    if (!Number.isInteger(clipId) || clipId <= 0) {
+        return res.status(400).json({ success: false, message: '유효하지 않은 보관 항목 번호입니다.' });
+    }
+    try {
+        const updated = await enrichClipWithE2B(userId, clipId, { user: req.user });
+        if (!updated) {
+            return res.status(404).json({ success: false, message: '보관 항목을 찾을 수 없습니다.' });
+        }
+        return res.json({ success: true, clip: updated });
+    } catch (_) {
+        return res.status(500).json({ success: false, message: 'AI 요약·태그 정리 중 오류가 발생했습니다.' });
     }
 });
 

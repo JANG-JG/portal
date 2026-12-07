@@ -1,0 +1,101 @@
+/**
+ * 📊 JG 포털 새벽 E4B 데일리/주간 자동 리포트 API 라우터 (knowledgeReports.routes.js)
+ * - 마운트 경로: /api/reports
+ * - authenticateToken 필수 + req.user.username 기반 엄격한 사용자 격리
+ * - [규칙 2] 100% 한국어 | [규칙 3] 500줄 이하 모듈화 | [규칙 12] 입력값·권한 검증
+ */
+
+const express = require('express');
+const router = express.Router();
+const { authenticateToken } = require('../middleware/auth');
+const {
+    getLatestReport,
+    listUserReports,
+    getUserReportPrefs,
+    saveUserReportPrefs
+} = require('../services/knowledge/knowledgeReportStore.service');
+const { generateReportForUser } = require('../services/knowledge/e4bReportGenerator.service');
+
+const MANUAL_GEN_COOLDOWN_MS = 60 * 1000;
+const manualGenCooldownMap = new Map();
+
+router.get('/latest', authenticateToken, async (req, res) => {
+    const userId = req.user.username || 'admin';
+    try {
+        const [daily, weekly, preferences] = await Promise.all([
+            getLatestReport(userId, 'daily'),
+            getLatestReport(userId, 'weekly'),
+            getUserReportPrefs(userId)
+        ]);
+        res.json({ success: true, daily, weekly, preferences });
+    } catch (_) {
+        res.status(500).json({ success: false, message: '최신 리포트를 불러오지 못했습니다.' });
+    }
+});
+
+router.get('/history', authenticateToken, async (req, res) => {
+    const userId = req.user.username || 'admin';
+    const typeRaw = String(req.query.type || '').trim();
+    const reportType = (typeRaw === 'daily' || typeRaw === 'weekly') ? typeRaw : '';
+    const limit = Math.min(30, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    try {
+        const reports = await listUserReports(userId, { reportType, limit });
+        res.json({ success: true, reports });
+    } catch (_) {
+        res.status(500).json({ success: false, message: '리포트 이력을 불러오지 못했습니다.' });
+    }
+});
+
+router.get('/preferences', authenticateToken, async (req, res) => {
+    const userId = req.user.username || 'admin';
+    try {
+        const preferences = await getUserReportPrefs(userId);
+        res.json({ success: true, preferences });
+    } catch (_) {
+        res.status(500).json({ success: false, message: '리포트 알림 설정을 불러오지 못했습니다.' });
+    }
+});
+
+router.put('/preferences', authenticateToken, async (req, res) => {
+    const userId = req.user.username || 'admin';
+    const body = req.body || {};
+    try {
+        const preferences = await saveUserReportPrefs(userId, {
+            dailyEnabled: body.dailyEnabled,
+            weeklyEnabled: body.weeklyEnabled,
+            telegramDaily: body.telegramDaily,
+            telegramWeekly: body.telegramWeekly
+        });
+        res.json({ success: true, preferences });
+    } catch (_) {
+        res.status(500).json({ success: false, message: '리포트 알림 설정 저장에 실패했습니다.' });
+    }
+});
+
+router.post('/generate', authenticateToken, async (req, res) => {
+    const userId = req.user.username || 'admin';
+    const typeRaw = String(req.body?.type || 'daily').trim();
+    if (typeRaw !== 'daily' && typeRaw !== 'weekly') {
+        return res.status(400).json({ success: false, message: '리포트 유형은 daily 또는 weekly만 허용됩니다.' });
+    }
+
+    const cooldownKey = `${userId}:${typeRaw}`;
+    const lastTs = manualGenCooldownMap.get(cooldownKey) || 0;
+    const remainSec = Math.ceil((MANUAL_GEN_COOLDOWN_MS - (Date.now() - lastTs)) / 1000);
+    if (remainSec > 0) {
+        return res.status(429).json({
+            success: false,
+            message: `잠시 후 다시 시도해 주세요. (${remainSec}초 대기)`
+        });
+    }
+    manualGenCooldownMap.set(cooldownKey, Date.now());
+
+    try {
+        const result = await generateReportForUser(req.user, typeRaw, { force: true });
+        return res.json({ success: true, report: result.report });
+    } catch (_) {
+        return res.status(500).json({ success: false, message: '리포트 생성 중 오류가 발생했습니다.' });
+    }
+});
+
+module.exports = router;

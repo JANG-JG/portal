@@ -487,6 +487,9 @@ const studyRoutes = require('./routes/study.routes');
 app.use('/', studyRoutes);
 app.use('/', require('./routes/studyPhase4.routes'));
 
+// 📊 새벽 E4B 데일리/주간 지식 리포트 API (/api/reports/*)
+app.use('/api/reports', require('./routes/knowledgeReports.routes'));
+
 // 헬스 체크
 app.get('/health', (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
@@ -523,6 +526,7 @@ app.use((err, req, res, next) => {
 const { initTelegramBotPolling } = require('./services/telegram/telegramBot.service');
 const { initStudyPreGenScheduler } = require('./services/study/studyPreGen.service');
 const { initAiModelWarmupScheduler } = require('./services/ai/aiModelWarmup.service');
+const { initKnowledgeBatchScheduler } = require('./services/knowledge/e4bReportGenerator.service');
 const isDevInstance = PORT == 3005 || process.env.IS_DEV === 'true';
 const isPrimaryWorker = !process.env.NODE_APP_INSTANCE || process.env.NODE_APP_INSTANCE === '0';
 if (!isDevInstance && isPrimaryWorker) {
@@ -530,6 +534,7 @@ if (!isDevInstance && isPrimaryWorker) {
     initTelegramBotPolling();
     initStudyPreGenScheduler();
     initAiModelWarmupScheduler();
+    initKnowledgeBatchScheduler();
 } else {
     console.log('🧪 [portal] 보조 워커 또는 테스트 인스턴스: 알림 중복 발송 방지를 위해 백그라운드 푸시 스케줄러 비활성화');
 }

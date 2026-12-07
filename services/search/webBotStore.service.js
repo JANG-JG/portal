@@ -298,9 +298,9 @@ async function getUserClippedUrlSet(userId, urls = []) {
     return getUserClippedUrlHashSet(userId, hashes);
 }
 
-async function listUserClips(userId, limit = 20, offset = 0) {
+async function listUserClips(userId, limit = 20, offset = 0, filters = {}) {
     await ensureWebBotSchema();
-    return listUserClipRecords(userId, limit, offset);
+    return listUserClipRecords(userId, limit, offset, filters);
 }
 
 function buildFtsMatchQuery(rawQuery) {

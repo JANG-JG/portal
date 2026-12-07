@@ -114,6 +114,45 @@ const SCHEDULER_JOBS = [
         }
     },
     {
+        id: 'nightly_clip_enrich',
+        name: '새벽 스크랩 E4B 유의어·태그 보강',
+        category: '로컬 AI 배치',
+        schedule: '매일 04:40 (자동)',
+        description: '미보강 개인 스크랩에 Gemma 4 E4B 모델로 검색용 유의어 태그와 3줄 요약을 정밀 보강합니다.',
+        canRunNow: true,
+        runner: async () => {
+            const { runNightlyClipEnrichment } = require('../../services/knowledge/clipAiEnricher.service');
+            const res = await runNightlyClipEnrichment(10);
+            return res.message || '스크랩 E4B 보강 완료';
+        }
+    },
+    {
+        id: 'daily_e4b_report',
+        name: '새벽 E4B 데일리 1분 브리핑 생성',
+        category: '로컬 AI 배치',
+        schedule: '매일 05:10 생성 / 07:30 텔레그램',
+        description: '사용자별 뉴스·스크랩·일정·건강 데이터를 Gemma 4 E4B로 종합해 아침 브리핑을 생성합니다.',
+        canRunNow: true,
+        runner: async () => {
+            const { runBatchReportGeneration } = require('../../services/knowledge/e4bReportGenerator.service');
+            const res = await runBatchReportGeneration('daily', { force: true });
+            return res.message || '데일리 E4B 리포트 생성 완료';
+        }
+    },
+    {
+        id: 'weekly_e4b_report',
+        name: '새벽 E4B 주간 종합 지식 리포트 생성',
+        category: '로컬 AI 배치',
+        schedule: '매주 월 05:30 생성 / 08:00 텔레그램',
+        description: '한 주간의 뉴스·스크랩·위키·건강·자산 변화를 Gemma 4 E4B로 종합해 주간 리포트를 생성합니다.',
+        canRunNow: true,
+        runner: async () => {
+            const { runBatchReportGeneration } = require('../../services/knowledge/e4bReportGenerator.service');
+            const res = await runBatchReportGeneration('weekly', { force: true });
+            return res.message || '주간 E4B 리포트 생성 완료';
+        }
+    },
+    {
         id: 'unified_notify_watch',
         name: '가족 통합 알림 워처 (복약·병원·일정·위키)',
         category: '가족 알림',
