@@ -11,7 +11,8 @@ const { ADMIN_USERS } = require('../../config/constants');
 const {
     fetchBloodSummary,
     fetchAssetSummary,
-    fetchCalendarSummary
+    fetchPersonalCalendar,
+    fetchFamilyCalendar
 } = require('../ai/aiDataFetchers.service');
 const { getTopNewsIssues } = require('../newsHeadline.service');
 const { getWikiSummary } = require('../wikiSummary.service');
@@ -122,10 +123,15 @@ async function aggregateUserReportData(user, reportType = 'daily') {
     const lookbackMs = Date.now() - (isWeekly ? 7 : 1) * 24 * 60 * 60 * 1000;
     const dateInfo = getKstDateInfo();
 
+    const startDate = dateInfo.todayKst;
+    const endDateObj = new Date(Date.now() + (isWeekly ? 7 : 2) * 24 * 60 * 60 * 1000);
+    const endDate = endDateObj.toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
+
     const [
         clips,
         newsIssues,
-        calendar,
+        personalCal,
+        familyCal,
         bloodToday,
         bloodWeekly,
         assetSummary,
@@ -133,12 +139,22 @@ async function aggregateUserReportData(user, reportType = 'daily') {
     ] = await Promise.all([
         listRecentUserClips(userId, lookbackMs, isWeekly ? 12 : 6).catch(() => []),
         Promise.resolve().then(() => getTopNewsIssues(isWeekly ? 8 : 5)).catch(() => []),
-        fetchCalendarSummary(user, isWeekly ? 7 : 2).catch(() => null),
+        fetchPersonalCalendar(user, startDate, endDate).catch(() => null),
+        fetchFamilyCalendar(startDate, endDate).catch(() => null),
         fetchBloodSummary(user).catch(() => null),
         isWeekly ? fetchWeeklyBloodStats(user).catch(() => null) : Promise.resolve(null),
         isWeekly ? fetchAssetSummary(user).catch(() => null) : Promise.resolve(null),
         isWeekly ? Promise.resolve().then(() => getWikiSummary()).catch(() => null) : Promise.resolve(null)
     ]);
+
+    const mergedEvents = [
+        ...((personalCal && Array.isArray(personalCal.events)) ? personalCal.events : []),
+        ...((familyCal && Array.isArray(familyCal.events)) ? familyCal.events : [])
+    ].map((ev) => ({
+        event_date: ev.date || ev.event_date || '',
+        event_time: ev.time || ev.event_time || '',
+        title: ev.title || '일정'
+    })).sort((a, b) => `${a.event_date} ${a.event_time}`.localeCompare(`${b.event_date} ${b.event_time}`));
 
     return {
         user: {
@@ -151,7 +167,7 @@ async function aggregateUserReportData(user, reportType = 'daily') {
         dateInfo,
         clips: Array.isArray(clips) ? clips : [],
         news: Array.isArray(newsIssues) ? newsIssues : [],
-        calendar: calendar || null,
+        calendar: { events: mergedEvents },
         bloodToday: bloodToday || null,
         bloodWeekly: bloodWeekly || null,
         assetSummary: assetSummary || null,
