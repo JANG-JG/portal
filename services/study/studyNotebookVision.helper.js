@@ -8,12 +8,24 @@
  */
 
 const { resolveGeminiApiKey } = require('./geminiWorksheet.service');
+const { getSystemConfig } = require('./studyDb.service');
 const { BANNED_WORDS } = require('./fallbackBank.data');
-const { OLLAMA_HOST } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, getBalancedModel, getChatModel } = require('../aiModelRouter.service');
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-const GEMINI_VISION_MODEL = (process.env.STUDY_NOTEBOOK_GEMINI_MODEL || 'gemini-2.5-flash').trim();
-const OLLAMA_VISION_MODEL = (process.env.OLLAMA_CHAT_MODEL || 'gemma4:e2b-it-qat').trim();
+
+async function resolveGeminiModels() {
+    let configured = '';
+    try { configured = await getSystemConfig('study_gemini_model', ''); } catch (_) {}
+    return [
+        process.env.STUDY_NOTEBOOK_GEMINI_MODEL,
+        configured,
+        process.env.GEMINI_STUDY_MODEL,
+        'gemini-3.5-flash-lite',
+        'gemini-3.8-flash',
+        'gemini-4-hydrogen'
+    ].map((m) => String(m || '').trim()).filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+}
 
 function containsBannedWord(text) {
     const lower = String(text || '').toLowerCase();
@@ -134,37 +146,67 @@ function normalizeVisionResult(parsed, { lang, mode, targetWord }) {
     };
 }
 
-async function callGeminiVision({ mimeType, base64, prompt }) {
+async function callGeminiWithInlineData({ mimeType, base64, prompt, temperature = 0.2, maxOutputTokens = 450 }) {
     const apiKey = resolveGeminiApiKey();
     if (!apiKey) throw new Error('GEMINI_API_KEY_MISSING');
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_VISION_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType, data: base64 } }] }],
-            generationConfig: { temperature: 0.2, maxOutputTokens: 450, responseMimeType: 'application/json' }
-        }),
-        signal: AbortSignal.timeout(15000)
-    });
-    if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        throw new Error(`GEMINI_HTTP_${res.status}:${errText.slice(0, 80)}`);
+    const models = await resolveGeminiModels();
+    let lastErr = new Error('GEMINI_NO_MODELS');
+
+    for (const modelName of models) {
+        const generationConfig = {
+            temperature,
+            maxOutputTokens,
+            responseMimeType: 'application/json'
+        };
+        if (modelName.startsWith('gemini-4')) {
+            generationConfig.thinkingConfig = { thinkingLevel: 'low' };
+        }
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
+        try {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+                body: JSON.stringify({
+                    contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType, data: base64 } }] }],
+                    generationConfig
+                }),
+                signal: AbortSignal.timeout(15000)
+            });
+            if (!res.ok) {
+                const errText = await res.text().catch(() => '');
+                lastErr = new Error(`GEMINI_HTTP_${res.status}(${modelName}):${errText.slice(0, 60)}`);
+                continue;
+            }
+            const data = await res.json();
+            const rawText = data?.candidates?.[0]?.content?.parts
+                ?.filter((p) => !p.thought && typeof p.text === 'string')
+                .map((p) => p.text)
+                .join('') || '';
+            const parsed = extractJsonObject(rawText);
+            if (!parsed) {
+                lastErr = new Error(`GEMINI_JSON_PARSE_FAIL(${modelName})`);
+                continue;
+            }
+            return parsed;
+        } catch (err) {
+            lastErr = err;
+        }
     }
-    const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
-    const parsed = extractJsonObject(rawText);
-    if (!parsed) throw new Error('GEMINI_JSON_PARSE_FAIL');
-    return parsed;
+    throw lastErr;
+}
+
+async function callGeminiVision({ mimeType, base64, prompt }) {
+    return callGeminiWithInlineData({ mimeType, base64, prompt, temperature: 0.2, maxOutputTokens: 450 });
 }
 
 async function callOllamaVision({ base64, prompt }) {
+    const model = (getBalancedModel?.() || getChatModel?.() || process.env.OLLAMA_CHAT_MODEL || 'gemma4:e2b-it-qat').trim();
     const url = new URL('/api/chat', OLLAMA_HOST).toString();
     const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-            model: OLLAMA_VISION_MODEL,
+            model,
             stream: false,
             format: 'json',
             options: { temperature: 0.2, num_predict: 380 },
@@ -172,7 +214,7 @@ async function callOllamaVision({ base64, prompt }) {
         }),
         signal: AbortSignal.timeout(25000)
     });
-    if (!res.ok) throw new Error(`OLLAMA_HTTP_${res.status}`);
+    if (!res.ok) throw new Error(`OLLAMA_HTTP_${res.status}(${model})`);
     const data = await res.json();
     const parsed = extractJsonObject(data?.message?.content || '');
     if (!parsed) throw new Error('OLLAMA_JSON_PARSE_FAIL');
@@ -197,8 +239,6 @@ function parseAudioDataUrl(audioDataUrl) {
 
 async function callGeminiAudioStt({ audioDataUrl, lang }) {
     const { mimeType, base64 } = parseAudioDataUrl(audioDataUrl);
-    const apiKey = resolveGeminiApiKey();
-    if (!apiKey) throw new Error('GEMINI_API_KEY_MISSING');
     const langHint = lang === 'en'
         ? 'The child is trying to say an English word, letter, number, or short phrase. Transcribe in English (letters/words).'
         : '아이가 한글 단어, 글자, 숫자 또는 짧은 문장을 말하고 있습니다. 자연스러운 한국어 맞춤법(또는 숫자)으로 정확히 받아적으세요.';
@@ -211,23 +251,13 @@ async function callGeminiAudioStt({ audioDataUrl, lang }) {
         '- If there is only silence or background noise with no clear speech, return {"heard": false, "text": ""}.'
     ].join('\n');
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_VISION_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType, data: base64 } }] }],
-            generationConfig: { temperature: 0.1, maxOutputTokens: 120, responseMimeType: 'application/json' }
-        }),
-        signal: AbortSignal.timeout(15000)
+    const parsed = await callGeminiWithInlineData({
+        mimeType,
+        base64,
+        prompt,
+        temperature: 0.1,
+        maxOutputTokens: 120
     });
-    if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        throw new Error(`GEMINI_STT_HTTP_${res.status}:${errText.slice(0, 80)}`);
-    }
-    const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
-    const parsed = extractJsonObject(rawText);
     const text = String(parsed?.text || '').replace(/[\r\n]+/g, ' ').replace(/[.?!,~]+$/g, '').trim().slice(0, 20);
     if (!parsed?.heard || !text) {
         return { heard: false, text: '' };
