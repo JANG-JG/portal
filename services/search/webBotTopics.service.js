@@ -8,8 +8,22 @@
 const axios = require('axios');
 const { isEngineEnabled, incrementUsage, isNaverConfigured } = require('./externalSearchState.service');
 const { isDaumConfigured, fetchDaumEndpoint } = require('./daumSearch.service');
-const { shouldCallExternalSuggest } = require('./suggestExternal.service');
 const { fetchPageDocument, validateSafePublicUrl } = require('./webBotFetcher.service');
+
+const SENSITIVE_KEYWORDS = [
+    '비밀번호', '패스워드', '주민', '계좌', '카드번호', '토큰', '시크릿',
+    '혈압', '처방', '병원', '진료', '복약', '자산', '매입', '잔고', 'pin'
+];
+
+function isSafePublicKeyword(raw) {
+    const q = String(raw || '').trim();
+    if (q.length < 2) return false;
+    if (/^[ㄱ-ㅎ\s]+$/.test(q)) return false;
+    if (/^[0-9+\-*/%().\s=]+$/.test(q)) return false;
+    if (/@/.test(q) || /\d{6,}/.test(q)) return false;
+    const lower = q.toLowerCase();
+    return !SENSITIVE_KEYWORDS.some((kw) => lower.includes(kw));
+}
 const {
     dbRun,
     dbGet,
@@ -194,7 +208,7 @@ async function addTopicKeyword({ keyword, category = '관심주제', intervalMin
     if (cleanKw.length < 2) {
         return { success: false, message: '관심 키워드는 2자 이상 입력해 주세요.' };
     }
-    if (!shouldCallExternalSuggest(cleanKw)) {
+    if (!isSafePublicKeyword(cleanKw)) {
         return { success: false, message: '민감 정보 관련 키워드는 자동 수집 대상으로 등록할 수 없습니다.' };
     }
     const cleanCat = String(category || '관심주제').trim().slice(0, 20) || '관심주제';
@@ -395,7 +409,7 @@ function pumpAutoLearnQueue() {
 function enqueueSearchAutoLearn(query, items = []) {
     const cleanQ = String(query || '').trim();
     if (cleanQ.length < 2 || !Array.isArray(items) || items.length === 0) return;
-    if (!shouldCallExternalSuggest(cleanQ)) return;
+    if (!isSafePublicKeyword(cleanQ)) return;
     if (autoLearnEnabledCache === false) return;
 
     let added = 0;
