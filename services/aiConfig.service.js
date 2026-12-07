@@ -20,7 +20,7 @@ const DEFAULT_AI_CONFIG = {
     // 모델 설정 (빈 값 = .env OLLAMA_CHAT_MODEL / OLLAMA_BALANCED_MODEL / OLLAMA_GEMMA4B_MODEL / OLLAMA_REASONING_MODEL 사용)
     chatModel: '',
     balancedModel: '',
-    gemma4bModel: 'gemma4:e2b-it-qat',
+    gemma4bModel: 'gemma4:e4b-it-qat',
     reasoningModel: '',
     // 컨텍스트 창 (토큰 수)
     chatNumCtx: 8192,
@@ -28,10 +28,10 @@ const DEFAULT_AI_CONFIG = {
     gemma4bNumCtx: 8192,
     reasoningNumCtx: 8192,
     // 화면 표시용 친화적 모델 라벨 (비어있으면 기본 한글 라벨 사용)
-    chatModelLabel: '⚡ 빠른 대화 (Gemma 4)',
-    balancedModelLabel: '⚖️ 균형있는 생각',
-    gemma4bModelLabel: '💎 정밀 추론 (Gemma 4)',
-    reasoningModelLabel: '🧠 깊은 생각 (Gemma 4)',
+    chatModelLabel: '⚡ 빠른 대화 (Gemma 4 E2B · 빠름)',
+    balancedModelLabel: '⚖️ 균형있는 생각 (Gemma 4 E2B)',
+    gemma4bModelLabel: '💎 정밀 추론 (Gemma 4 E4B · 고품질/느림)',
+    reasoningModelLabel: '🧠 깊은 생각 (Gemma 4 E2B · 추론)',
     // 대화창 영역별 데이터 생성 허용 스위치
     actionCalendarEnabled: true,
     actionMemoEnabled: true,

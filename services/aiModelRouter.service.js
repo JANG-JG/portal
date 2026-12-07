@@ -16,7 +16,7 @@ const OLLAMA_HOST = (process.env.OLLAMA_HOST || '').trim() || 'http://localhost:
 const LEGACY_MODEL = (process.env.OLLAMA_MODEL || '').trim();
 const CHAT_MODEL = (process.env.OLLAMA_CHAT_MODEL || '').trim() || 'gemma4:e2b-it-qat';
 const BALANCED_MODEL = (process.env.OLLAMA_BALANCED_MODEL || '').trim() || 'gemma4:e2b-it-qat';
-const GEMMA4B_MODEL = (process.env.OLLAMA_GEMMA4B_MODEL || '').trim() || 'gemma4:e2b-it-qat';
+const GEMMA4B_MODEL = (process.env.OLLAMA_GEMMA4B_MODEL || '').trim() || 'gemma4:e4b-it-qat';
 const REASONING_MODEL = (process.env.OLLAMA_REASONING_MODEL || '').trim() || LEGACY_MODEL || 'gemma4:e2b-it-qat';
 
 // 상주 시간: 주력 2개(대화/균형)는 24시간 동시 상주, 4B 모델은 5분 후 자동 반납
