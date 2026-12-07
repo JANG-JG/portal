@@ -55,6 +55,15 @@
                 if (reasonModelEl && env.reasoningModel) reasonModelEl.placeholder = `기본값: ${env.reasoningModel}`;
                 const hintEl = document.getElementById('aiEnvModelHint');
                 if (hintEl && env.chatModel) hintEl.textContent = `${env.chatModel} / ${env.balancedModel || 'gemma4:e2b-it-qat'} / ${env.gemma4bModel || 'gemma4:e2b-it-qat'} / ${env.reasoningModel || env.chatModel}`;
+                const activeModelEl = document.getElementById('adminAiActiveModelName');
+                const activeModelSubEl = document.getElementById('adminAiActiveModelSub');
+                const primaryModel = data.config.chatModel || env.chatModel || '-';
+                const balancedModel = data.config.balancedModel || env.balancedModel || '-';
+                if (activeModelEl) activeModelEl.textContent = primaryModel;
+                if (activeModelSubEl) {
+                    activeModelSubEl.textContent = `균형: ${balancedModel} · 라벨: ${data.config.chatModelLabel || '기본 로컬 AI'}`;
+                    activeModelSubEl.style.color = '#10b981';
+                }
 
                 const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = (v !== false); };
                 setChk('toggleAiActionCalendar', data.config.actionCalendarEnabled);

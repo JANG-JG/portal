@@ -4,39 +4,17 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { spawn } = require('child_process');
-const { WORKSPACE_ROOT, SECONDARY_HOST } = require('../../config/constants');
+const { SECONDARY_HOST } = require('../../config/constants');
 const { getSecondaryServerStatus } = require('../../services/systemMonitor.service');
+const {
+    getScriptFilePath,
+    getExistingBackupDir,
+    getBackupStatusSnapshot
+} = require('../../services/backupStatus.service');
 
 // 백업 중복 실행 방지 잠금 플래그
 let isBackupRunning = false;
 let backupProcessStartTime = null;
-
-// 백업 로그 및 상태 경로 탐색 헬퍼 (노트 9 ~/scripts 및 로컬 workspace/scripts 동시 지원)
-const HOME_DIR = os.homedir();
-function getScriptFilePath(filename) {
-    const candidates = [
-        path.join(HOME_DIR, 'scripts', filename),
-        path.join(WORKSPACE_ROOT, 'scripts', filename),
-        path.resolve(__dirname, '../../../scripts', filename)
-    ];
-    for (const p of candidates) {
-        if (fs.existsSync(p)) return p;
-    }
-    return candidates[0];
-}
-
-const LOCAL_BACKUP_DIRS = [
-    path.join(HOME_DIR, 'backups', 'local'),
-    path.join(WORKSPACE_ROOT, 'backups', 'local'),
-    path.join(WORKSPACE_ROOT, 'backup')
-];
-
-function getExistingBackupDir() {
-    for (const d of LOCAL_BACKUP_DIRS) {
-        if (fs.existsSync(d)) return d;
-    }
-    return LOCAL_BACKUP_DIRS[0];
-}
 
 /**
  * 💾 [통합 백업 센터 관리자 API]
@@ -45,64 +23,8 @@ function getExistingBackupDir() {
  */
 router.get('/status', async (req, res) => {
     try {
-        let statusData = null;
-        const statusPath = getScriptFilePath('backup_status.json');
-        if (fs.existsSync(statusPath)) {
-            try {
-                statusData = JSON.parse(fs.readFileSync(statusPath, 'utf8'));
-            } catch (e) {}
-        }
-
-        // 로컬 보관소의 백업 아카이브 목록 수집
-        const archives = [];
-        const backupDir = getExistingBackupDir();
-        if (fs.existsSync(backupDir)) {
-            try {
-                const files = fs.readdirSync(backupDir);
-                files.forEach(f => {
-                    if (f.endsWith('.tar.gz') || f.endsWith('.zip')) {
-                        const fullPath = path.join(backupDir, f);
-                        const stat = fs.statSync(fullPath);
-                        archives.push({
-                            filename: f,
-                            size_bytes: stat.size,
-                            size_mb: (stat.size / (1024 * 1024)).toFixed(2) + ' MB',
-                            created_at: stat.mtime
-                        });
-                    }
-                });
-                archives.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-            } catch (e) {}
-        }
-
-        // 🛡️ 아카이브 목록 기반 자동 보정 폴백 (백업 파일이 존재하는데 상단 카드가 빈 값으로 표시되는 현상 100% 방지)
-        if (archives.length > 0) {
-            const latest = archives[0];
-            const isStandby = !statusData || !statusData.last_backup_date || statusData.last_backup_date.includes('대기') || statusData.archive_size === '-';
-            
-            if (isStandby) {
-                // 파일명 jg_backup_YYYYMMDD_HHMMSS.tar.gz 파싱
-                let parsedDate = null;
-                const match = latest.filename.match(/jg_backup_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/);
-                if (match) {
-                    parsedDate = `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}:${match[6]}`;
-                } else if (latest.created_at) {
-                    const d = new Date(latest.created_at);
-                    const pad = n => String(n).padStart(2, '0');
-                    parsedDate = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-                }
-
-                statusData = {
-                    ...(statusData || {}),
-                    last_backup_date: parsedDate || '최근 백업 완료',
-                    archive_name: latest.filename,
-                    archive_size: latest.size_mb,
-                    integrity_verified: true,
-                    included_dbs: ["portal.db", "health.db", "asset.db", "briefing.db", "album.db"],
-                    status: 'success'
-                };
-            }
-        }
+        const snapshot = getBackupStatusSnapshot();
+        const statusData = snapshot.status;
 
         // 보조 스토리지(HP 노트북) 온라인 상태
         let secondaryStatus = { online: false, host: SECONDARY_HOST };
@@ -117,12 +39,12 @@ router.get('/status', async (req, res) => {
             status: statusData,
             secondary_server: {
                 host: statusData?.secondary_host || SECONDARY_HOST,
-                port: statusData?.secondary_port || 22,
+                port: statusData?.secondary_port || Number(process.env.SECONDARY_PORT || 22),
                 online: !!secondaryStatus.online,
                 external_ssd: secondaryStatus.externalSsd || null
             },
-            archives: archives.slice(0, 10),
-            total_archives: archives.length
+            archives: snapshot.archives.slice(0, 10),
+            total_archives: snapshot.total_archives
         });
     } catch (err) {
         console.error('백업 상태 조회 실패:', err);

@@ -45,11 +45,11 @@ async function loadOverviewData() {
         const isSecOnline = !!sec.online;
         const secCpuPct = sec.cpu ? (sec.cpu.percentNum !== undefined ? sec.cpu.percentNum : (parseFloat(sec.cpu.percent) || 0)) : 0;
         const secMemPct = sec.memory ? (sec.memory.percentNum !== undefined ? sec.memory.percentNum : (parseFloat(sec.memory.percent) || 0)) : 0;
-        const secMemUsed = sec.memory ? sec.memory.used : '0 GB';
-        const secMemTotal = sec.memory ? sec.memory.total : '4.0 GB';
+        const secMemUsed = sec.memory && sec.memory.used ? sec.memory.used : '--';
+        const secMemTotal = sec.memory && sec.memory.total ? sec.memory.total : '--';
         const secDiskPct = sec.disk ? (sec.disk.percentNum !== undefined ? sec.disk.percentNum : (parseFloat(sec.disk.percent) || 0)) : 0;
-        const secDiskUsed = sec.disk ? sec.disk.used : '142.5 GB';
-        const secDiskTotal = sec.disk ? sec.disk.total : '465.8 GB';
+        const secDiskUsed = sec.disk && sec.disk.used ? sec.disk.used : '--';
+        const secDiskTotal = sec.disk && sec.disk.total ? sec.disk.total : '--';
 
         // 4) 📈 uPlot 듀얼 서버 4개 시리즈 실시간 시계열 차트 데이터 푸시
         updateUPlotData(cpuPct, memPct, secCpuPct, secMemPct, isSecOnline);
@@ -63,8 +63,9 @@ async function loadOverviewData() {
         if (dualMemPVal) dualMemPVal.textContent = `${memUsed} / ${memTotal} (${memPct}%)`;
         if (dualMemPBar) dualMemPBar.style.width = Math.min(100, Math.max(0, memPct)) + '%';
         if (dualMemSVal) {
-            dualMemSVal.textContent = isSecOnline ? `${secMemUsed} / ${secMemTotal} (${secMemPct}%)` : '오프라인 대기';
-            dualMemSVal.style.color = isSecOnline ? '#0f172a' : '#64748b';
+            const hasSecMem = isSecOnline && secMemUsed !== '--' && secMemTotal !== '--';
+            dualMemSVal.textContent = hasSecMem ? `${secMemUsed} / ${secMemTotal} (${secMemPct}%)` : (isSecOnline ? '조회 불가' : '오프라인 (조회 불가)');
+            dualMemSVal.style.color = hasSecMem ? '#0f172a' : '#64748b';
         }
         if (dualMemSBar) dualMemSBar.style.width = isSecOnline ? Math.min(100, Math.max(0, secMemPct)) + '%' : '0%';
 
@@ -76,9 +77,11 @@ async function loadOverviewData() {
         if (dualDiskPVal) dualDiskPVal.textContent = `${diskUsed} / ${diskTotal} (${diskPct}%)`;
         if (dualDiskPBar) dualDiskPBar.style.width = Math.min(100, Math.max(0, diskPct)) + '%';
         if (dualDiskSVal) {
-            dualDiskSVal.textContent = `${secDiskUsed} / ${secDiskTotal} (${secDiskPct}%)`;
+            const hasSecDisk = isSecOnline && secDiskUsed !== '--' && secDiskTotal !== '--';
+            dualDiskSVal.textContent = hasSecDisk ? `${secDiskUsed} / ${secDiskTotal} (${secDiskPct}%)` : (isSecOnline ? '조회 불가' : '오프라인 (조회 불가)');
+            dualDiskSVal.style.color = hasSecDisk ? '#0f172a' : '#64748b';
         }
-        if (dualDiskSBar) dualDiskSBar.style.width = Math.min(100, Math.max(0, secDiskPct)) + '%';
+        if (dualDiskSBar) dualDiskSBar.style.width = isSecOnline ? Math.min(100, Math.max(0, secDiskPct)) + '%' : '0%';
 
         // 카드 3: ⚡ 가동 상태 & 데몬 요약 듀얼 반영
         const secProcList = sec.processes || [];
@@ -90,11 +93,26 @@ async function loadOverviewData() {
         const secTempEl = document.getElementById('gaugeSecCpuTemp');
         const secPaneTempEl = document.getElementById('secPaneCpuTemp');
 
+        const primaryBoxBadge = document.getElementById('primaryBoxStatusBadge');
+        const primaryServerBadge = document.getElementById('primaryServerBadge');
+        if (primaryBoxBadge) {
+            const allPOnline = totalProcs > 0 && onlineProcs === totalProcs;
+            primaryBoxBadge.className = allPOnline ? 'badge-online' : 'badge-stopped';
+            primaryBoxBadge.textContent = allPOnline ? '운영 중' : `점검 필요 (${onlineProcs}/${totalProcs})`;
+        }
+        if (primaryServerBadge) {
+            const allPOnline = totalProcs > 0 && onlineProcs === totalProcs;
+            primaryServerBadge.className = allPOnline ? 'badge-online' : 'badge-stopped';
+            primaryServerBadge.textContent = allPOnline ? '🟢 메인 운영' : `🟡 일부 중지 (${onlineProcs}/${totalProcs})`;
+        }
+
         if (secUpEl) {
-            secUpEl.textContent = sec.uptimeStr || (isSecOnline ? '정상 가동' : '대기 중');
+            secUpEl.textContent = sec.uptimeStr || (isSecOnline ? '조회 불가' : '오프라인');
         }
         if (secProcEl) {
-            secProcEl.textContent = isSecOnline ? `${secOnlineProcs} / ${secProcList.length || 3}` : `0 / ${secProcList.length || 3}`;
+            secProcEl.textContent = secProcList.length > 0
+                ? (isSecOnline ? `${secOnlineProcs} / ${secProcList.length}` : `0 / ${secProcList.length}`)
+                : '- / -';
         }
         if (secBadge) {
             secBadge.className = isSecOnline ? 'badge-online' : 'badge-stopped';

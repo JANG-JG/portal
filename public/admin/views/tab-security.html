@@ -85,19 +85,19 @@
                     <div style="display:flex; flex-direction:column; gap:0.85rem; font-size:0.9rem;">
                         <div style="display:flex; justify-content:space-between; padding-bottom:0.5rem; border-bottom:1px solid #f1f5f9;">
                             <span style="color:#64748b;">공유 쿠키 도메인</span>
-                            <strong>.j-jg.cc (전체 서브도메인)</strong>
+                            <strong id="secPolicyCookieDomain">확인 중...</strong>
                         </div>
                         <div style="display:flex; justify-content:space-between; padding-bottom:0.5rem; border-bottom:1px solid #f1f5f9;">
                             <span style="color:#64748b;">쿠키 보안 플래그</span>
-                            <strong style="color:#059669;">Secure, HttpOnly, Lax</strong>
+                            <strong id="secPolicyCookieFlags" style="color:#059669;">Secure, HttpOnly, SameSite=Lax</strong>
                         </div>
                         <div style="display:flex; justify-content:space-between; padding-bottom:0.5rem; border-bottom:1px solid #f1f5f9;">
                             <span style="color:#64748b;">단기 SSO 서명 티켓</span>
-                            <strong>JWT 5분 유효 (OAuth 게이트웨이)</strong>
+                            <strong id="secPolicyJwtTtl">JWT 5분 유효 (SSO 게이트웨이)</strong>
                         </div>
                         <div style="display:flex; justify-content:space-between;">
                             <span style="color:#64748b;">로그아웃 처리 방식</span>
-                            <strong>3중 프론트채널 쿠키 일괄 파기</strong>
+                            <strong>전 서브도메인 쿠키 일괄 파기</strong>
                         </div>
                     </div>
                 </div>
@@ -105,11 +105,11 @@
                 <!-- 2. 서버 환경 및 보안 기술 스택 (Tech Stack) -->
                 <div class="admin-card" style="margin-bottom:1.5rem;">
                     <div class="admin-card-header">
-                        <h3>💻 서버 환경 및 보안 기술 스택 (System & Architecture)</h3>
-                        <span style="font-size:0.85rem; color:#64748b;">통합 기술 명세</span>
+                        <h3>💻 서버 환경 및 보안 기술 스택 (실시간 런타임 연동)</h3>
+                        <span id="secStackCheckedAt" style="font-size:0.8rem; color:#64748b;">실시간 확인 중...</span>
                     </div>
                     <p style="font-size:0.875rem; color:#64748b; margin-bottom:1.25rem;">
-                        JG 통합 포털 서버의 런타임, 프론트엔드/백엔드 프레임워크, 독립 데이터베이스 및 네트워크 보안 환경 명세입니다.
+                        JG 통합 포털 서버의 실제 런타임 버전, 활성 PM2 프로세스, 동적 감지 데이터베이스 및 네트워크 보안 구성을 표시합니다.
                     </p>
                     <div class="admin-grid-2" style="gap:0.85rem; margin-bottom:0;">
                         <!-- 1. 백엔드 & 런타임 -->
@@ -118,14 +118,14 @@
                                 <span>⚙️ 백엔드 & 런타임</span>
                             </div>
                             <ul style="margin:0; padding-left:1.1rem; font-size:0.85rem; color:#334155; line-height:1.65;">
-                                <li><strong>Node.js v20 LTS (Express)</strong>
-                                    <div style="font-size:0.78rem; color:#64748b;">포털(:3004), 혈압(:3000), 자산(:3003)</div>
+                                <li><strong id="secStackNodeVer">Node.js (확인 중...)</strong>
+                                    <div style="font-size:0.78rem; color:#64748b;">포털(:3004), 혈압(:3000), 자산(:3003), 사진첩(:3005)</div>
                                 </li>
-                                <li><strong>Python 3.11 (Flask & Gunicorn)</strong>
-                                    <div style="font-size:0.78rem; color:#64748b;">실시간 뉴스(:5050) & 스케줄러</div>
+                                <li><strong id="secStackPythonVer">Python (확인 중...)</strong>
+                                    <div style="font-size:0.78rem; color:#64748b;">뉴스룸(:5050), 가족 위키(:5060) & 스케줄러</div>
                                 </li>
-                                <li><strong>PM2 Production Process Manager</strong>
-                                    <div style="font-size:0.78rem; color:#64748b;">4개 핵심 서비스 프로세스 자가 회복/관리</div>
+                                <li><strong>PM2 프로세스 매니저</strong>
+                                    <div id="secStackPm2Summary" style="font-size:0.78rem; color:#64748b;">활성 프로세스 조회 중...</div>
                                 </li>
                             </ul>
                         </div>
@@ -141,10 +141,10 @@
                                     <div style="font-size:0.78rem; color:#64748b;">모바일 반응형 & 통합 내비게이션 바</div>
                                 </li>
                                 <li><strong>Pure Vanilla JavaScript (ES6+)</strong>
-                                    <div style="font-size:0.78rem; color:#64748b;">무거운 프레임워크 없는 제로 종속성 렌더링</div>
+                                    <div style="font-size:0.78rem; color:#64748b;">경량 제로 종속성 렌더링</div>
                                 </li>
-                                <li><strong>PWA Web App (Service Worker v2)</strong></li>
-                                <li><strong>Chart.js (반응형 캔버스 시각화)</strong></li>
+                                <li><strong>PWA Web App (Service Worker)</strong></li>
+                                <li><strong>Chart.js & uPlot (시각화)</strong></li>
                             </ul>
                         </div>
 
@@ -153,15 +153,8 @@
                             <div style="font-weight:700; color:#0f172a; margin-bottom:0.6rem; display:flex; align-items:center; gap:0.4rem; font-size:0.95rem;">
                                 <span>🗄️ 데이터베이스 스택</span>
                             </div>
-                            <ul style="margin:0; padding-left:1.1rem; font-size:0.85rem; color:#334155; line-height:1.65;">
-                                <li><strong>SQLite 3 독립 5대 DB 아키텍처</strong>
-                                    <div style="font-size:0.78rem; color:#64748b;">• <code>portal.db</code> (포털 일정·개인 메모·시스템 설정)</div>
-                                    <div style="font-size:0.78rem; color:#64748b;">• <code>health.db</code> (혈압·약 복용·병원 진료·마스터 계정)</div>
-                                    <div style="font-size:0.78rem; color:#64748b;">• <code>asset.db</code> (증권 계좌·주식 포트폴리오·실시간 시세)</div>
-                                    <div style="font-size:0.78rem; color:#64748b;">• <code>briefing.db</code> (AI 모닝 뉴스·실시간 기상·수집 로그)</div>
-                                    <div style="font-size:0.78rem; color:#64748b;">• <code>album.db</code> (가족 사진첩·댓글·하트 리액션)</div>
-                                </li>
-                                <li><strong>실시간 WAL 저널 & 원클릭 백업 지원</strong></li>
+                            <ul id="secStackDbList" style="margin:0; padding-left:1.1rem; font-size:0.85rem; color:#334155; line-height:1.65;">
+                                <li><strong>SQLite 3 데이터베이스 목록 조회 중...</strong></li>
                             </ul>
                         </div>
 
@@ -171,10 +164,9 @@
                                 <span>🛡️ 네트워크 & 보안 인프라</span>
                             </div>
                             <ul style="margin:0; padding-left:1.1rem; font-size:0.85rem; color:#334155; line-height:1.65;">
-                                <li><strong>Cloudflare Zero Trust Tunnel</strong>
-                                    <div style="font-size:0.78rem; color:#64748b;">외부 직접 포트 노출 차단 암호화 터널링</div>
+                                <li><strong id="secStackTunnelStatus">Cloudflare Zero Trust Tunnel (확인 중...)</strong>
+                                    <div id="secStackProxyMode" style="font-size:0.78rem; color:#64748b;">직접 포트 노출 없음 (Cloudflare Tunnel 단일 진입)</div>
                                 </li>
-                                <li><strong>Nginx Reverse Proxy & SSL (TLS 1.3)</strong></li>
                                 <li><strong>Cross-Subdomain JWT SSO Session</strong>
                                     <div style="font-size:0.78rem; color:#64748b;">SameSite=Lax, HttpOnly, Secure 쿠키</div>
                                 </li>

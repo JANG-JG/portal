@@ -200,6 +200,7 @@ function switchAdminSubTab(subId, btn, shouldScroll = false, slideDirection = nu
         'subpane-modules-search': 'loadAdminSearchStatus',
         'subpane-modules-widgets': 'loadDashboardWidgetsList',
         'subpane-modules-notice': 'loadAdminNoticeConfig',
+        'subpane-security-policy': 'loadSecurityRuntimeStack',
         'subpane-security-push': 'loadAdminPushSubscriptions',
         'subpane-security-audit': 'loadAdminAuditLogs',
         'subpane-security-check': 'runAdminSecuritySelfCheck',

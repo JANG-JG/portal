@@ -327,9 +327,9 @@ function cleanPm2Logs(raw, procName) {
 
     if (contentLines.length === 0) {
         if (procName === 'cloudflared') {
-            return '🛡️ [Cloudflare 보안 터널 - 정상 가동 중]\n- 터널 상태: 🟢 온라인 (Cloudflare Edge 정상 연결)\n- 서비스 도메인: j-jg.cc, blood.j-jg.cc, asset.j-jg.cc, news.j-jg.cc\n- 최근 수집된 에러나 경고 로그가 없습니다. (오류 0건, 정상 트래픽 송수신 중)';
+            return 'ℹ️ [cloudflared] 최근 기록된 출력·오류 로그가 없습니다. (실제 터널 프로세스 가동 여부는 상단 PM2 상태 카드를 확인하세요.)';
         }
-        return `🟢 [${procName || 'PM2 전체 서비스'}] 최근 기록된 시스템 에러나 출력 로그가 없습니다. (모든 프로세스 정상 가동 중)`;
+        return `ℹ️ [${procName || 'PM2 전체 서비스'}] 최근 기록된 출력·오류 로그가 없습니다. (프로세스 가동 상태는 상단 PM2 목록에서 확인하세요.)`;
     }
     return contentLines.join('\n');
 }

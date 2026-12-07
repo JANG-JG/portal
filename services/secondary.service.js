@@ -23,26 +23,26 @@ let secondaryServerCache = {
         tempStatus: 'normal'
     },
     memory: {
-        percent: '0%',
+        percent: '--',
         percentNum: 0,
-        used: '0 GB',
-        total: '4.0 GB'
+        used: '--',
+        total: '--'
     },
     disk: {
-        percent: '31%',
-        percentNum: 31,
-        used: '142.5 GB',
-        total: '465.8 GB'
+        percent: '--',
+        percentNum: 0,
+        used: '--',
+        total: '--'
     },
     externalSsd: {
         mounted: false,
         mountPath: '/media/external_ssd',
         label: '외장 SSD (가족 사진 원본 보관소)',
-        used: '14.2 GB',
-        total: '931.5 GB',
-        free: '917.3 GB',
-        percent: '1.5%',
-        percentNum: 1.5
+        used: '--',
+        total: '--',
+        free: '--',
+        percent: '--',
+        percentNum: 0
     },
     publicKey: '',
     storage: {
@@ -54,16 +54,18 @@ let secondaryServerCache = {
     },
     processes: [
         { name: 'family-wiki', displayName: '📖 가족 위키 & 루틴 서버 (Gunicorn)', status: 'standby', memory: '-', cpu: '-', port: '5060', desc: '가족 생활 매뉴얼, Wi-Fi, 루틴 및 비상 의료 API' },
-        { name: 'rsync-daemon', displayName: '🔄 Rsync 자동 증분 동기화 데몬', status: 'standby', memory: '-', cpu: '-', port: '873 / SSH', desc: '새벽 04시 주 서버 3대 DB 및 로그 자동 백업' },
+        { name: 'rsync-daemon', displayName: '🔄 Rsync 자동 증분 동기화 데몬', status: 'standby', memory: '-', cpu: '-', port: '873 / SSH', desc: '새벽 04시 주 서버 전체 DB 및 로그 자동 백업' },
         { name: 'cron-scheduler', displayName: '⏱️ Cron 정기 스케줄러 데몬', status: 'standby', memory: '-', cpu: '-', port: '-', desc: '정기 백업 트리거 및 30일 보존 롤오버' },
         { name: 'sshd-service', displayName: '🛡️ SSH 보안 원격 접속 서비스', status: 'standby', memory: '-', cpu: '-', port: '22', desc: '주 서버 간 키 기반 고속 암호화 통신' }
     ],
 
     topMemoryProcesses: [],
     dbs: {
-        health: '대기 중 (새벽 4시 동기화)',
-        asset: '대기 중 (새벽 4시 동기화)',
-        briefing: '대기 중 (새벽 4시 동기화)'
+        portal: '확인 불가 (오프라인)',
+        health: '확인 불가 (오프라인)',
+        asset: '확인 불가 (오프라인)',
+        briefing: '확인 불가 (오프라인)',
+        album: '확인 불가 (오프라인)'
     },
     logs: '보조 서버 오프라인 대기 중입니다. (전원 연결 시 실시간 로그가 동기화됩니다)'
 };
@@ -130,15 +132,21 @@ async function performSecondaryServerCheck() {
                 if (sshErr) {
                     console.warn('[Secondary SSH Warning]:', sshErr.message);
                 }
-                let cpuObj = { percent: '1.2%', percentNum: 1.2, temp: '38.5°C', tempStatus: 'normal' };
-                let memObj = { percent: '17.2%', percentNum: 17.2, used: '0.58 GB', total: '3.29 GB' };
-                let diskObj = { percent: '2.1%', percentNum: 2.1, used: '9.62 GB', total: '455.95 GB' };
-                let externalSsdObj = { ...secondaryServerCache.externalSsd };
-                let uptimeStr = '정상 가동 중';
+                let cpuObj = { percent: '--', percentNum: 0, temp: '--', tempStatus: 'normal' };
+                let memObj = { percent: '--', percentNum: 0, used: '--', total: '--' };
+                let diskObj = { percent: '--', percentNum: 0, used: '--', total: '--' };
+                let externalSsdObj = { ...secondaryServerCache.externalSsd, mounted: false };
+                let uptimeStr = '확인 불가 (SSH 미연결)';
                 let isSshOk = false;
                 let topMemList = [];
-                let dbsObj = { health: '정상 동기화', asset: '정상 동기화', briefing: '정상 동기화' };
-                let secLogs = '로그 수집 완료';
+                let dbsObj = {
+                    portal: '확인 불가',
+                    health: '확인 불가',
+                    asset: '확인 불가',
+                    briefing: '확인 불가',
+                    album: '확인 불가'
+                };
+                let secLogs = 'SSH 응답 대기 중 또는 로그 없음';
 
                 if (!sshErr && stdout) {
                     try {
@@ -373,10 +381,10 @@ async function performSecondaryServerCheck() {
                     dbs: dbsObj,
                     logs: secLogs,
                     processes: [
-                        { name: 'family-wiki', displayName: '📖 가족 위키 & 루틴 서버 (Gunicorn)', status: isSshOk ? 'online' : 'standby', memory: '68.5 MB', cpu: '0.1%', port: '5060', desc: '가족 생활 매뉴얼, Wi-Fi, 루틴 및 비상 의료 API' },
-                        { name: 'rsync-daemon', displayName: '🔄 Rsync 자동 증분 동기화 데몬', status: isSshOk ? 'online' : 'standby', memory: '14.2 MB', cpu: '0.1%', port: '873 / SSH', desc: '새벽 04시 주 서버 3대 DB 및 로그 자동 백업' },
-                        { name: 'cron-scheduler', displayName: '⏱️ Cron 정기 스케줄러 데몬', status: isSshOk ? 'online' : 'standby', memory: '6.8 MB', cpu: '0.0%', port: 'Daemon', desc: '정기 백업 트리거 및 30일 보존 롤오버' },
-                        { name: 'sshd-service', displayName: '🛡️ SSH 보안 원격 접속 서비스', status: isSshOk ? 'online' : 'standby', memory: '18.5 MB', cpu: '0.0%', port: '22', desc: '주 서버 간 키 기반 고속 암호화 통신' }
+                        { name: 'family-wiki', displayName: '📖 가족 위키 & 루틴 서버 (Gunicorn)', status: isSshOk ? 'online' : 'standby', memory: '-', cpu: '-', port: '5060', desc: '가족 생활 매뉴얼, Wi-Fi, 루틴 및 비상 의료 API' },
+                        { name: 'rsync-daemon', displayName: '🔄 Rsync 자동 증분 동기화 데몬', status: isSshOk ? 'online' : 'standby', memory: '-', cpu: '-', port: '873 / SSH', desc: '새벽 04시 주 서버 전체 DB 및 로그 자동 백업' },
+                        { name: 'cron-scheduler', displayName: '⏱️ Cron 정기 스케줄러 데몬', status: isSshOk ? 'online' : 'standby', memory: '-', cpu: '-', port: 'Daemon', desc: '정기 백업 트리거 및 30일 보존 롤오버' },
+                        { name: 'sshd-service', displayName: '🛡️ SSH 보안 원격 접속 서비스', status: isSshOk ? 'online' : 'standby', memory: '-', cpu: '-', port: '22', desc: '주 서버 간 키 기반 고속 암호화 통신' }
                     ]
                 };
 
@@ -417,16 +425,31 @@ async function performSecondaryServerCheck() {
                 sshConnected: false,
                 publicKey: pubKey,
                 uptimeStr: '오프라인 (대기)',
-                cpu: { percent: '0%', percentNum: 0, temp: '대기 중', tempStatus: 'normal' },
-                memory: { percent: '0%', percentNum: 0, used: '0 GB', total: '4.0 GB' },
-                disk: { percent: '31%', percentNum: 31, used: '142.5 GB', total: '465.8 GB' },
-                externalSsd: { ...secondaryServerCache.externalSsd, mounted: false },
+                cpu: { percent: '--', percentNum: 0, temp: '--', tempStatus: 'normal' },
+                memory: { percent: '--', percentNum: 0, used: '--', total: '--' },
+                disk: { percent: '--', percentNum: 0, used: '--', total: '--' },
+                externalSsd: {
+                    ...secondaryServerCache.externalSsd,
+                    mounted: false,
+                    used: '--',
+                    total: '--',
+                    free: '--',
+                    percent: '--',
+                    percentNum: 0
+                },
                 topMemoryProcesses: [],
-                dbs: { health: '스탠바이 (새벽 4시)', asset: '스탠바이 (새벽 4시)', briefing: '스탠바이 (새벽 4시)' },
+                dbs: {
+                    portal: '확인 불가 (오프라인)',
+                    health: '확인 불가 (오프라인)',
+                    asset: '확인 불가 (오프라인)',
+                    briefing: '확인 불가 (오프라인)',
+                    album: '확인 불가 (오프라인)'
+                },
                 processes: [
-                    { name: 'rsync-daemon', displayName: '🔄 Rsync 자동 증분 동기화 데몬', status: 'standby', memory: '14.2 MB', cpu: '0.0%', port: '873 / SSH', desc: '새벽 04시 주 서버 3대 DB 및 로그 자동 백업' },
-                    { name: 'cron-scheduler', displayName: '⏱️ Cron 정기 스케줄러 데몬', status: 'standby', memory: '6.8 MB', cpu: '0.0%', port: 'Daemon', desc: '정기 백업 트리거 및 30일 보존 롤오버' },
-                    { name: 'sshd-service', displayName: '🛡️ SSH 보안 원격 접속 서비스', status: 'standby', memory: '18.5 MB', cpu: '0.0%', port: '22', desc: '주 서버 간 키 기반 고속 암호화 통신' }
+                    { name: 'family-wiki', displayName: '📖 가족 위키 & 루틴 서버 (Gunicorn)', status: 'standby', memory: '-', cpu: '-', port: '5060', desc: '가족 생활 매뉴얼, Wi-Fi, 루틴 및 비상 의료 API' },
+                    { name: 'rsync-daemon', displayName: '🔄 Rsync 자동 증분 동기화 데몬', status: 'standby', memory: '-', cpu: '-', port: '873 / SSH', desc: '새벽 04시 주 서버 전체 DB 및 로그 자동 백업' },
+                    { name: 'cron-scheduler', displayName: '⏱️ Cron 정기 스케줄러 데몬', status: 'standby', memory: '-', cpu: '-', port: 'Daemon', desc: '정기 백업 트리거 및 30일 보존 롤오버' },
+                    { name: 'sshd-service', displayName: '🛡️ SSH 보안 원격 접속 서비스', status: 'standby', memory: '-', cpu: '-', port: '22', desc: '주 서버 간 키 기반 고속 암호화 통신' }
                 ],
                 logs: offlineLogHeader
             };

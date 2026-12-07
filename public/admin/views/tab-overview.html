@@ -31,7 +31,7 @@
                                 <span class="dual-server-name">📱 주 서버 (노트 9)</span>
                                 <div class="dual-server-badges">
                                     <span id="gaugeCpuTemp" class="temp-badge temp-badge-normal">🌡️ --°C</span>
-                                    <span class="badge-online" style="font-size:0.68rem; padding:1px 6px;">운영 중</span>
+                                    <span id="primaryBoxStatusBadge" class="badge-online" style="font-size:0.68rem; padding:1px 6px;">확인 중</span>
                                 </div>
                             </div>
                             <div class="dual-server-submeta">
@@ -67,7 +67,7 @@
                             </div>
                             <div class="dual-server-submeta">
                                 <span>가동: <strong id="secServerUptimeSummary">-</strong></span>
-                                <span>보조 프로세스: <strong id="secActiveProcessCountSummary" style="color:#7c3aed;">- / 4</strong></span>
+                                <span>보조 프로세스: <strong id="secActiveProcessCountSummary" style="color:#7c3aed;">- / -</strong></span>
                             </div>
 
                             <div class="dual-metric-rows">
@@ -130,7 +130,7 @@
                                 <div style="min-width:0;">
                                     <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
                                         <h4 style="margin:0; font-size:0.92rem; color:#0f172a; font-weight:800;">삼성 갤럭시 노트 9 (메인 앱 서버)</h4>
-                                        <span class="badge-online" id="primaryServerBadge" style="font-size:0.68rem; padding:1px 5px;">🟢 메인 운영</span>
+                                        <span class="badge-online" id="primaryServerBadge" style="font-size:0.68rem; padding:1px 5px;">확인 중...</span>
                                     </div>
                                     <div style="font-size:0.76rem; color:#64748b; margin-top:2px; display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;">
                                         <span>IP: <code>192.168.50.111:2222</code></span>
@@ -234,7 +234,7 @@
                         <div class="admin-card-header">
                             <div>
                                 <h3 style="margin-bottom:0.2rem;">🚀 보조 서버 서비스 & 백업 데몬 상태</h3>
-                                <span style="font-size:0.8rem; color:#64748b;">가족 위키(5060) 및 3대 백업 데몬 실시간 모니터링</span>
+                                <span style="font-size:0.8rem; color:#64748b;">가족 위키(5060) 및 보조 백업 데몬 실시간 모니터링</span>
                             </div>
 
                             <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
@@ -242,7 +242,7 @@
                                 <button class="btn-admin btn-admin-outline btn-admin-sm" id="btnSecPing" onclick="pingSecondaryServer()">
                                     🔄 핑 테스트
                                 </button>
-                                <button class="btn-admin btn-admin-sm" id="btnSecBackupNow" onclick="triggerSecondaryBackupNow()" style="background:#7c3aed; color:#fff; border:none; font-weight:700;" title="지금 즉시 SQLite 3대 DB 핫 스냅샷을 생성하여 보조 서버로 rsync 백업 전송">
+                                <button class="btn-admin btn-admin-sm" id="btnSecBackupNow" onclick="triggerSecondaryBackupNow()" style="background:#7c3aed; color:#fff; border:none; font-weight:700;" title="지금 즉시 전체 SQLite DB 핫 스냅샷을 생성하여 보조 서버로 rsync 백업 전송">
                                     📦 수동 백업 전송
                                 </button>
                             </div>
@@ -342,7 +342,7 @@
                                         <td><code>portal.db</code></td>
                                         <td class="col-desc" style="color:#475569;">일정 캘린더, 개인 메모, 범례, 시스템 설정</td>
                                         <td style="text-align:center;"><span class="badge-online" style="font-size:0.72rem;">핫스냅샷</span></td>
-                                        <td style="text-align:center;" id="secDbPortal"><span class="badge-online" style="font-size:0.72rem;">보관 완료 🟢</span></td>
+                                        <td style="text-align:center;" id="secDbPortal"><span class="badge-stopped" style="font-size:0.72rem;">확인 중...</span></td>
                                     </tr>
                                     <tr>
                                         <td style="font-weight:700; color:#64748b; text-align:center;">2</td>
@@ -350,7 +350,7 @@
                                         <td><code>health.db</code></td>
                                         <td class="col-desc" style="color:#475569;">혈압, 맥박, 복약 일지, 병원 진료 기록</td>
                                         <td style="text-align:center;"><span class="badge-online" style="font-size:0.72rem;">핫스냅샷</span></td>
-                                        <td style="text-align:center;" id="secDbHealth"><span class="badge-online" style="font-size:0.72rem;">보관 완료 🟢</span></td>
+                                        <td style="text-align:center;" id="secDbHealth"><span class="badge-stopped" style="font-size:0.72rem;">확인 중...</span></td>
                                     </tr>
                                     <tr>
                                         <td style="font-weight:700; color:#64748b; text-align:center;">3</td>
@@ -358,7 +358,7 @@
                                         <td><code>asset.db</code></td>
                                         <td class="col-desc" style="color:#475569;">증권 계좌 잔고, 주식 포트폴리오, 입출금 이력</td>
                                         <td style="text-align:center;"><span class="badge-online" style="font-size:0.72rem;">핫스냅샷</span></td>
-                                        <td style="text-align:center;" id="secDbAsset"><span class="badge-online" style="font-size:0.72rem;">보관 완료 🟢</span></td>
+                                        <td style="text-align:center;" id="secDbAsset"><span class="badge-stopped" style="font-size:0.72rem;">확인 중...</span></td>
                                     </tr>
                                     <tr>
                                         <td style="font-weight:700; color:#64748b; text-align:center;">4</td>
@@ -366,7 +366,7 @@
                                         <td><code>briefing.db</code></td>
                                         <td class="col-desc" style="color:#475569;">뉴스 브리핑, 속보 수집 및 텔레그램 발송 이력</td>
                                         <td style="text-align:center;"><span class="badge-online" style="font-size:0.72rem;">핫스냅샷</span></td>
-                                        <td style="text-align:center;" id="secDbBriefing"><span class="badge-online" style="font-size:0.72rem;">보관 완료 🟢</span></td>
+                                        <td style="text-align:center;" id="secDbBriefing"><span class="badge-stopped" style="font-size:0.72rem;">확인 중...</span></td>
                                     </tr>
                                     <tr>
                                         <td style="font-weight:700; color:#64748b; text-align:center;">5</td>
@@ -374,7 +374,7 @@
                                         <td><code>album.db</code></td>
                                         <td class="col-desc" style="color:#475569;">가족 사진 메타데이터, 댓글, 리액션 이력</td>
                                         <td style="text-align:center;"><span class="badge-online" style="font-size:0.72rem;">핫스냅샷</span></td>
-                                        <td style="text-align:center;" id="secDbAlbum"><span class="badge-online" style="font-size:0.72rem;">보관 완료 🟢</span></td>
+                                        <td style="text-align:center;" id="secDbAlbum"><span class="badge-stopped" style="font-size:0.72rem;">확인 중...</span></td>
                                     </tr>
                                     <tr>
                                         <td style="font-weight:700; color:#64748b; text-align:center;">6</td>
@@ -382,7 +382,7 @@
                                         <td><code>logs/pm2/*</code></td>
                                         <td class="col-desc" style="color:#475569;">포털, 혈압, 자산, 뉴스, 사진첩, 터널 프로세스 로그</td>
                                         <td style="text-align:center;"><span class="badge-online" style="font-size:0.72rem;">증분 전송</span></td>
-                                        <td style="text-align:center;"><span class="badge-online" style="font-size:0.72rem;">자동 동기화</span></td>
+                                        <td style="text-align:center;" id="secLogPm2"><span class="badge-stopped" style="font-size:0.72rem;">확인 중...</span></td>
                                     </tr>
                                     <tr>
                                         <td style="font-weight:700; color:#64748b; text-align:center;">7</td>
@@ -390,7 +390,7 @@
                                         <td><code>logs/news/*</code></td>
                                         <td class="col-desc" style="color:#475569;">AI 뉴스 수집기 및 스케줄러 실행 상세 로그</td>
                                         <td style="text-align:center;"><span class="badge-online" style="font-size:0.72rem;">증분 전송</span></td>
-                                        <td style="text-align:center;"><span class="badge-online" style="font-size:0.72rem;">자동 동기화</span></td>
+                                        <td style="text-align:center;" id="secLogNews"><span class="badge-stopped" style="font-size:0.72rem;">확인 중...</span></td>
                                     </tr>
                                 </tbody>
                             </table>

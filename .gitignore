@@ -12,6 +12,7 @@ __pycache__/
 *backup*
 !routes/**
 !public/**
+!services/backupStatus.service.js
 *_bak*
 *.pem
 *.key

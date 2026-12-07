@@ -84,7 +84,7 @@
             : `예상 텍스트 저장량 약 ${(stats.estimatedSizeKb || 1).toLocaleString()} KB`;
         setTxt('wbKpiSize', sizeLabel);
         setTxt('wbKpiQueue', `활성 시드 ${stats.activeSeeds || 0}/${stats.totalSeeds || 0}개 · 대기 ${wb.queueDepth || 0}건`);
-        setTxt('wbKpiWorkers', `동시 작업 ${wb.activeWorkers || 0} / 2 · robots 캐시 ${wb.robotsCachedHosts || 0}곳`);
+        setTxt('wbKpiWorkers', `동시 작업 ${wb.activeWorkers || 0} / ${wb.maxWorkers || 2} · robots 캐시 ${wb.robotsCachedHosts || 0}곳`);
 
         const meili = wb.meili || {};
         const sync = meili.sync || {};

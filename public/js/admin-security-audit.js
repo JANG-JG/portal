@@ -144,6 +144,54 @@
         }
     }
 
+    async function loadSecurityRuntimeStack() {
+        const setT = (id, txt) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = txt;
+        };
+        try {
+            const res = await fetch('/api/admin/security/runtime-stack', { cache: 'no-store' });
+            const data = await res.json();
+            if (!res.ok || !data || !data.success) return;
+
+            const sso = data.sso || {};
+            const rt = data.runtime || {};
+            const net = data.network || {};
+            const dbs = Array.isArray(data.databases) ? data.databases : [];
+
+            setT('secPolicyCookieDomain', sso.cookieDomain ? `${sso.cookieDomain} (서브도메인 공유)` : '미설정');
+            setT('secPolicyCookieFlags', sso.flags || '-');
+            setT('secPolicyJwtTtl', sso.jwtTicketTtl || '-');
+
+            setT('secStackCheckedAt', data.checkedAt ? `실시간 확인: ${data.checkedAt}` : '실시간 연동');
+            setT('secStackNodeVer', `Node.js ${rt.nodeVersion || '-'} (Express)`);
+            setT('secStackPythonVer', `${rt.pythonVersion || 'Python 3'} (Flask & Gunicorn)`);
+            setT('secStackPm2Summary', rt.pm2Total > 0
+                ? `${rt.pm2Online}/${rt.pm2Total}개 프로세스 온라인 (${(rt.pm2Names || []).join(', ')})`
+                : 'PM2 프로세스 정보 확인 불가');
+
+            const dbListEl = document.getElementById('secStackDbList');
+            if (dbListEl) {
+                if (dbs.length === 0) {
+                    dbListEl.innerHTML = '<li><strong>SQLite 3 데이터베이스</strong><div style="font-size:0.78rem; color:#64748b;">감지된 활성 DB가 없습니다.</div></li>';
+                } else {
+                    const itemsHtml = dbs.map((d) =>
+                        `<div style="font-size:0.78rem; color:#64748b;">• <code>${esc(d.filename)}</code> (${esc(d.label)}${d.isRemote ? ' · 원격' : ''})</div>`
+                    ).join('');
+                    dbListEl.innerHTML = `<li><strong>SQLite 3 독립 ${dbs.length}대 DB 아키텍처</strong>${itemsHtml}</li><li><strong>실시간 WAL 저널 & 원클릭 백업 지원</strong></li>`;
+                }
+            }
+
+            setT('secStackTunnelStatus', net.tunnelOnline
+                ? 'Cloudflare Zero Trust Tunnel (🟢 온라인 · https://j-jg.cc)'
+                : 'Cloudflare Zero Trust Tunnel (🟡 프로세스 확인 필요)');
+            setT('secStackProxyMode', net.reverseProxy || '직접 포트 노출 없음 (Cloudflare Tunnel 단일 진입)');
+        } catch (err) {
+            setT('secStackCheckedAt', '실시간 조회 실패');
+        }
+    }
+
     window.loadAdminAuditLogs = loadAdminAuditLogs;
     window.runAdminSecuritySelfCheck = runAdminSecuritySelfCheck;
+    window.loadSecurityRuntimeStack = loadSecurityRuntimeStack;
 })();

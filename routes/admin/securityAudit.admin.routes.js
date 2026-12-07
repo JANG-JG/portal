@@ -1,7 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
+const { execFile } = require('child_process');
 const router = express.Router();
 const { db, portalDb } = require('../../services/db');
 const {
@@ -10,14 +10,19 @@ const {
     ASSET_DIR,
     NEWS_DIR,
     ALBUM_DIR,
+    WIKI_DIR,
     BLOOD_DB_PATH,
     ASSET_DB_PATH,
     NEWS_DB_PATH,
     ALBUM_DB_PATH,
+    WIKI_DB_PATH,
     PORTAL_DB_PATH,
+    WEBBOT_DB_PATH,
     COOKIE_DOMAIN
 } = require('../../config/constants');
 const { getAdminAuditLogs } = require('../../services/adminAudit.service');
+const { getBackupStatusSnapshot } = require('../../services/backupStatus.service');
+const { getDynamicDbMap } = require('../../services/adminDbInspector.service');
 
 // 1. 관리자 작업 감사 로그 조회
 router.get('/audit-logs', async (req, res) => {
@@ -50,32 +55,40 @@ function checkFilePermission(filePath) {
 }
 
 function getLatestBackupAgeHours() {
-    const candidateDirs = [
-        path.join(os.homedir(), 'backups', 'local'),
-        path.join(os.homedir(), 'backups', 'jg_server'),
-        path.join(os.homedir(), 'backups'),
-        path.join(os.homedir(), 'workspace', 'backups'),
-        path.join(PORTAL_DIR, 'backups')
+    const snap = getBackupStatusSnapshot();
+    return {
+        found: snap.found,
+        hoursAgo: snap.ageHours,
+        latestName: snap.fileName || ''
+    };
+}
+
+function collectDynamicDbTargets() {
+    const map = new Map();
+    const fallbackTargets = [
+        { label: 'portal.db', p: PORTAL_DB_PATH },
+        { label: 'health.db', p: BLOOD_DB_PATH },
+        { label: 'asset.db', p: ASSET_DB_PATH },
+        { label: 'briefing.db', p: NEWS_DB_PATH },
+        { label: 'album.db', p: ALBUM_DB_PATH },
+        { label: 'wiki.db', p: WIKI_DB_PATH },
+        { label: 'webbot.db', p: WEBBOT_DB_PATH }
     ];
-    let latestMtimeMs = 0;
-    let latestName = '';
-    for (const dir of candidateDirs) {
-        try {
-            if (!fs.existsSync(dir)) continue;
-            const entries = fs.readdirSync(dir);
-            for (const name of entries) {
-                if (!/\.(zip|tar\.gz|tgz|db|sqlite|bak)$/i.test(name)) continue;
-                const st = fs.statSync(path.join(dir, name));
-                if (st.isFile() && st.mtimeMs > latestMtimeMs) {
-                    latestMtimeMs = st.mtimeMs;
-                    latestName = name;
+    for (const t of fallbackTargets) {
+        if (t.p) map.set(path.resolve(t.p), t);
+    }
+    try {
+        const dynamicMap = getDynamicDbMap() || {};
+        for (const info of Object.values(dynamicMap)) {
+            if (info && info.path && !info.isRemote) {
+                const abs = path.resolve(info.path);
+                if (!map.has(abs)) {
+                    map.set(abs, { label: path.basename(abs), p: abs });
                 }
             }
-        } catch (_) {}
-    }
-    if (!latestMtimeMs) return { found: false, hoursAgo: null, latestName: '' };
-    const hoursAgo = Math.round(((Date.now() - latestMtimeMs) / 3600000) * 10) / 10;
-    return { found: true, hoursAgo, latestName };
+        }
+    } catch (_) {}
+    return Array.from(map.values());
 }
 
 function queryLoginFailures24h() {
@@ -99,6 +112,15 @@ function queryAuditTableReady() {
     });
 }
 
+function execFileSafe(cmd, args, timeout = 3000) {
+    return new Promise((resolve) => {
+        execFile(cmd, args, { timeout, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
+            if (err) return resolve(null);
+            resolve((stdout || stderr || '').trim());
+        });
+    });
+}
+
 // 2. 원클릭 보안·인프라 자가점검 (읽기 전용, 시크릿 내용 절대 비열람)
 router.get('/self-check', async (req, res) => {
     try {
@@ -110,7 +132,8 @@ router.get('/self-check', async (req, res) => {
             { label: '건강', p: path.join(BLOOD_DIR, '.env') },
             { label: '자산', p: path.join(ASSET_DIR, '.env') },
             { label: '뉴스', p: path.join(NEWS_DIR, '.env') },
-            { label: '사진첩', p: path.join(ALBUM_DIR, '.env') }
+            { label: '사진첩', p: path.join(ALBUM_DIR, '.env') },
+            { label: '위키', p: path.join(WIKI_DIR, '.env') }
         ];
         const envOpen = [];
         let envFound = 0;
@@ -147,14 +170,8 @@ router.get('/self-check', async (req, res) => {
             recommendation: jwtLen >= 32 ? '안전 기준을 충족합니다.' : 'openssl rand -hex 32로 생성한 64자 이상 키로 교체를 권장합니다.'
         });
 
-        // [3] SQLite DB 파일 권한 및 존재 여부
-        const dbTargets = [
-            { label: 'portal.db', p: PORTAL_DB_PATH },
-            { label: 'health.db', p: BLOOD_DB_PATH },
-            { label: 'asset.db', p: ASSET_DB_PATH },
-            { label: 'briefing.db', p: NEWS_DB_PATH },
-            { label: 'album.db', p: ALBUM_DB_PATH }
-        ];
+        // [3] SQLite DB 파일 권한 및 존재 여부 (동적 감지 반영)
+        const dbTargets = collectDynamicDbTargets();
         const dbWritable = [];
         let dbPresent = 0;
         for (const t of dbTargets) {
@@ -186,7 +203,7 @@ router.get('/self-check', async (req, res) => {
             recommendation: failCount24h >= 10 ? '최근 로그인 시도 이력 탭에서 의심 IP를 확인하세요.' : '비정상적인 무차별 대입 징후가 없습니다.'
         });
 
-        // [5] 백업 최신성 점검
+        // [5] 백업 최신성 점검 (공용 SSOT 사용)
         const backupInfo = getLatestBackupAgeHours();
         let backupStatus = 'warn';
         let backupDetail = '최근 백업 압축 파일을 찾지 못했습니다.';
@@ -233,6 +250,78 @@ router.get('/self-check', async (req, res) => {
     } catch (err) {
         console.error('❌ [SecurityAudit] 보안 자가점검 오류:', err.message);
         res.status(500).json({ success: false, message: '보안 자가점검을 수행하지 못했습니다.' });
+    }
+});
+
+// 3. 실제 런타임 기술 스택 & 아키텍처 정보 조회 (하드코딩 정적 명세 대체)
+router.get('/runtime-stack', async (req, res) => {
+    try {
+        const [pyVerRaw, pm2Raw] = await Promise.all([
+            execFileSafe('python3', ['--version'], 2000),
+            execFileSafe('pm2', ['jlist'], 3000)
+        ]);
+
+        let pm2List = [];
+        let tunnelOnline = false;
+        if (pm2Raw) {
+            try {
+                const parsed = JSON.parse(pm2Raw);
+                if (Array.isArray(parsed)) {
+                    pm2List = parsed.map((p) => {
+                        const name = p?.name || 'unknown';
+                        const status = p?.pm2_env?.status || 'unknown';
+                        if (status === 'online' && name.toLowerCase().includes('cloudflared')) {
+                            tunnelOnline = true;
+                        }
+                        return { name, status };
+                    });
+                }
+            } catch (_) {}
+        }
+
+        const dbList = [];
+        try {
+            const dynamicMap = getDynamicDbMap() || {};
+            for (const [key, info] of Object.entries(dynamicMap)) {
+                if (!info || !info.path) continue;
+                const exists = info.isRemote ? true : fs.existsSync(info.path);
+                if (exists) {
+                    dbList.push({
+                        key,
+                        filename: path.basename(info.path),
+                        label: info.name || key,
+                        isRemote: Boolean(info.isRemote)
+                    });
+                }
+            }
+        } catch (_) {}
+
+        res.json({
+            success: true,
+            checkedAt: new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }),
+            sso: {
+                cookieDomain: COOKIE_DOMAIN || '미설정',
+                flags: 'Secure, HttpOnly, SameSite=Lax',
+                jwtTicketTtl: 'JWT 5분 유효 (SSO 게이트웨이)'
+            },
+            runtime: {
+                nodeVersion: process.version,
+                pythonVersion: pyVerRaw || '확인 불가',
+                platform: `${process.platform} (${process.arch})`,
+                pm2Total: pm2List.length,
+                pm2Online: pm2List.filter((p) => p.status === 'online').length,
+                pm2Names: pm2List.map((p) => p.name)
+            },
+            databases: dbList,
+            network: {
+                tunnelOnline,
+                tunnelEntry: 'Cloudflare Zero Trust Tunnel (https://j-jg.cc)',
+                reverseProxy: '직접 포트 노출 없음 (Cloudflare Tunnel 단일 진입)'
+            }
+        });
+    } catch (err) {
+        console.error('❌ [SecurityAudit] 런타임 스택 조회 오류:', err.message);
+        res.status(500).json({ success: false, message: '런타임 기술 스택 조회에 실패했습니다.' });
     }
 });
 

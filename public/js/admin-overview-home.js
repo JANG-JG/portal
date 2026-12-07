@@ -59,7 +59,9 @@
             const t = h.tunnel || {};
             setText('ovSigTunnel', t.status === 'ok' ? '🟢 외부 접속 정상' : '🟡 확인 필요');
             applySignalTone('ovSigTunnel', t.status === 'ok' ? 'ok' : 'warn');
-            setText('ovSigTunnelSub', t.online ? 'cloudflared 온라인 · https://j-jg.cc' : '터널 프로세스 상태 확인');
+            setText('ovSigTunnelSub', t.online
+                ? 'cloudflared 온라인 · https://j-jg.cc'
+                : (t.pm2Available === false ? 'PM2 조회 실패 · 터널 상태 확인 필요' : '터널 프로세스 중지 또는 미감지'));
 
             const b = h.backup || {};
             if (b.found) {

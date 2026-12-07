@@ -124,18 +124,18 @@ function updateSecondaryServerUI(s) {
         const ssdPct = ssd.percentNum !== undefined ? ssd.percentNum : (parseFloat(ssd.percent) || 0);
         if (ssdVal) {
             if (s.online && ssd.mounted) {
-                ssdVal.textContent = `${ssd.used} / ${ssd.total} (${ssd.percent})`;
+                ssdVal.textContent = `${ssd.used || '--'} / ${ssd.total || '--'} (${ssd.percent || '--'})`;
                 ssdVal.style.color = '#0284c7';
             } else if (s.online) {
                 ssdVal.textContent = '마운트 대기 (/media/external_ssd)';
                 ssdVal.style.color = '#eab308';
             } else {
-                ssdVal.textContent = `${ssd.used || '14.2 GB'} / ${ssd.total || '931.5 GB'} (오프라인)`;
+                ssdVal.textContent = '오프라인 (조회 불가)';
                 ssdVal.style.color = '#64748b';
             }
         }
         if (ssdBar) {
-            ssdBar.style.width = Math.min(100, Math.max(0, ssdPct)) + '%';
+            ssdBar.style.width = (s.online && ssd.mounted) ? (Math.min(100, Math.max(0, ssdPct)) + '%') : '0%';
         }
     }
 
@@ -199,29 +199,34 @@ function updateSecondaryServerUI(s) {
         updateSecLogsDisplay(s.logs);
     }
 
-    // 8. DB 백업본 보존 상태 업데이트
-    if (s.dbs) {
-        const elPortal = document.getElementById('secDbPortal');
-        const elHealth = document.getElementById('secDbHealth');
-        const elAsset = document.getElementById('secDbAsset');
-        const elBriefing = document.getElementById('secDbBriefing');
-        const elAlbum = document.getElementById('secDbAlbum');
-        if (elPortal && s.dbs.portal) {
-            elPortal.innerHTML = `<span class="badge-online" style="font-size:0.75rem;">${s.dbs.portal}</span>`;
+    // 8. DB 백업본 보존 상태 업데이트 (오프라인/미수신 시에도 낙관적 초기값 제거)
+    const dbsMap = s.dbs || {};
+    const dbTargets = [
+        { id: 'secDbPortal', key: 'portal' },
+        { id: 'secDbHealth', key: 'health' },
+        { id: 'secDbAsset', key: 'asset' },
+        { id: 'secDbBriefing', key: 'briefing' },
+        { id: 'secDbAlbum', key: 'album' }
+    ];
+    const escSec = (typeof escapeHtml === 'function') ? escapeHtml : (str => String(str || ''));
+    dbTargets.forEach(({ id, key }) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const val = dbsMap[key];
+        if (s.online && s.sshConnected && val) {
+            const isBad = /실패|오류|없음|불가|미확인|오프라인|대기/.test(val);
+            el.innerHTML = `<span class="${isBad ? 'badge-stopped' : 'badge-online'}" style="font-size:0.75rem;">${escSec(val)}</span>`;
+        } else {
+            el.innerHTML = `<span class="badge-stopped" style="font-size:0.75rem;">${s.online ? '확인 불가 (SSH 미연결)' : '오프라인 (조회 불가)'}</span>`;
         }
-        if (elHealth && s.dbs.health) {
-            elHealth.innerHTML = `<span class="badge-online" style="font-size:0.75rem;">${s.dbs.health}</span>`;
-        }
-        if (elAsset && s.dbs.asset) {
-            elAsset.innerHTML = `<span class="badge-online" style="font-size:0.75rem;">${s.dbs.asset}</span>`;
-        }
-        if (elBriefing && s.dbs.briefing) {
-            elBriefing.innerHTML = `<span class="badge-online" style="font-size:0.75rem;">${s.dbs.briefing}</span>`;
-        }
-        if (elAlbum && s.dbs.album) {
-            elAlbum.innerHTML = `<span class="badge-online" style="font-size:0.75rem;">${s.dbs.album}</span>`;
-        }
-    }
+    });
+    ['secLogPm2', 'secLogNews'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = (s.online && s.sshConnected)
+            ? '<span class="badge-online" style="font-size:0.75rem;">연결 정상 (정기 동기화)</span>'
+            : `<span class="badge-stopped" style="font-size:0.75rem;">${s.online ? '확인 불가' : '오프라인'}</span>`;
+    });
 
     // 9. 공개키 복사 명령어 업데이트
     if (s.publicKey) {
@@ -283,7 +288,7 @@ async function pingSecondaryServer() {
 // 4. 🌟 보조 서버(HP 노트북) 즉시 핫 백업 전송 수동 트리거
 async function triggerSecondaryBackupNow() {
     const btn = document.getElementById('btnSecBackupNow');
-    if (!confirm('지금 즉시 주 서버(노트 9)의 3대 SQLite DB 핫 스냅샷을 생성하여 보조 서버(HP 노트북)로 rsync 백업 전송하시겠습니까?')) return;
+    if (!confirm('지금 즉시 주 서버(노트 9)의 전체 SQLite DB 핫 스냅샷을 생성하여 보조 서버(HP 노트북)로 rsync 백업 전송하시겠습니까?')) return;
 
     if (btn) {
         btn.disabled = true;

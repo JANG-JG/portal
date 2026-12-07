@@ -187,9 +187,15 @@ async function loadAlbumAiLogs() {
             const s = data.stats || {};
             const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
             setT('albumAiStatTotal', `${s.totalCount || 0}건`);
-            setT('albumAiStatSuccessRate', `${s.successRate || 100}%`);
-            setT('albumAiStatAvgDuration', s.avgDurationMs ? `${(s.avgDurationMs / 1000).toFixed(1)}초` : '0초');
-            if (data.logs && data.logs[0] && data.logs[0].models_used) setT('albumAiStatEngine', data.logs[0].models_used);
+            setT('albumAiStatSuccessRate', s.totalCount > 0 ? `${s.successRate ?? 0}%` : '-');
+            setT('albumAiStatAvgDuration', s.avgDurationMs ? `${(s.avgDurationMs / 1000).toFixed(1)}초` : '-');
+            if (data.logs && data.logs[0] && data.logs[0].models_used) {
+                setT('albumAiStatEngine', data.logs[0].models_used);
+            } else if (data.configuredModel) {
+                setT('albumAiStatEngine', data.configuredModel);
+            } else {
+                setT('albumAiStatEngine', '기록 없음');
+            }
 
             cachedAiLogs = data.logs || [];
 
@@ -362,22 +368,30 @@ async function loadBackupAdminStatus() {
                 }
             }
             if (elIntegrity) {
-                if (s.integrity_verified !== false) {
-                    elIntegrity.innerHTML = '<span class="admin-badge admin-badge-success">✅ 5대 DB 정상</span>';
-                } else {
+                const dbCount = Array.isArray(s.included_dbs) && s.included_dbs.length > 0
+                    ? s.included_dbs.length
+                    : (typeof s.included_db_count === 'number' && s.included_db_count > 0 ? s.included_db_count : null);
+                const dbLabel = dbCount ? `${dbCount}대 DB` : 'DB';
+                if (s.integrity_verified === true) {
+                    elIntegrity.innerHTML = `<span class="admin-badge admin-badge-success">✅ ${dbLabel} 정상</span>`;
+                } else if (s.integrity_verified === false) {
                     elIntegrity.innerHTML = '<span class="admin-badge admin-badge-danger">⚠️ 무결성 주의</span>';
+                } else {
+                    elIntegrity.innerHTML = '<span class="admin-badge admin-badge-warning">확인 기록 없음</span>';
                 }
             }
 
             const elSsd = document.getElementById('backupStatExternalSsd');
             if (elSsd) {
                 const ext = sec.external_ssd || s.external_ssd;
-                if (sec.online && ext && ext.mounted) {
-                    elSsd.innerHTML = `<span class="admin-badge admin-badge-success" title="${ext.mountPath} (${ext.used}/${ext.total})">정상 보관 (SSD)</span>`;
+                if (sec.online && ext && ext.mounted === true) {
+                    elSsd.innerHTML = `<span class="admin-badge admin-badge-success" title="${escapeHtml(ext.mountPath || '/media/external_ssd')} (${escapeHtml(ext.used || '--')}/${escapeHtml(ext.total || '--')})">정상 보관 (SSD)</span>`;
+                } else if (sec.online && ext && ext.mounted === false) {
+                    elSsd.innerHTML = '<span class="admin-badge admin-badge-warning" title="외장 SSD 마운트 상태 확인 필요">마운트 해제</span>';
                 } else if (sec.online) {
-                    elSsd.innerHTML = '<span class="admin-badge admin-badge-success" title="HP 보조 서버 외장 SSD 연결됨">정상 연동 (HP)</span>';
+                    elSsd.innerHTML = '<span class="admin-badge admin-badge-warning" title="외장 SSD 상태 정보 미수신">상태 확인 불가</span>';
                 } else {
-                    elSsd.innerHTML = '<span class="admin-badge admin-badge-warning" title="/media/external_ssd (새벽 04:00 자동 동기화)">새벽 동기화</span>';
+                    elSsd.innerHTML = '<span class="admin-badge admin-badge-warning" title="보조 서버 오프라인">오프라인</span>';
                 }
             }
 
@@ -427,7 +441,7 @@ window.loadBackupAdminStatus = loadBackupAdminStatus;
  * 2-2. 지금 전체 백업 즉시 실행 (수동 트리거)
  */
 async function triggerManualBackup() {
-    if (!confirm('지금 즉시 전체 4대 데이터베이스 및 시스템 로그 백업을 실행하시겠습니까?\n작업은 백그라운드에서 안전하게 진행됩니다.')) {
+    if (!confirm('지금 즉시 전체 데이터베이스 및 시스템 로그 백업을 실행하시겠습니까?\n작업은 백그라운드에서 안전하게 진행됩니다.')) {
         return;
     }
 

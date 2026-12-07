@@ -11,6 +11,8 @@ const net = require('net');
 const { execFile } = require('child_process');
 const { db, portalDb, newsDb, albumDb } = require('../../services/db');
 const { getActiveNotice } = require('../../services/noticeConfig.service');
+const { SECONDARY_HOST, WIKI_PORT } = require('../../config/constants');
+const { getBackupStatusSnapshot } = require('../../services/backupStatus.service');
 
 function dbGetSafe(conn, sql, params = []) {
     return new Promise((resolve) => {
@@ -87,7 +89,7 @@ function checkSecondaryReachable() {
         socket.once('timeout', () => done(false));
         socket.once('error', () => done(false));
         try {
-            socket.connect(5060, '192.168.50.75');
+            socket.connect(WIKI_PORT, SECONDARY_HOST);
         } catch (e) {
             done(false);
         }
@@ -95,33 +97,15 @@ function checkSecondaryReachable() {
 }
 
 function getLatestBackupInfo() {
-    const candidates = [
-        path.join(os.homedir(), 'backups'),
-        path.join(__dirname, '..', '..', 'backups')
-    ];
-    let latestMs = 0;
-    let latestName = '';
-    for (const dir of candidates) {
-        try {
-            if (!fs.existsSync(dir)) continue;
-            const entries = fs.readdirSync(dir);
-            for (const name of entries) {
-                if (!/\.(zip|tar\.gz|tgz|db|sqlite)$/i.test(name)) continue;
-                const full = path.join(dir, name);
-                const st = fs.statSync(full);
-                if (st.isFile() && st.mtimeMs > latestMs) {
-                    latestMs = st.mtimeMs;
-                    latestName = name;
-                }
-            }
-        } catch (e) {}
-    }
-    if (!latestMs) {
-        return { found: false, ageHours: null, latestAt: null, fileName: null };
-    }
-    const ageHours = Math.round(((Date.now() - latestMs) / (1000 * 60 * 60)) * 10) / 10;
-    const latestAt = new Date(latestMs).toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' });
-    return { found: true, ageHours, latestAt, fileName: latestName };
+    const snap = getBackupStatusSnapshot();
+    return {
+        found: snap.found,
+        ageHours: snap.ageHours,
+        latestAt: snap.latestAt,
+        fileName: snap.fileName,
+        archiveSize: snap.status ? snap.status.archive_size : null,
+        integrityVerified: snap.status ? snap.status.integrity_verified : null
+    };
 }
 
 router.get('/overview-briefing', async (req, res) => {
@@ -253,8 +237,9 @@ router.get('/overview-briefing', async (req, res) => {
                     online: secondaryOnline
                 },
                 tunnel: {
-                    status: (!pm2Info.available || pm2Info.tunnelOnline) ? 'ok' : 'warn',
-                    online: pm2Info.tunnelOnline
+                    status: (pm2Info.available && pm2Info.tunnelOnline) ? 'ok' : 'warn',
+                    online: pm2Info.tunnelOnline,
+                    pm2Available: pm2Info.available
                 },
                 backup: {
                     status: !backupInfo.found ? 'warn' : (backupInfo.ageHours <= 36 ? 'ok' : 'warn'),
