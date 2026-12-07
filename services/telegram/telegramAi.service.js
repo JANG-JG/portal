@@ -97,6 +97,24 @@ function formatMarkdownToTelegramHtml(rawText) {
     return escaped.trim();
 }
 
+function appendTelegramSourcesHtml(html, sources = []) {
+    if (!Array.isArray(sources) || sources.length === 0) return html;
+    if (/<a\s+href=/i.test(html)) return html;
+    const baseUrl = (process.env.PORTAL_PUBLIC_URL || 'https://j-jg.cc').replace(/\/+$/, '');
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const lines = [];
+    for (const src of sources.slice(0, 3)) {
+        const rawUrl = String(src?.url || '').trim();
+        if (!rawUrl || (!rawUrl.startsWith('https://') && !rawUrl.startsWith('http://') && !(rawUrl.startsWith('/') && !rawUrl.startsWith('//')))) continue;
+        const fullUrl = rawUrl.startsWith('/') ? `${baseUrl}${rawUrl}` : rawUrl;
+        const label = esc(src.source || '참고');
+        const title = esc((src.title || rawUrl).slice(0, 50));
+        lines.push(`• [${label}] <a href="${esc(fullUrl)}">${title}</a>`);
+    }
+    if (lines.length === 0) return html;
+    return `${html}\n\n📎 <b>참고 출처</b>\n${lines.join('\n')}`;
+}
+
 async function isTelegramAiEnabled() {
     try {
         const val = await getSystemConfig('telegram_ai_enabled', '1');
@@ -231,7 +249,8 @@ async function handleNaturalTelegramMessage({ token, chatId, senderId, text, aut
         clearTimeout(slowNoticeTimer);
         clearInterval(typingInterval);
 
-        const formattedHtml = formatMarkdownToTelegramHtml(result.answer || '답변을 준비하지 못했어요.');
+        const baseHtml = formatMarkdownToTelegramHtml(result.answer || '답변을 준비하지 못했어요.');
+        const formattedHtml = result.blocked ? baseHtml : appendTelegramSourcesHtml(baseHtml, result.sources);
         if (!result.blocked && !result.fallback && result.ok) {
             pushHistory(senderId, clean, result.answer);
         }

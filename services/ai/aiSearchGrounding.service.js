@@ -8,6 +8,7 @@
 const { searchAllInternal } = require('../search/internalSearch.service');
 const { searchExternal } = require('../search/externalSearch.service');
 const { extractUrlsFromText, readUrlForAi } = require('../search/webBotLiveReader.service');
+const { retrieveUnifiedKnowledge } = require('../knowledge/unifiedKnowledgeRetriever.service');
 
 const SMALLTALK_RE = /^(안녕|하이|헬로|반가워|고마워|감사|수고|잘\s*자|굿모닝|굿나잇|응|네|아니|오케이|ok|ㅋㅋ+|ㅎㅎ+)[!?.~\s]*$/i;
 const PURE_GEN_RE = /(파이썬|자바스크립트|typescript|html|css|sql|코드\s*(짜|작성|수정|리팩토링)|번역해|영어로\s*바꿔|문장\s*다듬|시\s*써|소설\s*써)/i;
@@ -150,7 +151,13 @@ async function gatherSearchGrounding({ prompt, user, neededTools = [] }) {
     }
 
     const preferLocal = LOCAL_INTENT_RE.test(String(prompt || ''));
-    const [internalRes, externalRes, urlDocs] = await Promise.all([
+    const [unifiedRes, internalRes, externalRes, urlDocs] = await Promise.all([
+        plan.runInternal
+            ? withTimeout(
+                retrieveUnifiedKnowledge({ user, query: prompt, maxPerSource: 3, maxTotal: 6, maxChars: 1500 }).catch(() => null),
+                2400
+            )
+            : Promise.resolve(null),
         plan.runInternal ? withTimeout(searchAllInternal(plan.query, user).catch(() => null), 2500) : Promise.resolve(null),
         plan.runWeb ? withTimeout(searchExternal(plan.query, 'all').catch(() => null), 3500) : Promise.resolve(null),
         promptUrls.length > 0
@@ -192,17 +199,20 @@ async function gatherSearchGrounding({ prompt, user, neededTools = [] }) {
         }
     }
 
+    const unifiedItems = Array.isArray(unifiedRes?.items) ? unifiedRes.items : [];
     const portalItems = collectInternalItems(internalRes);
     const webItems = collectExternalItems(externalRes, preferLocal);
 
-    const seenUrls = new Set(urlSources.map((s) => s.url));
+    const seenKeys = new Set(urlSources.map((s) => s.url));
     const merged = [];
-    for (const item of [...portalItems, ...webItems]) {
-        const key = item.url || item.title;
-        if (seenUrls.has(key)) continue;
-        seenUrls.add(key);
+    for (const item of [...unifiedItems, ...portalItems, ...webItems]) {
+        const key = `${item.title || ''}|${item.url || ''}`;
+        const urlKey = item.url && !item.url.startsWith('/') ? item.url : '';
+        if (seenKeys.has(key) || (urlKey && seenKeys.has(urlKey))) continue;
+        seenKeys.add(key);
+        if (urlKey) seenKeys.add(urlKey);
         merged.push(item);
-        if (merged.length + urlSources.length >= 5) break;
+        if (merged.length + urlSources.length >= 6) break;
     }
 
     if (merged.length === 0 && urlBlocks.length === 0) {
@@ -211,10 +221,11 @@ async function gatherSearchGrounding({ prompt, user, neededTools = [] }) {
 
     const lines = merged.map((it, idx) => {
         const desc = it.snippet && it.snippet !== it.title ? `: ${it.snippet}` : '';
-        return `${idx + 1}. [${it.source}] ${it.title}${desc}`;
+        const urlNote = it.url ? ` (출처 링크: ${it.url})` : '';
+        return `${idx + 1}. [${it.source}] ${it.title}${desc}${urlNote}`;
     });
     const combinedText = [...urlBlocks, ...lines].join('\n\n');
-    const maxBudget = urlBlocks.length > 0 ? 2900 : 950;
+    const maxBudget = urlBlocks.length > 0 ? 3000 : 1500;
     const contextText = combinedText.slice(0, maxBudget);
     const sources = [
         ...urlSources,

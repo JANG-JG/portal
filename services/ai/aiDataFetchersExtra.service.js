@@ -6,7 +6,8 @@
 
 const { db, portalDb } = require('../db');
 const { isServiceAllowed } = require('../moduleRegistry.service');
-const { listUserClipRecords } = require('../search/userClipStore.service');
+const { listUserClipRecords, searchSavedClipsOnly } = require('../search/userClipStore.service');
+const { extractKeywords, buildFtsOrExpr } = require('../knowledge/unifiedKnowledgeRetriever.service');
 const kindergartenService = require('../kindergarten.service');
 const { ADMIN_USERS } = require('../../config/constants');
 
@@ -182,24 +183,29 @@ async function fetchSavedClips(user, query = '') {
     const userId = user?.username;
     if (!userId) return { available: false, message: '로그인이 필요합니다.' };
 
-    const rows = await listUserClipRecords(userId, 20, 0).catch(() => []);
-    const q = String(query || '').trim().toLowerCase();
-    const filtered = q
-        ? rows.filter((r) =>
-            String(r.title || '').toLowerCase().includes(q) ||
-            String(r.snippet || '').toLowerCase().includes(q) ||
-            String(r.site_name || '').toLowerCase().includes(q)
-        )
-        : rows;
+    const q = String(query || '').trim();
+    let rows = [];
+    if (q) {
+        const keywords = extractKeywords(q);
+        const matchExpr = buildFtsOrExpr(keywords);
+        rows = await searchSavedClipsOnly(keywords[0] || q, userId, matchExpr, 8).catch(() => []);
+        if (rows.length === 0) {
+            rows = await listUserClipRecords(userId, 8, 0, { q }).catch(() => []);
+        }
+    } else {
+        rows = await listUserClipRecords(userId, 8, 0).catch(() => []);
+    }
 
     return {
-        available: filtered.length > 0,
+        available: rows.length > 0,
         query: q || null,
-        clips: filtered.slice(0, 5).map((r) => ({
+        clips: rows.slice(0, 6).map((r) => ({
             title: r.title || '저장 클립',
-            siteName: r.site_name || '',
-            snippet: r.snippet || '',
-            url: r.url,
+            siteName: r.site_name || (r.source_type === 'note' ? '빠른 노트' : ''),
+            snippet: r.ai_summary || r.snippet || '',
+            aiTags: Array.isArray(r.ai_tags) ? r.ai_tags : [],
+            aiCategory: r.ai_category || '기타',
+            url: r.source_type === 'note' ? '/search?tab=clips' : r.url,
             createdAt: r.created_at
         }))
     };

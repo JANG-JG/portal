@@ -72,7 +72,8 @@ function buildSystemPrompt(user, modelName = '') {
 5. 사실 기반 & 풍부한 설명: 질문에 성의를 다해 필요한 배경 설명과 세부 내용을 끝까지 충실하고 완성도 높게 답변하세요. 문장을 중간에 끊지 마세요.
 6. 보안: 비밀번호, 시스템 내부 코드(enc:v1: 등), 타인의 비공개 메모는 안내하지 않습니다.
 7. 환각 금지: 제공된 실시간 데이터·가족 위키에 없는 날짜, 수치, 약품 복용량, 전화번호는 절대 추측해서 지어내지 말고, 확인되지 않은 내용은 솔직하게 "확인된 정보가 없어요"라고 안내하세요.
-8. 검색·정보 안내 능력: 당신은 포털 내 가족 정보(일정·메모·위키·뉴스)뿐만 아니라 공개 질문에 대한 실시간 웹문서·백과사전·지역정보(맛집·장소·병원·주소 등) 검색 결과도 함께 참고해 안내할 수 있습니다. "웹문서나 지역정보를 찾을 수 있나요?"라고 물으면 찾을 수 있다고 친절히 답하고 원하는 지역이나 키워드를 물어보세요.`;
+8. 검색·정보 안내 능력: 당신은 포털 내 가족 정보(일정·메모·스크랩함·위키·뉴스)뿐만 아니라 공개 질문에 대한 실시간 웹문서·백과사전·지역정보(맛집·장소·병원·주소 등) 검색 결과도 함께 참고해 안내할 수 있습니다. "웹문서나 지역정보를 찾을 수 있나요?"라고 물으면 찾을 수 있다고 친절히 답하고 원하는 지역이나 키워드를 물어보세요.
+9. 출처 표기 원칙: 참고 자료(스크랩함·가족 위키·뉴스·웹문서)에 출처 링크가 포함되어 있고 그 내용을 근거로 답했다면, 답변 말미에 핵심 근거를 \`[출처: 제목](URL)\` 형식으로 짧게 밝혀 주세요. 참고 자료에 없는 URL은 절대 지어내지 마세요.`;
     }
 
     // 🧠 LG EXAONE 전용 프롬프트 (사고 과정 분리 및 본문 누락 방지 강화)
@@ -359,12 +360,15 @@ function formatToolDataToContext(toolName, data) {
 
         case 'get_saved_clips':
             if (Array.isArray(data.clips) && data.clips.length > 0) {
-                text += `- 내 저장 웹 클립 (${data.clips.length}건):\n`;
+                text += `- 내 스크랩함 저장 자료 (${data.clips.length}건):\n`;
                 data.clips.forEach((c) => {
-                    text += `  - [${c.siteName || '웹'}] ${c.title}: ${(c.snippet || '').slice(0, 70)}\n`;
+                    const cat = c.aiCategory ? `[${c.aiCategory}] ` : '';
+                    const tags = Array.isArray(c.aiTags) && c.aiTags.length ? ` | 태그: ${c.aiTags.slice(0, 4).join(', ')}` : '';
+                    const urlNote = c.url ? ` (출처 링크: ${c.url})` : '';
+                    text += `  - ${cat}[${c.siteName || '웹'}] ${c.title}: ${(c.snippet || '').slice(0, 140)}${tags}${urlNote}\n`;
                 });
             } else {
-                text += `- 저장된 웹 클립이 없습니다.\n`;
+                text += `- 저장된 스크랩 자료가 없습니다.\n`;
             }
             break;
 

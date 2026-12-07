@@ -89,7 +89,7 @@ function resolveNeededTools(prompt, user) {
     if (/(메모|적어둔|기록한|적은\s*거|메모장)/.test(text)) {
         tools.add('get_personal_memos');
     }
-    if (/(클립|스크랩|북마크|보관함|저장한\s*글|저장한\s*링크)/.test(text)) {
+    if (/(클립|스크랩|북마크|보관함|저장한\s*(글|링크|자료|기사)|저장해\s*둔|찾아\s*둔)/.test(text)) {
         tools.add('get_saved_clips');
     }
 
@@ -228,7 +228,10 @@ async function prepareOrchestrationContext({ prompt, history = [], user, prefere
     }
 
     if (contextBlocks.length > 0) {
-        finalUserMessage = `${contextBlocks.join('\n\n')}\n\n[사용자 질문]\n위 참고 자료를 바탕으로 사용자에게 친절하고 다정한 한국어로 답변해 주세요. 제공된 데이터에 없는 날짜·수치·약품 용량·전화번호는 절대 추측해서 지어내지 마시고, 필요한 세부 사항을 충실히 설명해 주세요. (시스템 함수명이나 영단어를 섞지 마시고, 100% 매끄러운 한국어로 설명해 주세요):\n"${safePrompt}"`;
+        const citationHint = (grounding && Array.isArray(grounding.sources) && grounding.sources.length > 0)
+            ? ' 참고 자료를 인용한 경우 답변 끝에 핵심 근거를 [출처: 제목](URL) 형식으로 짧게 표시하고, 없는 링크는 절대 지어내지 마세요.'
+            : '';
+        finalUserMessage = `${contextBlocks.join('\n\n')}\n\n[사용자 질문]\n위 참고 자료를 바탕으로 사용자에게 친절하고 다정한 한국어로 답변해 주세요. 제공된 데이터에 없는 날짜·수치·약품 용량·전화번호는 절대 추측해서 지어내지 마시고, 필요한 세부 사항을 충실히 설명해 주세요.${citationHint} (시스템 함수명이나 영단어를 섞지 마시고, 100% 매끄러운 한국어로 설명해 주세요):\n"${safePrompt}"`;
     } else if (neededTools.length > 0) {
         finalUserMessage = `[포털 데이터 조회 결과]\n관련된 실시간 등록 데이터를 찾지 못했습니다. 없는 일정·위키·메모 정보를 임의로 지어내지 말고, 확인된 등록 정보가 없음을 솔직히 안내해 주세요.\n\n[사용자 질문]\n"${safePrompt}"`;
     }
@@ -432,7 +435,7 @@ async function runChatCompletion({
         return { ok: true, blocked: true, answer: ctx.unauthorizedMsg, model: 'policy-guard', toolsUsed: [] };
     }
 
-    const { neededTools, toolResults, picked, activeModel, isReasoning, messages, streamOptions } = ctx;
+    const { neededTools, toolResults, grounding, picked, activeModel, isReasoning, messages, streamOptions } = ctx;
     const effectiveTimeoutMs = Number(timeoutMs) > 0
         ? Number(timeoutMs)
         : Math.max(Number(picked?.timeoutMs) || 300000, 240000);
@@ -487,7 +490,14 @@ async function runChatCompletion({
             requestType, routedMode: picked.mode || 'balanced',
             model: activeModel, toolsUsed: neededTools, prompt, status: 'SUCCESS'
         });
-        return { ok: true, blocked: false, answer, model: activeModel, toolsUsed: neededTools };
+        return {
+            ok: true,
+            blocked: false,
+            answer,
+            model: activeModel,
+            toolsUsed: neededTools,
+            sources: Array.isArray(grounding?.sources) ? grounding.sources : []
+        };
     } catch (err) {
         const elapsedMs = Date.now() - reqStartMs;
         console.error(
@@ -510,7 +520,8 @@ async function runChatCompletion({
                 fallback: true,
                 answer: `지금 AI 모델이 잠시 바빠서 실시간 포털 데이터로 먼저 정리해 드릴게요 😊\n\n${fallbackSummary}`,
                 model: 'portal-data-fallback',
-                toolsUsed: neededTools
+                toolsUsed: neededTools,
+                sources: Array.isArray(grounding?.sources) ? grounding.sources : []
             };
         }
 
