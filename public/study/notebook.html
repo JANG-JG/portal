@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>말하는 종합장 | 빨간패드공부</title>
+    <link rel="manifest" href="/study/manifest.json">
+    <link rel="icon" type="image/png" sizes="64x64" href="/study/icons/favicon-64.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/study/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/study/icons/apple-touch-icon.png">
+    <meta name="theme-color" content="#ff7a45">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="빨간패드공부">
+    <link rel="stylesheet" href="/css/pretendard.css">
+    <link rel="stylesheet" href="/css/study.css">
+    <link rel="stylesheet" href="/css/study-tablet.css">
+    <link rel="stylesheet" href="/css/study-notebook.css">
+</head>
+<body>
+    <div class="study-shell nb-shell">
+        <header class="study-topbar no-print">
+            <div class="study-brand">
+                <span class="study-brand-icon" aria-hidden="true">📒</span>
+                <div>
+                    <h1>말하는 종합장</h1>
+                    <small id="nbMetaLine" style="color: #64748b; font-weight: 700;">글씨를 쓰면 또렷하게 읽어 주고, 말하면 따라쓸 수 있어요!</small>
+                </div>
+            </div>
+            <div class="study-topbar-actions">
+                <button type="button" id="btnTtsModeToggle" class="study-btn study-btn-outline" title="자연스러운 AI 선생님 음성과 기기 음성을 전환해요">🎙️ AI 자연 음성</button>
+                <a id="btnBackToStudy" href="/study" class="study-link-btn study-btn-secondary">⬅️ 학습실로</a>
+            </div>
+        </header>
+
+        <main>
+            <section class="nb-card" aria-label="말하는 종합장 작업 영역">
+                <div class="nb-child-bar">
+                    <div id="nbChildTabs" class="nb-seg-group" role="group" aria-label="아이 선택"></div>
+                    <span id="nbQuotaBadge" class="nb-quota-badge">오늘 남은 읽기: -회</span>
+                </div>
+
+                <div class="nb-control-row">
+                    <div class="nb-seg-group" role="tablist" aria-label="종합장 모드 선택">
+                        <button type="button" id="tabNbWrite" class="nb-seg-btn is-active" role="tab" aria-selected="true" data-nb-mode="write">✍️ 자유 쓰기</button>
+                        <button type="button" id="tabNbTrace" class="nb-seg-btn" role="tab" aria-selected="false" data-nb-mode="trace">🎤 말하고 따라쓰기</button>
+                    </div>
+                    <div class="nb-seg-group" role="group" aria-label="언어 선택">
+                        <button type="button" id="btnLangKo" class="nb-seg-btn nb-seg-btn--lang is-active" aria-pressed="true" data-nb-lang="ko">🇰🇷 한글</button>
+                        <button type="button" id="btnLangEn" class="nb-seg-btn nb-seg-btn--lang" aria-pressed="false" data-nb-lang="en">🔤 영어</button>
+                    </div>
+                </div>
+
+                <!-- 자유 쓰기 모드 용지 선택 -->
+                <div id="nbPaperBar" class="nb-control-row" style="margin-bottom: 10px;">
+                    <div class="nb-seg-group" role="group" aria-label="종합장 용지 선택">
+                        <button type="button" class="nb-seg-btn nb-seg-btn--paper is-active" data-nb-paper="grid" aria-pressed="true">⬜ 네모칸</button>
+                        <button type="button" class="nb-seg-btn nb-seg-btn--paper" data-nb-paper="lined" aria-pressed="false">📏 줄공책</button>
+                        <button type="button" class="nb-seg-btn nb-seg-btn--paper" data-nb-paper="blank" aria-pressed="false">📄 하얀 도화지</button>
+                    </div>
+                </div>
+
+                <!-- 말하고 따라쓰기 모드 컨트롤 -->
+                <div id="nbTraceBar" class="nb-trace-bar" hidden>
+                    <div class="nb-trace-actions">
+                        <button type="button" id="btnNbMic" class="nb-mic-btn">🎤 단어 말하기 (눌러서 말해요)</button>
+                        <button type="button" id="btnNbSpeakTarget" class="nb-tool-btn" style="min-height:46px; padding:0 14px;" hidden>🔊 단어 다시 듣기</button>
+                    </div>
+                    <form id="nbTraceForm" class="nb-trace-input-row">
+                        <label for="nbTraceInput" class="visually-hidden">따라쓸 단어 직접 입력</label>
+                        <input type="text" id="nbTraceInput" class="nb-trace-input" maxlength="20" placeholder="직접 단어를 입력해도 돼요 (예: 사과, 공룡, apple)">
+                        <button type="submit" class="study-btn study-btn-secondary" style="min-height:42px; white-space:nowrap;">가이드 띄우기</button>
+                    </form>
+                    <p id="nbTraceStatus" class="nb-trace-status">마이크를 눌러 단어를 말하거나 직접 입력하면 연한 네모칸 글씨 가이드가 나타나요!</p>
+                </div>
+
+                <!-- 펜 도구 바 -->
+                <div class="nb-toolbar" role="toolbar" aria-label="글쓰기 펜 도구">
+                    <div class="nb-colors" id="nbColorPalette" role="group" aria-label="펜 색상">
+                        <button type="button" class="nb-color-dot is-active" data-pen-color="#1e293b" style="background:#1e293b;" aria-label="검정색"></button>
+                        <button type="button" class="nb-color-dot" data-pen-color="#2563eb" style="background:#2563eb;" aria-label="파란색"></button>
+                        <button type="button" class="nb-color-dot" data-pen-color="#dc2626" style="background:#dc2626;" aria-label="빨간색"></button>
+                        <button type="button" class="nb-color-dot" data-pen-color="#16a34a" style="background:#16a34a;" aria-label="초록색"></button>
+                        <button type="button" class="nb-color-dot" data-pen-color="#ea580c" style="background:#ea580c;" aria-label="주황색"></button>
+                        <button type="button" class="nb-color-dot" data-pen-color="#7c3aed" style="background:#7c3aed;" aria-label="보라색"></button>
+                    </div>
+                    <div class="nb-tool-btns">
+                        <button type="button" id="btnPenSizeMd" class="nb-tool-btn is-active" data-pen-size="8" aria-pressed="true">보통</button>
+                        <button type="button" id="btnPenSizeLg" class="nb-tool-btn" data-pen-size="14" aria-pressed="false">굵게</button>
+                        <button type="button" id="btnNbEraser" class="nb-tool-btn" aria-pressed="false">🧽 지우개</button>
+                        <button type="button" id="btnNbUndo" class="nb-tool-btn" disabled>↩️ 되돌리기</button>
+                        <button type="button" id="btnNbClear" class="nb-tool-btn">🧹 지우기</button>
+                    </div>
+                </div>
+
+                <!-- 종합장 캔버스 -->
+                <div id="nbStageWrap" class="nb-stage-wrap">
+                    <div id="nbGuideLayer" class="nb-guide-layer" aria-hidden="true"></div>
+                    <canvas id="nbCanvas" class="nb-canvas" aria-label="글씨를 쓰는 종합장 영역"></canvas>
+                </div>
+
+                <!-- 메인 실행 버튼 -->
+                <div class="nb-cta-row">
+                    <button type="button" id="btnNbRead" class="nb-read-btn">🔊 읽어줘!</button>
+                    <button type="button" id="btnNbSaveArt" class="nb-save-btn">🖼️ 작품 저장</button>
+                </div>
+            </section>
+
+            <!-- 인식 결과 피드백 카드 -->
+            <section id="nbResultCard" class="nb-result-card" aria-live="polite" hidden>
+                <div class="nb-result-head">
+                    <div class="nb-result-word-wrap">
+                        <span id="nbResEmoji" class="nb-result-emoji" aria-hidden="true">✨</span>
+                        <h2 id="nbResWord" class="nb-result-word"></h2>
+                    </div>
+                    <button type="button" id="btnNbReplay" class="study-btn study-btn-outline" style="min-height:40px;">🔊 다시 듣기</button>
+                </div>
+                <p id="nbResExplain" class="nb-result-explain"></p>
+                <div id="nbResSyllables" class="nb-syllable-list" aria-label="글자 하나씩 눌러 듣기"></div>
+                <div id="nbResTip" class="nb-tip-box"></div>
+                <div class="nb-result-footer">
+                    <button type="button" id="btnNbPracticeThis" class="study-btn study-btn-outline" style="min-height:40px;">✍️ 이 단어 따라쓰기</button>
+                    <button type="button" id="btnNbNextWord" class="study-btn study-btn-secondary" style="min-height:40px;">🧹 지우고 새 단어 쓰기</button>
+                </div>
+            </section>
+
+            <!-- 내가 쓴 단어장 -->
+            <section class="nb-card" aria-label="내가 쓴 단어장">
+                <div class="study-card-head" style="margin-bottom: 10px;">
+                    <h2 class="study-card-title" style="margin: 0;">📚 내가 쓴 단어장</h2>
+                    <span id="nbWordbookCount" class="nb-quota-badge">0개</span>
+                </div>
+                <div id="nbWordbookGrid" class="nb-wordbook-grid">
+                    <p style="color:#64748b; font-size:0.9rem; grid-column:1/-1; margin:4px 0;">단어를 쓰고 [읽어줘!]를 누르면 여기에 나만의 단어장이 차곡차곡 쌓여요!</p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="studyToast" class="toast-banner" aria-live="polite" hidden></div>
+
+    <script src="/js/study-pwa.js" defer></script>
+    <script src="/js/study-fx.js" defer></script>
+    <script src="/js/study-tts.js" defer></script>
+    <script src="/js/study-notebook-canvas.js" defer></script>
+    <script src="/js/study-notebook.js" defer></script>
+</body>
+</html>

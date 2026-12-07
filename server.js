@@ -486,6 +486,7 @@ app.use('/api/outing', require('./routes/outingPhase3.routes'));
 const studyRoutes = require('./routes/study.routes');
 app.use('/', studyRoutes);
 app.use('/', require('./routes/studyPhase4.routes'));
+app.use('/', require('./routes/studyNotebook.routes'));
 
 // 📊 새벽 E4B 데일리/주간 지식 리포트 API (/api/reports/*)
 app.use('/api/reports', require('./routes/knowledgeReports.routes'));

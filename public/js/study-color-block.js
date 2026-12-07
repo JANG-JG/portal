@@ -478,6 +478,9 @@
                 })
             });
         }
+        if (studioKind === 'free' && window.StudyNotebookReadHook?.attachFreeSketchReadButton) {
+            window.StudyNotebookReadHook.attachFreeSketchReadButton({ actionsBar: artworkBar, container, toastFn, getContext: () => ({ drawCanvas: canvas, childId: sheetMeta?.child_id || 'first', hasAnyPaint: paintedCount > 0 || hasCanvasInk }) });
+        }
 
         syncBrushUi();
         syncUndoBtn();

@@ -254,6 +254,8 @@
             link.textContent = pending > 0 ? `📝 틀린 ${pending}문제 복습하러 가기` : '📖 해결한 오답 복습 기록 보기';
             link.className = `study-link-btn ${pending > 0 ? 'study-btn-primary' : 'study-btn-secondary'}`;
         }
+        const nbLink = document.getElementById('btnOpenSpeakingNotebook');
+        if (nbLink) nbLink.href = `/study/notebook?child=${encodeURIComponent(state.childId)}`;
     }
 
     function renderArchive(sheets) {
