@@ -159,24 +159,54 @@ function initAdminSwipeGestures() {
     let touchStartY = 0;
     let touchStartTime = 0;
     let isTouchCancelled = false;
+    let scrollableAncestors = [];
+
+    const SWIPE_BLOCK_SELECTOR = '.pm2-console, .admin-nav-sticky-wrapper, .admin-sidebar, .admin-modal-backdrop, input, textarea, select, canvas, #uplotPrimary, #secUplot';
+    const SWIPE_MIN_DISTANCE = 65;
+
+    function collectHorizontalScrollables(startEl) {
+        const list = [];
+        let node = startEl;
+        while (node && node !== mainContainer && node !== document.body) {
+            if (node.nodeType === 1) {
+                const style = window.getComputedStyle(node);
+                const overflowX = style ? style.overflowX : '';
+                const canScrollX = (overflowX === 'auto' || overflowX === 'scroll' || overflowX === 'overlay')
+                    && node.scrollWidth > node.clientWidth + 1;
+                if (canScrollX) {
+                    list.push({ el: node, startScrollLeft: node.scrollLeft });
+                }
+            }
+            node = node.parentElement;
+        }
+        return list;
+    }
 
     mainContainer.addEventListener('touchstart', (e) => {
         if (!e.touches || e.touches.length !== 1) {
             isTouchCancelled = true;
+            scrollableAncestors = [];
             return;
         }
 
-        const target = e.target;
-        // 테이블, 터미널 콘솔, 상단 탭바, 모달, 사이드바, 폼 입력, 차트 등 내부 터치는 서브탭 스와이프 제외
-        if (target.closest('.admin-table-container, .table-responsive, .pm2-console, .admin-nav-sticky-wrapper, .admin-sidebar, .admin-modal-backdrop, pre, code, input, textarea, select, canvas, #uplotPrimary, #secUplot')) {
+        const targetEl = e.target && e.target.nodeType === 1 ? e.target : e.target?.parentElement;
+        // 터미널 콘솔, 상단 탭바, 모달, 사이드바, 폼 입력, 차트 내부 터치는 서브탭 스와이프 완전 제외
+        if (!targetEl || targetEl.closest(SWIPE_BLOCK_SELECTOR)) {
             isTouchCancelled = true;
+            scrollableAncestors = [];
             return;
         }
 
+        scrollableAncestors = collectHorizontalScrollables(targetEl);
         isTouchCancelled = false;
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
         touchStartTime = Date.now();
+    }, { passive: true });
+
+    mainContainer.addEventListener('touchcancel', () => {
+        isTouchCancelled = true;
+        scrollableAncestors = [];
     }, { passive: true });
 
     mainContainer.addEventListener('touchend', (e) => {
@@ -188,8 +218,20 @@ function initAdminSwipeGestures() {
         const diffY = endY - touchStartY;
         const elapsed = Date.now() - touchStartTime;
 
-        // 600ms 이내의 제스처, 최소 45px 이동, 세로 스크롤보다 1.4배 이상 가로 지배적인 경우만 스와이프
-        if (elapsed < 600 && Math.abs(diffX) >= 45 && Math.abs(diffX) > Math.abs(diffY) * 1.4) {
+        // 600ms 이내의 제스처, 최소 65px 이동, 세로 스크롤보다 1.4배 이상 가로 지배적인 경우만 스와이프
+        if (elapsed < 600 && Math.abs(diffX) >= SWIPE_MIN_DISTANCE && Math.abs(diffX) > Math.abs(diffY) * 1.4) {
+            // 표·가로 스크롤 영역 내부라면: 실제 스크롤이 발생했거나, 터치 시작 시점에 해당 방향 끝단이 아니었다면 스와이프 차단
+            const blockedByScrollable = scrollableAncestors.some(({ el, startScrollLeft }) => {
+                if (Math.abs(el.scrollLeft - startScrollLeft) > 1) return true;
+                if (diffX < 0) {
+                    // 왼쪽 스와이프(다음 탭): 터치 시작 시 이미 오른쪽 끝단에 도달해 있어야 허용
+                    return startScrollLeft + el.clientWidth < el.scrollWidth - 2;
+                }
+                // 오른쪽 스와이프(이전 탭): 터치 시작 시 이미 왼쪽 끝단에 도달해 있어야 허용
+                return startScrollLeft > 2;
+            });
+            if (blockedByScrollable) return;
+
             if (typeof SUBTABS_CONFIG === 'undefined' || typeof currentAdminTab === 'undefined') return;
             const subs = (SUBTABS_CONFIG[currentAdminTab] || []).filter(s => !s.isModal);
             if (subs.length <= 1) return;
