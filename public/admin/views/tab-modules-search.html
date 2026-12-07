@@ -124,6 +124,52 @@
             <div id="adminWebBotStatusLive" class="jg-webbot-status-msg" role="status" aria-live="polite"></div>
         </div>
 
+        <!-- 카드 2.5: 🎯 간편 자동 수집 (RSS 주소 없이 분야·키워드·검색 자동 축적) -->
+        <div class="admin-card" style="margin-top:1rem;" id="adminWebBotTopicsCard">
+            <div class="admin-card-header" style="flex-wrap:wrap; gap:0.5rem;">
+                <div>
+                    <h3>🎯 간편 자동 수집 (RSS 주소 불필요)</h3>
+                    <p style="font-size:0.8rem; color:#64748b; margin:0.25rem 0 0;">
+                        RSS 주소를 찾지 않아도 원하는 분야를 켜거나 관심 키워드만 적어두면 웹봇이 자동으로 최신 문서를 수집·색인합니다.
+                    </p>
+                </div>
+            </div>
+
+            <div class="jg-wb-topic-section">
+                <div class="jg-wb-topic-head">
+                    <span class="jg-wb-topic-title">1. 관심 분야 원클릭 스위치</span>
+                    <span class="jg-wb-topic-sub">원하는 분야를 켜면 검증된 국내 피드가 자동 연결됩니다.</span>
+                </div>
+                <div id="adminWebBotTopicPacks" class="jg-wb-topic-grid" role="group" aria-label="관심 분야 원클릭 스위치"></div>
+            </div>
+
+            <div class="jg-wb-topic-section">
+                <div class="jg-wb-topic-head">
+                    <span class="jg-wb-topic-title">2. 관심 키워드 자동 수집</span>
+                    <span class="jg-wb-topic-sub">예: 삼성전자, 강릉 맛집, 육아 지원금 (6시간마다 최신 문서 본문 자동 색인)</span>
+                </div>
+                <form id="adminWebBotKeywordForm" class="jg-wb-kw-form" novalidate>
+                    <input type="text" id="adminWebBotKeywordInput" maxlength="40" placeholder="수집할 관심 키워드 입력 (예: 강릉 맛집)" aria-label="관심 키워드 입력">
+                    <button type="submit" id="adminWebBotKeywordSubmit" class="btn-admin btn-admin-primary jg-wb-kw-submit">
+                        ➕ 관심 키워드 추가
+                    </button>
+                </form>
+                <div id="adminWebBotKeywordsList" class="jg-wb-kw-list"></div>
+            </div>
+
+            <div class="jg-wb-topic-section jg-wb-autolearn-row">
+                <div class="jg-wb-autolearn-info">
+                    <div class="jg-wb-topic-title">3. 검색 시 자동 축적</div>
+                    <div id="adminWebBotAutoLearnMeta" class="jg-wb-topic-sub">
+                        포털에서 검색할 때 상위 웹·블로그 문서를 백그라운드에서 조용히 색인합니다. (혈압·자산 등 민감 검색어 자동 제외)
+                    </div>
+                </div>
+                <button type="button" id="btnWebBotAutoLearnToggle" class="btn-admin btn-admin-outline btn-admin-sm">
+                    🟢 켜짐
+                </button>
+            </div>
+        </div>
+
         <!-- 카드 3: 📡 관심 시드(RSS · 웹페이지) 등록 관리 & 최근 수집 이력 -->
         <div class="admin-card" style="margin-top:1rem;">
             <div class="admin-card-header" style="flex-wrap:wrap; gap:0.5rem;">

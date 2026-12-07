@@ -20,6 +20,14 @@ const {
     deleteBotDocumentById,
     pushCrawlLog
 } = require('../../services/search/webBotScheduler.service');
+const {
+    toggleTopicPack,
+    addTopicKeyword,
+    toggleTopicKeyword,
+    deleteTopicKeyword,
+    runKeywordAutoCrawl,
+    setAutoLearnEnabled
+} = require('../../services/search/webBotTopics.service');
 const { getStats: getMeiliStats, enforceAutoDocCap } = require('../../services/search/meiliClient.service');
 const { syncAllSources, getSyncStatus } = require('../../services/search/meiliSync.service');
 
@@ -104,13 +112,100 @@ router.post('/webbot/crawl-now', async (req, res) => {
     try {
         const result = await runScheduledOrManualSeedCrawl(seedId, true);
         if (!result.success) return res.status(409).json(result);
+        const totalTargets = (result.crawledSeeds || 0) + (result.crawledKeywords || 0);
+        const message = totalTargets === 0
+            ? '등록된 관심 분야·키워드·시드가 없어 수집을 건너뛰었습니다. 위에서 관심 분야 스위치를 켜거나 키워드를 추가해 주세요.'
+            : `웹봇 수집 완료 (시드 ${result.crawledSeeds || 0}개 · 키워드 ${result.crawledKeywords || 0}개 · ${result.totalSaved || 0}건 색인)`;
         res.json({
             success: true,
             ...result,
-            message: `웹봇 수집 완료 (${result.crawledSeeds}개 시드 · ${result.totalSaved}건 색인)`
+            message
         });
     } catch (_) {
         res.status(500).json({ success: false, message: '웹봇 즉시 수집 실행 중 오류가 발생했습니다.' });
+    }
+});
+
+router.post('/webbot/topics/toggle', async (req, res) => {
+    const topicId = String(req.body?.topicId || '').trim();
+    const enabled = Boolean(req.body?.enabled);
+    if (!topicId) return res.status(400).json({ success: false, message: '관심 분야 ID가 필요합니다.' });
+    try {
+        const result = await toggleTopicPack(topicId, enabled);
+        if (!result.success) return res.status(400).json(result);
+        const label = result.topic?.label || topicId;
+        pushCrawlLog('관심 분야', 'ok', `${label} 자동 수집 ${enabled ? '켜짐' : '꺼짐'}`, 0);
+        res.json({
+            ...result,
+            message: `${label} 분야 자동 수집을 ${enabled ? '켰습니다' : '껐습니다'}.`
+        });
+    } catch (_) {
+        res.status(500).json({ success: false, message: '관심 분야 설정 변경 중 오류가 발생했습니다.' });
+    }
+});
+
+router.post('/webbot/keywords', async (req, res) => {
+    const body = req.body || {};
+    try {
+        const result = await addTopicKeyword({
+            keyword: body.keyword,
+            category: body.category || '관심주제',
+            intervalMin: body.intervalMin || 360
+        });
+        if (!result.success) return res.status(400).json(result);
+        pushCrawlLog('관심 키워드', 'ok', `'${result.keyword?.keyword}' 자동 수집 등록`, 0);
+        res.json({ ...result, message: `'${result.keyword?.keyword}' 키워드를 등록했습니다.` });
+    } catch (_) {
+        res.status(500).json({ success: false, message: '관심 키워드 등록 중 오류가 발생했습니다.' });
+    }
+});
+
+router.patch('/webbot/keywords/:id/toggle', async (req, res) => {
+    const enabled = Boolean(req.body?.enabled);
+    try {
+        const result = await toggleTopicKeyword(req.params.id, enabled);
+        if (!result.success) return res.status(404).json({ success: false, message: '대상 키워드를 찾지 못했습니다.' });
+        res.json({ ...result, message: `관심 키워드 수집을 ${enabled ? '켰습니다' : '껐습니다'}.` });
+    } catch (_) {
+        res.status(500).json({ success: false, message: '키워드 상태 변경 중 오류가 발생했습니다.' });
+    }
+});
+
+router.delete('/webbot/keywords/:id', async (req, res) => {
+    try {
+        const result = await deleteTopicKeyword(req.params.id);
+        if (!result.success) return res.status(404).json({ success: false, message: '삭제할 키워드를 찾지 못했습니다.' });
+        res.json({ ...result, message: '관심 키워드를 삭제했습니다.' });
+    } catch (_) {
+        res.status(500).json({ success: false, message: '키워드 삭제 중 오류가 발생했습니다.' });
+    }
+});
+
+router.post('/webbot/keywords/:id/crawl', async (req, res) => {
+    try {
+        const result = await runKeywordAutoCrawl(req.params.id, true, { pushLog: pushCrawlLog });
+        res.json({
+            success: true,
+            ...result,
+            message: `키워드 즉시 수집 완료 (${result.totalSaved || 0}건 색인)`
+        });
+    } catch (_) {
+        res.status(500).json({ success: false, message: '키워드 즉시 수집 중 오류가 발생했습니다.' });
+    }
+});
+
+router.post('/webbot/auto-learn', async (req, res) => {
+    const enabled = Boolean(req.body?.enabled);
+    try {
+        const saved = await setAutoLearnEnabled(enabled);
+        pushCrawlLog('검색 자동 축적', 'ok', `검색 결과 백그라운드 자동 축적 ${saved ? '켜짐' : '꺼짐'}`, 0);
+        res.json({
+            success: true,
+            enabled: saved,
+            message: `검색 시 자동 축적 기능을 ${saved ? '켰습니다' : '껐습니다'}.`
+        });
+    } catch (_) {
+        res.status(500).json({ success: false, message: '자동 축적 설정 변경 중 오류가 발생했습니다.' });
     }
 });
 

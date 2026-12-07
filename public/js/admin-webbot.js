@@ -8,7 +8,7 @@
     let latestWebBotEnabled = true;
 
     const SEED_PRESETS = [
-        { label: '대한민국 정책브리핑 (생활·정책 RSS)', url: 'https://www.korea.kr/rss/policy.xml', category: '생활·정책', plan: 'rss:240' },
+        { label: '연합뉴스 최신속보 (RSS)', url: 'https://www.yna.co.kr/rss/news.xml', category: '종합뉴스', plan: 'rss:180' },
         { label: '전자신문 IT·과학 속보 (RSS)', url: 'https://rss.etnews.com/Section901.xml', category: 'IT·과학', plan: 'rss:240' },
         { label: 'SBS 뉴스 주요속보 (RSS)', url: 'https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=01&plink=RSSREADER', category: '종합뉴스', plan: 'rss:180' },
         { label: '매일경제 주요 헤드라인 (RSS)', url: 'https://www.mk.co.kr/rss/30000001/', category: '경제·금융', plan: 'rss:240' }
@@ -103,6 +103,9 @@
             setTxt('wbKpiMeiliDetail', `미동기화 대기 큐 ${sync.unsyncedQueueCount || 0}건`);
         }
 
+        if (typeof window.renderWebBotTopicsSection === 'function') {
+            window.renderWebBotTopicsSection(wb.topics);
+        }
         renderSeedsTable(wb.seeds || []);
         renderRecentDocsTable(wb.recentDocs || []);
         renderCrawlLogs(wb.recentLogs || [], wb.liveReader || null);

@@ -30,6 +30,10 @@ const {
     purgeBotDocuments,
     deleteBotDocumentById
 } = require('./webBotStore.service');
+const {
+    runKeywordAutoCrawl,
+    getTopicsAdminSnapshot
+} = require('./webBotTopics.service');
 
 const MAX_QUEUE_SIZE = 120;
 const MAX_CONCURRENCY = 2;
@@ -360,7 +364,20 @@ async function runScheduledOrManualSeedCrawl(targetSeedId = null, force = false)
         for (const seed of targets) {
             totalSaved += await crawlSingleSeed(seed);
         }
-        return { success: true, crawledSeeds: targets.length, totalSaved };
+
+        let crawledKeywords = 0;
+        if (!targetSeedId) {
+            const kwRes = await runKeywordAutoCrawl(null, force, { pushLog: pushCrawlLog });
+            crawledKeywords = kwRes.crawledKeywords || 0;
+            totalSaved += kwRes.totalSaved || 0;
+        }
+
+        return {
+            success: true,
+            crawledSeeds: targets.length,
+            crawledKeywords,
+            totalSaved
+        };
     } finally {
         isSeedCrawlRunning = false;
     }
@@ -368,11 +385,12 @@ async function runScheduledOrManualSeedCrawl(targetSeedId = null, force = false)
 
 async function getWebBotAdminSnapshot() {
     await ensureWebBotSchema();
-    const [enabled, stats, seeds, recentDocs] = await Promise.all([
+    const [enabled, stats, seeds, recentDocs, topics] = await Promise.all([
         isEngineEnabled('webBot'),
         getWebBotStorageStats(),
         listSeeds(),
-        listRecentBotDocs(15)
+        listRecentBotDocs(15),
+        getTopicsAdminSnapshot()
     ]);
     return {
         enabled,
@@ -384,7 +402,8 @@ async function getWebBotAdminSnapshot() {
         seeds,
         recentDocs,
         recentLogs: recentCrawlLogs,
-        liveReader: getLiveReaderStats()
+        liveReader: getLiveReaderStats(),
+        topics
     };
 }
 

@@ -36,6 +36,7 @@ const {
     emptyDaumBucket
 } = require('./daumSearch.service');
 const { enrichSearchItemsWithMeta } = require('./webBotScheduler.service');
+const { enqueueSearchAutoLearn } = require('./webBotTopics.service');
 const { promoteOfficialSite } = require('./officialSiteRanker.service');
 
 const TAB_PAGE_SIZE = 15;
@@ -364,6 +365,9 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1) {
         enrichSearchItemsWithMeta(mergedWeb, { quickFetchMax: 4, quickBudgetMs: 800 }),
         enrichSearchItemsWithMeta(mergedBlog, { quickFetchMax: 2, quickBudgetMs: 600 })
     ]);
+    if (page === 1) {
+        enqueueSearchAutoLearn(q, [...mergedWeb.slice(0, 2), ...mergedBlog.slice(0, 1)]);
+    }
 
     const webMeta = {
         total: Math.max(naverWeb.meta.total || 0, daumWeb.meta.total || 0, mergedWeb.length),
