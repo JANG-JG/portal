@@ -15,10 +15,11 @@ const router = express.Router();
 const { db } = require('../../services/db');
 const { WIKI_HOST, WIKI_PORT, INTERNAL_API_SECRET } = require('../../config/constants');
 const { CHAT_MODEL } = require('../../services/aiModelRouter.service');
+const { getAiConfig } = require('../../services/aiConfig.service');
 
 function wikiInternalRequest(method, targetPath, payload = null) {
     return new Promise((resolve, reject) => {
-        const headers = { 'Accept': 'application/json' };
+        const headers = { 'Accept': 'application/json', 'X-User-Role': 'admin' };
         if (INTERNAL_API_SECRET) headers['X-Internal-Secret'] = INTERNAL_API_SECRET;
 
         let bodyBuf = null;
@@ -104,9 +105,24 @@ router.get('/governance', async (req, res) => {
         queryPortalWikiAiLogs(30)
     ]);
 
-    const secondaryOnline = Boolean(wikiRevRes.data && wikiRevRes.data.success !== false);
+    const secondaryOnline = Boolean(
+        wikiRevRes.statusCode === 200 && wikiRevRes.data && wikiRevRes.data.success !== false
+    );
     const revData = wikiRevRes.data || {};
     const wAiData = wikiAiRes.data || {};
+    const secondaryReason = wikiRevRes.error
+        || (wikiRevRes.statusCode && wikiRevRes.statusCode >= 400 ? (revData.message || `HTTP ${wikiRevRes.statusCode}`) : '')
+        || wikiAiRes.error
+        || (wikiAiRes.statusCode && wikiAiRes.statusCode >= 400 ? (wAiData.message || `HTTP ${wikiAiRes.statusCode}`) : '')
+        || '보조서버 연결 대기 중';
+
+    const activePortalModel = (() => {
+        try {
+            return (getAiConfig()?.chatModel || '').trim() || CHAT_MODEL || '-';
+        } catch {
+            return CHAT_MODEL || '-';
+        }
+    })();
 
     const directLogs = (wAiData.logs || []).map(r => ({
         uid: `wiki-${r.id}`,
@@ -128,7 +144,7 @@ router.get('/governance', async (req, res) => {
             source: '포털 AI',
             action_type: actionType,
             engine: 'ollama',
-            model: r.model || CHAT_MODEL || '-',
+            model: r.model || activePortalModel || '-',
             target_title: r.prompt_preview || '-',
             duration_ms: Number(r.duration_ms || 0),
             status: r.status || 'SUCCESS',
@@ -143,16 +159,21 @@ router.get('/governance', async (req, res) => {
 
     const wStats = wAiData.stats || {};
     const pStats = portalAi.stats || {};
+    const wCfg = wAiData.configured_models || {};
 
     res.json({
         success: true,
         secondaryOnline,
-        secondaryWarning: secondaryOnline ? '' : (wikiRevRes.error || wikiAiRes.error || '보조서버 연결 대기 중'),
+        secondaryWarning: secondaryOnline ? '' : secondaryReason,
         configuredModels: {
-            draftModel: wAiData.configured_models?.draft_model || 'gemma4:e2b-it-qat',
-            summaryModel: wAiData.configured_models?.summary_model || 'gemma3:1b',
-            portalModel: CHAT_MODEL || '-'
+            draftModel: wCfg.draft_model || 'gemma4:e2b-it-qat',
+            summaryModel: wCfg.summary_model || 'gemma4:e2b-it-qat',
+            visionModel: wCfg.vision_model || 'qwen3-vl:2b-instruct',
+            prescriptionLocalFirst: wCfg.prescription_local_first !== undefined ? Boolean(wCfg.prescription_local_first) : true,
+            envDefaults: wCfg.env_defaults || null,
+            portalModel: activePortalModel
         },
+        ollamaModels: Array.isArray(wAiData.ollama_models) ? wAiData.ollama_models : [],
         quota: wAiData.quota || {},
         revisionStats: revData.stats || { total_revisions: 0, edited_pages_count: 0, today_edits: 0, revert_count: 0 },
         revisions: revData.revisions || [],
@@ -213,6 +234,38 @@ router.post('/revert', async (req, res) => {
     } catch (err) {
         console.error('[wiki.admin] 문서 복원 요청 실패:', err);
         res.status(502).json({ success: false, message: '보조서버 문서 복원 요청에 실패했습니다.' });
+    }
+});
+
+// 4. 가족 위키 AI 모델 및 약봉투 로컬 우선 설정 저장
+router.post('/models', async (req, res) => {
+    const MODEL_RE = /^[A-Za-z0-9._:/-]{0,100}$/;
+    const draftModel = req.body?.draftModel !== undefined ? String(req.body.draftModel).trim() : undefined;
+    const summaryModel = req.body?.summaryModel !== undefined ? String(req.body.summaryModel).trim() : undefined;
+    const visionModel = req.body?.visionModel !== undefined ? String(req.body.visionModel).trim() : undefined;
+    const prescriptionLocalFirst = req.body?.prescriptionLocalFirst;
+
+    for (const m of [draftModel, summaryModel, visionModel]) {
+        if (m !== undefined && !MODEL_RE.test(m)) {
+            return res.status(400).json({
+                success: false,
+                message: '모델명은 영문/숫자/._:/- 만 사용할 수 있습니다. (최대 100자)'
+            });
+        }
+    }
+
+    const payload = {};
+    if (draftModel !== undefined) payload.draft_model = draftModel;
+    if (summaryModel !== undefined) payload.summary_model = summaryModel;
+    if (visionModel !== undefined) payload.vision_model = visionModel;
+    if (prescriptionLocalFirst !== undefined) payload.prescription_local_first = Boolean(prescriptionLocalFirst);
+
+    try {
+        const saveRes = await wikiInternalRequest('POST', '/api/wiki/ai/models', payload);
+        res.status(saveRes.statusCode || 200).json(saveRes.data);
+    } catch (err) {
+        console.error('[wiki.admin] 위키 AI 모델 설정 저장 실패:', err);
+        res.status(502).json({ success: false, message: '보조서버 위키 AI 설정 저장에 실패했습니다.' });
     }
 });
 

@@ -88,8 +88,45 @@ function ensureWikiGovernanceShell() {
             <div class="admin-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; margin-bottom:0.85rem;">
                 <div style="min-width:0;">
                     <h3 style="margin:0;">🤖 가족 위키 AI 추론 및 사진 스캔 이력</h3>
-                    <p id="wikiAiModelSummary" style="font-size:0.78rem; color:#64748b; margin:0.25rem 0 0;">로컬 Ollama(초안·요약·스마트병합) 및 Gemini 비전(약봉투·생활사진) 실행 기록</p>
+                    <p id="wikiAiModelSummary" style="font-size:0.78rem; color:#64748b; margin:0.25rem 0 0; word-break:break-word;">로컬 Ollama(초안·요약·비전·스마트병합) 및 Gemini 비전 실행 기록</p>
                 </div>
+                <button type="button" id="wikiAiModelToggleBtn" class="btn-admin btn-admin-outline btn-admin-sm" onclick="toggleWikiAiModelEditor()">⚙️ 모델 설정 접기</button>
+            </div>
+
+            <div id="wikiAiModelEditorBox" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:0.65rem; padding:0.9rem; margin-bottom:1rem; box-sizing:border-box; max-width:100%;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem; margin-bottom:0.7rem;">
+                    <div style="font-size:0.84rem; font-weight:700; color:#0f172a;">위키 AI 모델 설정 (저장 즉시 반영)</div>
+                    <span id="wikiAiOllamaCountBadge" style="font-size:0.74rem; color:#64748b;">Ollama 설치 모델 확인 중...</span>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem; margin-bottom:0.75rem;">
+                    <div style="min-width:0;">
+                        <label for="wikiAiDraftInput" style="display:block; font-size:0.76rem; font-weight:700; color:#334155; margin-bottom:0.3rem;">✍️ 위키 초안 작성 모델</label>
+                        <select id="wikiAiDraftSelect" onchange="syncWikiModelSelectToInput('draft')" style="width:100%; max-width:100%; box-sizing:border-box; padding:0.42rem 0.55rem; font-size:0.8rem; border:1px solid #cbd5e1; border-radius:0.45rem; background:#f8fafc; margin-bottom:0.35rem;"></select>
+                        <input type="text" id="wikiAiDraftInput" placeholder="직접 입력 (빈 값 시 기본값)" style="width:100%; max-width:100%; box-sizing:border-box; padding:0.42rem 0.6rem; font-size:0.8rem; border:1px solid #cbd5e1; border-radius:0.45rem; background:#ffffff;">
+                    </div>
+                    <div style="min-width:0;">
+                        <label for="wikiAiSummaryInput" style="display:block; font-size:0.76rem; font-weight:700; color:#334155; margin-bottom:0.3rem;">📝 3줄 핵심 요약 모델</label>
+                        <select id="wikiAiSummarySelect" onchange="syncWikiModelSelectToInput('summary')" style="width:100%; max-width:100%; box-sizing:border-box; padding:0.42rem 0.55rem; font-size:0.8rem; border:1px solid #cbd5e1; border-radius:0.45rem; background:#f8fafc; margin-bottom:0.35rem;"></select>
+                        <input type="text" id="wikiAiSummaryInput" placeholder="직접 입력 (빈 값 시 기본값)" style="width:100%; max-width:100%; box-sizing:border-box; padding:0.42rem 0.6rem; font-size:0.8rem; border:1px solid #cbd5e1; border-radius:0.45rem; background:#ffffff;">
+                    </div>
+                    <div style="min-width:0;">
+                        <label for="wikiAiVisionInput" style="display:block; font-size:0.76rem; font-weight:700; color:#334155; margin-bottom:0.3rem;">💊 약봉투 · 사진 비전 모델</label>
+                        <select id="wikiAiVisionSelect" onchange="syncWikiModelSelectToInput('vision')" style="width:100%; max-width:100%; box-sizing:border-box; padding:0.42rem 0.55rem; font-size:0.8rem; border:1px solid #cbd5e1; border-radius:0.45rem; background:#f8fafc; margin-bottom:0.35rem;"></select>
+                        <input type="text" id="wikiAiVisionInput" placeholder="직접 입력 (빈 값 시 기본값)" style="width:100%; max-width:100%; box-sizing:border-box; padding:0.42rem 0.6rem; font-size:0.8rem; border:1px solid #cbd5e1; border-radius:0.45rem; background:#ffffff;">
+                    </div>
+                </div>
+                <label style="display:flex; align-items:flex-start; gap:0.5rem; padding:0.6rem 0.7rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.5rem; margin-bottom:0.75rem; cursor:pointer;">
+                    <input type="checkbox" id="wikiAiPrescriptionLocalFirst" style="margin-top:0.15rem; width:16px; height:16px; flex-shrink:0;">
+                    <span style="font-size:0.8rem; color:#1e293b; line-height:1.45;">
+                        <strong>약봉투 분석 시 로컬 비전 모델 우선 사용</strong>
+                        <span style="display:block; font-size:0.74rem; color:#64748b;">켜짐: 로컬 비전 1차 판독 후 실패 시에만 Gemini 폴백 · 꺼짐: 바로 외부 Gemini Vision 사용</span>
+                    </span>
+                </label>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                    <button type="button" id="wikiAiModelSaveBtn" class="btn-admin btn-admin-primary" onclick="saveWikiAiModels()" style="flex:1; min-width:180px; min-height:42px; font-weight:700;">💾 위키 AI 설정 저장</button>
+                    <button type="button" class="btn-admin btn-admin-outline" onclick="resetWikiAiModelsToDefault()" style="min-height:42px;">↩️ 기본값 복원</button>
+                </div>
+                <div id="wikiAiModelSaveStatus" style="font-size:0.76rem; color:#64748b; margin-top:0.45rem; min-height:1em;"></div>
             </div>
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:0.65rem; margin-bottom:1rem;">
@@ -175,8 +212,10 @@ async function loadWikiGovernance() {
         const cfg = data.configuredModels || {};
         const modelInfo = document.getElementById('wikiAiModelSummary');
         if (modelInfo) {
-            modelInfo.textContent = `위키 초안: ${cfg.draftModel || '-'} · 3줄 요약: ${cfg.summaryModel || '-'} · 포털 병합/변환: ${cfg.portalModel || '-'}`;
+            const rxMode = cfg.prescriptionLocalFirst === false ? 'Gemini 직행' : '로컬 우선';
+            modelInfo.textContent = `위키 초안: ${cfg.draftModel || '-'} · 3줄 요약: ${cfg.summaryModel || '-'} · 약봉투/사진 비전: ${cfg.visionModel || '-'} (${rxMode}) · 포털 병합/변환: ${cfg.portalModel || '-'}`;
         }
+        populateWikiAiModelEditor(cfg, data.ollamaModels || [], data.secondaryOnline);
 
         const aStats = data.aiStats || {};
         const quota = data.quota || {};
@@ -345,8 +384,97 @@ async function revertWikiRevisionFromAdmin(slug, version) {
     }
 }
 
+function toggleWikiAiModelEditor() {
+    const box = document.getElementById('wikiAiModelEditorBox');
+    const btn = document.getElementById('wikiAiModelToggleBtn');
+    if (!box || !btn) return;
+    const isHidden = box.style.display === 'none';
+    box.style.display = isHidden ? '' : 'none';
+    btn.textContent = isHidden ? '⚙️ 모델 설정 접기' : '⚙️ 모델 설정 열기';
+}
+
+function _fillWikiModelSelect(selectId, inputId, currentVal, ollamaModels) {
+    const sel = document.getElementById(selectId);
+    const inp = document.getElementById(inputId);
+    if (!sel || !inp) return;
+    const cleanCur = String(currentVal || '').trim();
+    const list = Array.from(new Set([...(ollamaModels || []), cleanCur].filter(Boolean)));
+    sel.innerHTML = '';
+    const customOpt = document.createElement('option');
+    customOpt.value = '';
+    customOpt.textContent = '직접 입력 또는 기본값 사용';
+    sel.appendChild(customOpt);
+    list.forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = ollamaModels.includes(name) ? `${name} (설치됨)` : `${name} (현재 적용)`;
+        sel.appendChild(opt);
+    });
+    sel.value = list.includes(cleanCur) ? cleanCur : '';
+    inp.value = cleanCur;
+}
+
+function populateWikiAiModelEditor(cfg, ollamaModels, secondaryOnline) {
+    const badge = document.getElementById('wikiAiOllamaCountBadge');
+    const saveBtn = document.getElementById('wikiAiModelSaveBtn');
+    if (badge) {
+        if (!secondaryOnline) { badge.textContent = '⚠️ 보조서버 연결 후 변경 가능'; badge.style.color = '#d97706'; }
+        else if (ollamaModels.length > 0) { badge.textContent = `🟢 Ollama 설치 모델 ${ollamaModels.length}개 불러옴`; badge.style.color = '#059669'; }
+        else { badge.textContent = 'Ollama 목록 없음 (직접 입력 가능)'; badge.style.color = '#64748b'; }
+    }
+    if (saveBtn) saveBtn.disabled = !secondaryOnline;
+    _fillWikiModelSelect('wikiAiDraftSelect', 'wikiAiDraftInput', cfg.draftModel, ollamaModels);
+    _fillWikiModelSelect('wikiAiSummarySelect', 'wikiAiSummaryInput', cfg.summaryModel, ollamaModels);
+    _fillWikiModelSelect('wikiAiVisionSelect', 'wikiAiVisionInput', cfg.visionModel, ollamaModels);
+    const rxToggle = document.getElementById('wikiAiPrescriptionLocalFirst');
+    if (rxToggle) rxToggle.checked = cfg.prescriptionLocalFirst !== false;
+}
+
+function syncWikiModelSelectToInput(kind) {
+    const map = { draft: ['wikiAiDraftSelect', 'wikiAiDraftInput'], summary: ['wikiAiSummarySelect', 'wikiAiSummaryInput'], vision: ['wikiAiVisionSelect', 'wikiAiVisionInput'] };
+    const pair = map[kind];
+    if (!pair) return;
+    const sel = document.getElementById(pair[0]);
+    const inp = document.getElementById(pair[1]);
+    if (sel && inp && sel.value) inp.value = sel.value;
+}
+
+async function saveWikiAiModels(overridePayload = null) {
+    const statusEl = document.getElementById('wikiAiModelSaveStatus');
+    const saveBtn = document.getElementById('wikiAiModelSaveBtn');
+    const payload = overridePayload || {
+        draftModel: (document.getElementById('wikiAiDraftInput')?.value || '').trim(),
+        summaryModel: (document.getElementById('wikiAiSummaryInput')?.value || '').trim(),
+        visionModel: (document.getElementById('wikiAiVisionInput')?.value || '').trim(),
+        prescriptionLocalFirst: Boolean(document.getElementById('wikiAiPrescriptionLocalFirst')?.checked)
+    };
+    if (saveBtn) saveBtn.disabled = true;
+    if (statusEl) { statusEl.style.color = '#64748b'; statusEl.textContent = '설정을 저장하는 중...'; }
+    try {
+        const res = await fetch('/api/admin/wiki/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || '저장 실패');
+        if (statusEl) { statusEl.style.color = '#059669'; statusEl.textContent = `✅ ${data.message || '저장되었습니다.'}`; }
+        if (typeof showAdminToast === 'function') showAdminToast(data.message || '위키 AI 설정이 저장되었습니다.', 'success');
+        loadWikiGovernance();
+    } catch (err) {
+        if (statusEl) { statusEl.style.color = '#dc2626'; statusEl.textContent = `❌ ${err.message}`; }
+    } finally {
+        if (saveBtn) saveBtn.disabled = false;
+    }
+}
+
+async function resetWikiAiModelsToDefault() {
+    if (!confirm('위키 AI 모델 및 약봉투 로컬 우선 설정을 서버 기본값으로 복원하시겠습니까?')) return;
+    await saveWikiAiModels({ draftModel: '', summaryModel: '', visionModel: '', prescriptionLocalFirst: true });
+}
+
 window.loadWikiGovernance = loadWikiGovernance;
 window.applyWikiGovSlugFilter = applyWikiGovSlugFilter;
 window.resetWikiGovSlugFilter = resetWikiGovSlugFilter;
 window.inspectWikiRevisionDetail = inspectWikiRevisionDetail;
 window.revertWikiRevisionFromAdmin = revertWikiRevisionFromAdmin;
+window.toggleWikiAiModelEditor = toggleWikiAiModelEditor;
+window.syncWikiModelSelectToInput = syncWikiModelSelectToInput;
+window.saveWikiAiModels = saveWikiAiModels;
+window.resetWikiAiModelsToDefault = resetWikiAiModelsToDefault;

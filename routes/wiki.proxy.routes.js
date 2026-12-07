@@ -318,7 +318,7 @@ router.get(['/api/wiki/ai/logs', '/api/wiki/revisions/recent'], authenticateToke
     forwardToSecondaryWiki(req, res, req.originalUrl);
 });
 
-router.post(['/api/wiki/wifi/update', '/api/wiki/medical/update'], verifyWikiCsrfOrigin, authenticateToken, requireAdmin, (req, res) => {
+router.post(['/api/wiki/wifi/update', '/api/wiki/medical/update', '/api/wiki/ai/models'], verifyWikiCsrfOrigin, authenticateToken, requireAdmin, (req, res) => {
     forwardToSecondaryWiki(req, res, req.originalUrl);
 });
 
