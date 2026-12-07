@@ -151,4 +151,36 @@
     color: #94a3b8;
 }
 
+[data-admin-theme="dark"] .jg-wb-topic-section {
+    border-top-color: var(--adm-border);
+}
+
+[data-admin-theme="dark"] .jg-wb-topic-title,
+[data-admin-theme="dark"] .jg-wb-topic-chip-title,
+[data-admin-theme="dark"] .jg-wb-kw-name {
+    color: var(--adm-text);
+}
+
+[data-admin-theme="dark"] .jg-wb-topic-sub,
+[data-admin-theme="dark"] .jg-wb-topic-chip-desc,
+[data-admin-theme="dark"] .jg-wb-kw-meta,
+[data-admin-theme="dark"] .jg-wb-kw-empty {
+    color: var(--adm-text-muted);
+}
+
+[data-admin-theme="dark"] .jg-wb-topic-chip,
+[data-admin-theme="dark"] .jg-wb-kw-item,
+[data-admin-theme="dark"] .jg-wb-kw-form input {
+    background: var(--adm-surface-subtle);
+    border-color: var(--adm-border-strong);
+    color: var(--adm-text);
+}
+
+[data-admin-theme="dark"] .jg-wb-topic-chip.is-active,
+[data-admin-theme="dark"] .jg-wb-topic-chip:hover {
+    background: var(--adm-surface-hover);
+    border-color: var(--adm-accent-border);
+}
+
+
 
