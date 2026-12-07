@@ -104,11 +104,22 @@
                 return;
             }
 
-            const httpsOk = Boolean(data.externalHttps && (data.externalHttps.ok || data.externalHttps.healthy));
-            setText('albumSsdStatus', httpsOk ? '🟢 HP15 SSD 정상' : '🟡 오프라인(로컬 모드)');
+            const ext = data.externalHttps || {};
+            const isReachable = Boolean(ext.reachable || ext.ok || ext.healthy);
+            const isMounted = ext.mounted !== false;
+            const latencyText = ext.latencyMs != null ? ` (${ext.latencyMs}ms)` : '';
+            if (isReachable && isMounted) {
+                setText('albumSsdStatus', `🟢 HP15 SSD 정상${latencyText}`);
+            } else if (isReachable && !isMounted) {
+                setText('albumSsdStatus', '🟠 에이전트 연결 · SSD 미마운트');
+            } else {
+                setText('albumSsdStatus', '🟡 오프라인 (로컬 모드)');
+            }
+
             const cache = data.cache || {};
-            const cacheMb = cache.usedMb ?? (cache.totalBytes ? (cache.totalBytes / (1024 * 1024)).toFixed(1) : '0.0');
-            setText('albumCacheUsage', `${cacheMb} MB (${cache.fileCount ?? cache.count ?? 0}개)`);
+            const cacheMb = cache.totalMb ?? cache.usedMb ?? (cache.totalBytes ? (cache.totalBytes / (1024 * 1024)).toFixed(1) : '0.0');
+            const cacheQuota = cache.maxMb ? ` / ${cache.maxMb}` : '';
+            setText('albumCacheUsage', `${cacheMb}${cacheQuota} MB (${cache.fileCount ?? cache.count ?? 0}개)`);
 
             const th = data.thumbnails || {};
             setText('albumHdProgress', `${th.hdCount || 0} / ${th.totalPhotos || 0}장 (누락 ${th.missingHdCount || 0})`);
@@ -117,9 +128,14 @@
             if (noticeEl) {
                 const ssdHost = data.externalSsd?.host || '192.168.50.75';
                 const ssdDir = data.externalSsd?.dir || '-';
-                noticeEl.textContent = httpsOk
-                    ? `외장 SSD 에이전트(${ssdHost}) 정상 연결됨 · 원본 경로: ${ssdDir}${th.prewarmRunning ? ' · HD 일괄 생성 진행 중' : ''}`
-                    : `외장 SSD(${ssdHost})가 오프라인 상태입니다. 사진첩은 로컬 썸네일·핫 캐시 모드로 안전하게 동작 중입니다.`;
+                if (isReachable && isMounted) {
+                    noticeEl.textContent = `외장 SSD 에이전트(${ssdHost}) 정상 연결됨${latencyText} · 원본 경로: ${ssdDir}${th.prewarmRunning ? ' · HD 일괄 생성 진행 중' : ''}`;
+                } else if (isReachable && !isMounted) {
+                    noticeEl.textContent = `외장 SSD 에이전트(${ssdHost})는 응답 중이나 외장 SSD가 마운트되지 않았습니다. USB 연결 및 마운트 상태를 확인해 주세요.`;
+                } else {
+                    const reason = ext.error ? ` (${ext.error})` : '';
+                    noticeEl.textContent = `외장 SSD(${ssdHost})가 오프라인 상태입니다${reason}. 사진첩은 로컬 썸네일·핫 캐시 모드로 안전하게 동작 중입니다.`;
+                }
             }
         } catch (err) {
             if (noticeEl) noticeEl.textContent = '스토리지 상태를 불러오는 중 오류가 발생했습니다.';

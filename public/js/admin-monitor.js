@@ -95,6 +95,8 @@ async function loadOverviewData() {
 
         const primaryBoxBadge = document.getElementById('primaryBoxStatusBadge');
         const primaryServerBadge = document.getElementById('primaryServerBadge');
+        const totalProcs = Array.isArray(data.processes) ? data.processes.length : 0;
+        const onlineProcs = onlineCount;
         if (primaryBoxBadge) {
             const allPOnline = totalProcs > 0 && onlineProcs === totalProcs;
             primaryBoxBadge.className = allPOnline ? 'badge-online' : 'badge-stopped';

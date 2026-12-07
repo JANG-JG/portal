@@ -94,11 +94,16 @@ async function pullRemoteDb(dbKey = 'wiki', force = false) {
             fs.mkdirSync(localDir, { recursive: true });
         }
 
-        // 1. 보조 서버에서 WAL 반영 온라인 백업 스냅샷 생성
+        // 1. 보조 서버에서 WAL 반영 온라인 백업 스냅샷 생성 (sqlite3 CLI 미설치 시 python3 내장 sqlite3 폴백)
+        const remoteBackupCmd = [
+            'umask 077',
+            `(if command -v sqlite3 >/dev/null 2>&1; then sqlite3 '${remotePath}' ".backup '${remoteSnapPath}'"; else python3 -c "import sqlite3; s=sqlite3.connect('${remotePath}'); d=sqlite3.connect('${remoteSnapPath}'); s.backup(d); d.close(); s.close()"; fi)`,
+            `chmod 600 '${remoteSnapPath}'`
+        ].join(' && ');
         await execFileAsync('ssh', [
             ...SECONDARY_SSH_ARGS,
             sshTarget,
-            `umask 077 && sqlite3 '${remotePath}' ".backup '${remoteSnapPath}'" && chmod 600 '${remoteSnapPath}'`
+            remoteBackupCmd
         ], 8000);
 
         // 2. 생성된 스냅샷을 안전하게 rsync 전송 후 원자적 교체
