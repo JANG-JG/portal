@@ -291,7 +291,7 @@ async function streamLocalOllamaSummary(query, contextText, modelName, signal, c
     const idleTimeoutMs = opts.idleTimeoutMs || 30000;
     const maxStreamTimeoutMs = opts.maxStreamTimeoutMs || 120000;
     const numPredict = opts.numPredict || 800;
-    const numCtx = opts.numCtx || 2048;
+    const numCtx = opts.numCtx || 8192;
     const isThinkingModel = /gemma4|qwen3/i.test(String(modelName || ''));
 
     const localCtrl = new AbortController();
@@ -567,7 +567,7 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all', opti
                     idleTimeoutMs: 30000,
                     maxStreamTimeoutMs: 120000,
                     numPredict: 800,
-                    numCtx: 2048,
+                    numCtx: 8192,
                     think: false
                 });
                 if (localRes.aborted) {

@@ -245,7 +245,7 @@ async function generateReportForUser(user, reportType = 'daily', { force = false
             summaryMd = await callOllamaReportModel(modelUsed, prompt, {
                 timeoutMs: 60000,
                 keepAlive: '24h',
-                numCtx: 6144
+                numCtx: 8192
             });
             status = 'fallback_e2b';
         } catch (e2bErr) {

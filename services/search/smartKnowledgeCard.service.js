@@ -159,7 +159,7 @@ async function callOllamaJson(systemPrompt, userPrompt, opts = {}) {
             stream: false,
             format: 'json',
             keep_alive: keepAlive,
-            options: { temperature: 0.2, num_ctx: 4096, num_predict: 520 },
+            options: { temperature: 0.2, num_ctx: /e2b/i.test(String(model || '')) ? 8192 : 4096, num_predict: 520 },
             messages: [
                 { role: 'system', content: systemPrompt },
                 { role: 'user', content: userPrompt }

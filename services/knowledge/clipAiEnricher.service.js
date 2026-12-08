@@ -95,7 +95,7 @@ function buildFallbackMeta({ title = '', snippet = '', bodyText = '' }) {
     };
 }
 
-async function callOllamaJson(model, prompt, { numCtx = 4096, timeoutMs = 35000, keepAlive = '24h' } = {}) {
+async function callOllamaJson(model, prompt, { numCtx = 8192, timeoutMs = 35000, keepAlive = '24h' } = {}) {
     await ensureModelSlot(model);
     const url = new URL('/api/generate', OLLAMA_HOST).toString();
     const res = await fetch(url, {
@@ -151,7 +151,7 @@ async function enrichClipWithE2B(userId, clipId, { user = null } = {}) {
 
     try {
         const parsed = await callOllamaJson(model, prompt, {
-            numCtx: 4096,
+            numCtx: 8192,
             timeoutMs: 32000,
             keepAlive: '24h'
         });

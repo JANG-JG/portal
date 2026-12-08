@@ -303,7 +303,7 @@ ${userName}님, 오늘 하루도 수고 많으셨으니 저녁에는 편안히 �
                 options: {
                     temperature: 0.4,
                     top_p: 0.9,
-                    num_ctx: 4096,
+                    num_ctx: 8192,
                     num_predict: 512
                 }
             };

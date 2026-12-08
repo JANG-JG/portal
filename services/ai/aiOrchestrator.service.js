@@ -253,7 +253,7 @@ async function prepareOrchestrationContext({ prompt, history = [], user, prefere
         isReasoning,
         messages,
         streamOptions: {
-            num_ctx: Math.max(Number(picked.numCtx) || 4096, 2048)
+            num_ctx: Math.max(Number(picked.numCtx) || 8192, 2048)
         }
     };
 }

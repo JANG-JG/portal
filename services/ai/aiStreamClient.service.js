@@ -479,7 +479,7 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
     try {
         sendEvent({ type: 'start', model });
 
-        const resolvedNumCtx = Math.max(Number(options.num_ctx) || 4096, 2048);
+        const resolvedNumCtx = Math.max(Number(options.num_ctx) || 8192, 2048);
         const payload = {
             model,
             messages,
@@ -490,7 +490,7 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
                 top_p: 0.9,
                 num_predict: -1 // 대화 길이 축소 없이 끝까지 충실하고 풍부하게 생성 (상한 없음)
             }, options, {
-                num_ctx: resolvedNumCtx // VRAM 최적화 및 답변 잘림 방지 (최소 2048, 기본 4096)
+                num_ctx: resolvedNumCtx // VRAM 최적화 및 답변 잘림 방지 (최소 2048, 기본 8192)
             })
         };
 
