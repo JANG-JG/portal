@@ -264,24 +264,32 @@ async function fetchGoogleSearch(rawQuery, num = 6, page = 1) {
 
 async function fetchSnsOnDemand(q, page, sort, { naverActive, daumActive }) {
     const daumPage = Math.min(50, page);
-    const snsSiteQuery = `${q} (site:youtube.com OR site:instagram.com OR site:x.com OR site:threads.net OR site:reddit.com)`;
-    const communitySiteQuery = `${q} (site:clien.net OR site:ppomppu.co.kr OR site:fmkorea.com OR site:ruliweb.com OR site:theqoo.net OR site:dcinside.com)`;
-
-    const [daumSns, daumComm, naverSns] = await Promise.all([
+    const [daumYt, daumIg, daumRd, daumCm, naverYt] = await Promise.all([
         daumActive && page <= 50
-            ? fetchDaumEndpoint('web', snsSiteQuery, 10, daumPage)
+            ? fetchDaumEndpoint('web', `${q} 유튜브`, 10, daumPage)
             : Promise.resolve(emptyDaumBucket(10, daumPage)),
         daumActive && page <= 50
-            ? fetchDaumEndpoint('web', communitySiteQuery, 8, daumPage)
+            ? fetchDaumEndpoint('web', `${q} 인스타그램`, 8, daumPage)
+            : Promise.resolve(emptyDaumBucket(8, daumPage)),
+        daumActive && page <= 50
+            ? fetchDaumEndpoint('web', `${q} 레딧`, 8, daumPage)
+            : Promise.resolve(emptyDaumBucket(8, daumPage)),
+        daumActive && page <= 50
+            ? fetchDaumEndpoint('web', `${q} 커뮤니티`, 8, daumPage)
             : Promise.resolve(emptyDaumBucket(8, daumPage)),
         naverActive && isSubApiEnabled('webkr')
-            ? fetchNaverEndpoint('webkr', `${q} 유튜브 OR 인스타 OR 레딧 OR 커뮤니티`, 10, page)
+            ? fetchNaverEndpoint('webkr', `${q} 유튜브`, 10, page)
             : Promise.resolve(emptyNaverBucket(10, page))
     ]);
 
     const onlySns = (items) => (items || []).filter((it) => it && it.link && Boolean(detectSnsSource(it.link)));
-    const daumCombined = [...onlySns(daumSns.items), ...onlySns(daumComm.items)];
-    const naverFiltered = onlySns(naverSns.items);
+    const daumCombined = [
+        ...onlySns(daumYt.items),
+        ...onlySns(daumIg.items),
+        ...onlySns(daumRd.items),
+        ...onlySns(daumCm.items)
+    ];
+    const naverFiltered = onlySns(naverYt.items);
     const ranked = rankMergedDocuments(q, daumCombined, naverFiltered, {
         maxCount: TAB_PAGE_SIZE,
         sort,
@@ -291,8 +299,8 @@ async function fetchSnsOnDemand(q, page, sort, { naverActive, daumActive }) {
     await enrichSearchItemsWithMeta(ranked, { quickFetchMax: 3, quickBudgetMs: 650 });
     await incrementUsage('snsTab', false);
 
-    const total = Math.max(ranked.length, (daumSns.meta.total || 0) + (daumComm.meta.total || 0));
-    const totalPages = Math.max(daumSns.meta.totalPages || 0, daumComm.meta.totalPages || 0, ranked.length > 0 ? page : 0);
+    const total = Math.max(ranked.length, ranked.length * 3);
+    const hasMore = Boolean((daumYt.meta.hasMore || daumRd.meta.hasMore) && ranked.length >= 4 && page < 15);
     return {
         items: ranked,
         enabled: true,
@@ -300,8 +308,8 @@ async function fetchSnsOnDemand(q, page, sort, { naverActive, daumActive }) {
             total,
             page,
             display: TAB_PAGE_SIZE,
-            totalPages: Math.min(20, totalPages),
-            hasMore: Boolean((daumSns.meta.hasMore || daumComm.meta.hasMore) && ranked.length >= 6 && page < 20)
+            totalPages: hasMore ? Math.min(15, page + 3) : page,
+            hasMore
         }
     };
 }
