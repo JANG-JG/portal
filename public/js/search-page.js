@@ -332,7 +332,9 @@
         if (showWidget) {
             R.renderSmartWidget(el('jgSmartWidgetMount'), p.smartWidget, navHandlers);
             if (!p.smartWidget && knowMount && window.JGSearchSmartCards && typeof window.JGSearchSmartCards.loadKnowledgeCardAsync === 'function') {
-                window.JGSearchSmartCards.loadKnowledgeCardAsync(knowMount, p.query);
+                window.JGSearchSmartCards.loadKnowledgeCardAsync(knowMount, p.query, {
+                    onSelectQuery: (nextQ) => runSearch(nextQ, 'all', true, 1, { scrollTop: true })
+                });
             } else if (knowMount) {
                 knowMount.replaceChildren();
             }

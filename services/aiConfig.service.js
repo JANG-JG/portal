@@ -37,8 +37,8 @@ const DEFAULT_AI_CONFIG = {
     actionMemoEnabled: true,
     actionHealthEnabled: true,
     actionWikiEnabled: true,
-    // 검색 스마트 지식 카드 AI 프로바이더 모드 ('local_first' | 'local_only' | 'gemini_first')
-    smartCardProvider: 'local_first'
+    // 검색 스마트 지식 카드 AI 프로바이더 모드 ('gemini_first' | 'local_first' | 'local_only')
+    smartCardProvider: 'gemini_first'
 };
 
 const MODEL_NAME_REGEX = /^[A-Za-z0-9._:\/-]{1,100}$/;

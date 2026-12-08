@@ -1,0 +1,206 @@
+/* 🧠 JG 통합 스마트 검색 - 스마트 지식 카드 v2 스타일 (search-knowledge-v2.css) */
+/* 규칙 6.7 준수: 차분한 화이트/뉴트럴 테두리 + 360px 모바일 무넘침 + 반응형 비교표 */
+
+.jg-sc-compare-wrap {
+    margin-top: 10px;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--jgs-border, #e2e8f0);
+    border-radius: 10px;
+    background: var(--jgs-surface, #ffffff);
+    container-type: inline-size;
+    -webkit-overflow-scrolling: touch;
+}
+
+.jg-sc-compare-wrap:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.jg-sc-compare-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: var(--jg-text, #0f172a);
+}
+
+.jg-sc-compare-table thead th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    padding: 8px 10px;
+    text-align: left;
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: var(--jg-text, #0f172a);
+    background: var(--jgs-subtle, #f8fafc);
+    border-bottom: 1px solid var(--jgs-border, #e2e8f0);
+    white-space: nowrap;
+}
+
+.jg-sc-compare-table tbody th {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    padding: 8px 10px;
+    text-align: left;
+    font-weight: 600;
+    color: var(--jg-muted, #475569);
+    background: var(--jgs-surface, #ffffff);
+    border-bottom: 1px solid var(--jgs-border, #f1f5f9);
+    white-space: nowrap;
+}
+
+.jg-sc-compare-table tbody td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--jgs-border, #f1f5f9);
+    vertical-align: top;
+    word-break: keep-all;
+}
+
+.jg-sc-compare-table tbody tr:last-child th,
+.jg-sc-compare-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+@container (width < 420px) {
+    .jg-sc-compare-table {
+        font-size: 0.79rem;
+    }
+    .jg-sc-compare-table thead th,
+    .jg-sc-compare-table tbody th,
+    .jg-sc-compare-table tbody td {
+        padding: 7px 8px;
+    }
+}
+
+/* 🍳 레시피 핵심 재료 칩 */
+.jg-sc-know-ingredients {
+    margin-top: 10px;
+    padding: 9px 11px;
+    border: 1px solid var(--jgs-border, #e2e8f0);
+    border-radius: 10px;
+    background: var(--jgs-subtle, #f8fafc);
+}
+
+.jg-sc-know-ing-label {
+    display: block;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--jg-muted, #475569);
+    margin-bottom: 6px;
+}
+
+.jg-sc-know-ing-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.jg-sc-know-ing-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--jgs-border, #e2e8f0);
+    background: var(--jgs-surface, #ffffff);
+    color: var(--jg-text, #1e293b);
+    font-size: 0.78rem;
+    line-height: 1.3;
+}
+
+/* 📖 네이티브 <details> 더 보기 / 접기 */
+.jg-sc-know-more {
+    margin-top: 6px;
+}
+
+.jg-sc-know-more-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--jgs-border, #e2e8f0);
+    background: var(--jgs-subtle, #f8fafc);
+    color: var(--jg-text, #334155);
+    font-size: 0.79rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+
+.jg-sc-know-more-summary::-webkit-details-marker {
+    display: none;
+}
+
+.jg-sc-know-more-summary::after {
+    content: '▾';
+    font-size: 0.75rem;
+    color: var(--jg-muted, #64748b);
+    transition: transform 0.15s ease;
+}
+
+.jg-sc-know-more[open] > .jg-sc-know-more-summary::after {
+    transform: rotate(180deg);
+}
+
+.jg-sc-know-more[open] > .jg-sc-know-bullets,
+.jg-sc-know-more[open] > .jg-sc-know-steps {
+    margin-top: 6px;
+}
+
+/* 🔎 하단 후속 탐색 칩 */
+.jg-sc-know-followups {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--jgs-border, #e2e8f0);
+}
+
+.jg-sc-know-fu-label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--jg-muted, #64748b);
+    margin-bottom: 6px;
+}
+
+.jg-sc-know-fu-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.jg-sc-know-fu-chip {
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 6px 11px;
+    min-block-size: 32px;
+    border-radius: 999px;
+    border: 1px solid var(--jgs-border, #cbd5e1);
+    background: var(--jgs-surface, #ffffff);
+    color: var(--jg-text, #1e293b);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.jg-sc-know-fu-chip:hover {
+    background: var(--jgs-subtle, #f1f5f9);
+    border-color: #94a3b8;
+}
+
+.jg-sc-know-fu-chip:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+/* 📎 출처 · 기준 시점 바 */
+.jg-sc-know-source-bar {
+    margin-top: 10px;
+    font-size: 0.74rem;
+    color: var(--jg-muted, #64748b);
+    line-height: 1.4;
+}
