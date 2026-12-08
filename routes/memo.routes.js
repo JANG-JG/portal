@@ -100,6 +100,8 @@ router.post('/', authenticateToken, (req, res) => {
             console.error('[Memo 등록 실패]:', err.message);
             return res.status(500).json({ success: false, message: '메모 등록 실패' });
         }
+        const { queueSingleDocIndex } = require('../services/knowledge/semanticIndex.service');
+        queueSingleDocIndex('memo', this.lastID, userId);
         res.json({ success: true, id: this.lastID, message: '새 메모가 등록되었습니다.' });
     });
 });
@@ -138,6 +140,8 @@ router.post('/scrap', authenticateToken, (req, res) => {
             console.error('[Scrap 등록 실패]:', err.message);
             return res.status(500).json({ success: false, message: '스크랩 저장 실패' });
         }
+        const { queueSingleDocIndex } = require('../services/knowledge/semanticIndex.service');
+        queueSingleDocIndex('memo', this.lastID, userId);
         res.json({ success: true, id: this.lastID, message: '포털 메모장에 기사가 성공적으로 스크랩되었습니다.' });
     });
 });
@@ -175,6 +179,8 @@ router.put('/:id', authenticateToken, (req, res) => {
         if (this.changes === 0) {
             return res.status(404).json({ success: false, message: '수정할 메모를 찾을 수 없습니다.' });
         }
+        const { queueSingleDocIndex } = require('../services/knowledge/semanticIndex.service');
+        queueSingleDocIndex('memo', memoId, userId);
         res.json({ success: true, message: '메모가 성공적으로 수정되었습니다.' });
     });
 });
@@ -213,6 +219,8 @@ router.delete('/:id', authenticateToken, (req, res) => {
         if (this.changes === 0) {
             return res.status(404).json({ success: false, message: '삭제할 메모를 찾을 수 없습니다.' });
         }
+        const { removeSemanticEmbedding } = require('../services/knowledge/semanticIndex.service');
+        removeSemanticEmbedding('memo', memoId, userId);
         res.json({ success: true, message: '메모가 삭제되었습니다.' });
     });
 });

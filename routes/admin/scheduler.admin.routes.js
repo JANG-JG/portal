@@ -153,6 +153,19 @@ const SCHEDULER_JOBS = [
         }
     },
     {
+        id: 'semantic_index_sync',
+        name: '개인 지식 시맨틱 벡터 색인 동기화',
+        category: '로컬 AI 배치',
+        schedule: '매일 04:20 (자동) / 저장 시 증분',
+        description: '개인 메모·스크랩·가족 위키의 의미 기반 검색(RAG) 벡터 색인을 로컬 CPU 임베딩으로 증분 동기화합니다.',
+        canRunNow: true,
+        runner: async () => {
+            const { syncAllSemanticEmbeddings } = require('../../services/knowledge/semanticIndex.service');
+            const res = await syncAllSemanticEmbeddings({ force: false, maxUpdates: 250 });
+            return res.message || '시맨틱 벡터 색인 동기화 완료';
+        }
+    },
+    {
         id: 'unified_notify_watch',
         name: '가족 통합 알림 워처 (복약·병원·일정·위키)',
         category: '가족 알림',
@@ -184,6 +197,12 @@ router.get('/', async (req, res) => {
             reportStats = await getReportAdminStats();
         } catch (e) {}
 
+        let semanticIndexStats = null;
+        try {
+            const { getSemanticIndexStats } = require('../../services/knowledge/semanticIndex.service');
+            semanticIndexStats = await getSemanticIndexStats();
+        } catch (e) {}
+
         const jobs = SCHEDULER_JOBS.map((job) => {
             const hist = jobRunHistory[job.id] || null;
             return {
@@ -206,6 +225,7 @@ router.get('/', async (req, res) => {
             serverTime: nowKst(),
             webBotInfo,
             reportStats,
+            semanticIndexStats,
             jobs
         });
     } catch (e) {

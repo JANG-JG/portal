@@ -147,6 +147,10 @@ async function saveUserClipRecord(userId, urlHash, {
          FROM user_saved_clips WHERE user_id = ? AND url_hash = ?`,
         [userId, urlHash]
     );
+    if (row && row.id) {
+        const { queueSingleDocIndex } = require('../knowledge/semanticIndex.service');
+        queueSingleDocIndex('clip', row.id, userId);
+    }
     return hydrateClipRow(row);
 }
 
@@ -186,6 +190,9 @@ async function updateClipAiMeta(userId, clipId, { aiSummary = '', aiTags = [], a
         siteName: existing.site_name || ''
     });
 
+    const { queueSingleDocIndex } = require('../knowledge/semanticIndex.service');
+    queueSingleDocIndex('clip', Number(clipId), userId);
+
     return getUserClipById(userId, clipId);
 }
 
@@ -201,6 +208,10 @@ async function removeUserClipRecord(userId, hashUrlFn, { id = null, url = '' } =
 
     const r = await portalRun(`DELETE FROM user_saved_clips WHERE id = ? AND user_id = ?`, [target.id, userId]);
     await deleteClipFtsEntry(`clip:${userId}:${target.url_hash}`);
+    if (r.changes > 0) {
+        const { removeSemanticEmbedding } = require('../knowledge/semanticIndex.service');
+        removeSemanticEmbedding('clip', target.id, userId);
+    }
     return r.changes > 0;
 }
 

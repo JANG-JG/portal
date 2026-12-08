@@ -87,8 +87,9 @@ async function ensureModelSlot(targetModel) {
         };
         const isAlreadyLoaded = loaded.some(name => isMatch(name, targetModel));
         if (!isAlreadyLoaded && loaded.length > 0) {
-            const needsExclusiveSlot = (name) => /gemma4|qwen3|4b|7b|8b/i.test(String(name || ''));
-            const others = loaded.filter(name => !isMatch(name, targetModel));
+            const isEmbedModel = (name) => /embed|bge-m3|paraphrase-multilingual/i.test(String(name || ''));
+            const needsExclusiveSlot = (name) => !isEmbedModel(name) && /gemma4|qwen3|4b|7b|8b/i.test(String(name || ''));
+            const others = loaded.filter(name => !isMatch(name, targetModel) && !isEmbedModel(name));
             if (others.length > 0 && (needsExclusiveSlot(targetModel) || others.some(needsExclusiveSlot))) {
                 for (const other of others) {
                     try {

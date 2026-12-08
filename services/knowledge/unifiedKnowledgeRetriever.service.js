@@ -13,6 +13,7 @@ const { decryptMemoText, decryptCalendarText } = require('../crypto.service');
 const { searchSavedClipsOnly, listUserClipRecords } = require('../search/userClipStore.service');
 const { searchWikiContent } = require('../wikiSummary.service');
 const { searchNewsByKeyword } = require('../newsHeadline.service');
+const { searchSemanticKnowledge } = require('./semanticIndex.service');
 
 const KOREAN_STOPWORDS = new Set([
     '오늘', '어제', '내일', '지난주', '이번주', '최근', '요즘', '그때', '저번에', '예전에',
@@ -290,32 +291,71 @@ async function retrieveUnifiedKnowledge({
     maxTotal = 6,
     maxChars = 1500
 } = {}) {
-    const keywords = extractKeywords(query);
-    if (!keywords.length) {
+    const cleanQuery = String(query || '').trim();
+    const keywords = extractKeywords(cleanQuery);
+    if (!keywords.length && cleanQuery.length < 2) {
         return { items: [], contextText: '', citations: [], keywords: [], strategy: 'fts5_hybrid' };
     }
 
     const access = resolveUserAccess(user);
-    const [clips, wikis, memos, news, calendars] = await Promise.all([
-        withTimeout(searchClipsSource(access.userId, query, keywords, maxPerSource), 2000),
-        withTimeout(searchWikiSource(access.hasWiki, query, keywords, maxPerSource), 2000),
-        withTimeout(searchMemosSource(access.userId, keywords, Math.min(2, maxPerSource)), 1800),
-        withTimeout(searchNewsSource(access.hasNews, keywords, Math.min(2, maxPerSource)), 2000),
-        withTimeout(searchCalendarSource(access.userId, keywords, Math.min(2, maxPerSource)), 1800)
+    const [clips, wikis, memos, news, calendars, semanticHits] = await Promise.all([
+        keywords.length ? withTimeout(searchClipsSource(access.userId, cleanQuery, keywords, maxPerSource), 2000) : Promise.resolve([]),
+        keywords.length ? withTimeout(searchWikiSource(access.hasWiki, cleanQuery, keywords, maxPerSource), 2000) : Promise.resolve([]),
+        keywords.length ? withTimeout(searchMemosSource(access.userId, keywords, Math.min(2, maxPerSource)), 1800) : Promise.resolve([]),
+        keywords.length ? withTimeout(searchNewsSource(access.hasNews, keywords, Math.min(2, maxPerSource)), 2000) : Promise.resolve([]),
+        keywords.length ? withTimeout(searchCalendarSource(access.userId, keywords, Math.min(2, maxPerSource)), 1800) : Promise.resolve([]),
+        withTimeout(searchSemanticKnowledge({
+            user,
+            query: cleanQuery,
+            sourceTypes: access.hasWiki ? ['memo', 'clip', 'wiki'] : ['memo', 'clip'],
+            limit: maxTotal,
+            minScore: 0.42,
+            timeoutMs: 2200
+        }), 2500)
     ]);
 
+    const semanticList = Array.isArray(semanticHits) ? semanticHits : [];
     let candidates = [...clips, ...memos, ...wikis, ...calendars, ...news];
-    let strategy = 'fts5_hybrid';
+    let strategy = semanticList.length > 0 ? 'fts5_plus_embedding' : 'fts5_hybrid';
+
+    if (semanticList.length > 0) {
+        const byKey = new Map();
+        for (const item of candidates) {
+            byKey.set(`${item.sourceType}:${String(item.title || '').toLowerCase()}`, item);
+        }
+        for (const sem of semanticList) {
+            const key = `${sem.sourceType}:${String(sem.title || '').toLowerCase()}`;
+            const semBonus = Math.round((sem.similarity || 0) * 45);
+            const existing = byKey.get(key);
+            if (existing) {
+                existing.score = (existing.score || 0) + semBonus;
+                existing.similarity = sem.similarity;
+            } else {
+                const mapped = {
+                    kind: 'portal',
+                    sourceType: sem.sourceType,
+                    source: sem.source,
+                    title: sem.title,
+                    snippet: sem.snippet || '',
+                    url: sem.url || '/',
+                    score: 26 + semBonus,
+                    similarity: sem.similarity
+                };
+                candidates.push(mapped);
+                byKey.set(key, mapped);
+            }
+        }
+    }
 
     if (semanticRerankerFn && candidates.length > 1) {
         try {
-            const reranked = await semanticRerankerFn(query, candidates);
+            const reranked = await semanticRerankerFn(cleanQuery, candidates);
             if (Array.isArray(reranked) && reranked.length > 0) {
                 candidates = reranked;
                 strategy = 'fts5_plus_embedding';
             }
         } catch (_) {
-            // 리랭커 실패 시 기존 FTS5 점수 유지
+            // 리랭커 실패 시 기존 점수 유지
         }
     }
 

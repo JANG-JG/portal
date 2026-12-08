@@ -429,6 +429,12 @@ function initKnowledgeBatchScheduler() {
     batchSchedulerStarted = true;
 
     const tzOpt = { timezone: 'Asia/Seoul' };
+    // 매일 새벽 04:20 KST: 개인 지식(메모·스크랩·위키) 시맨틱 벡터 증분 동기화
+    cron.schedule('20 4 * * *', () => {
+        const { syncAllSemanticEmbeddings } = require('./semanticIndex.service');
+        syncAllSemanticEmbeddings({ force: false, maxUpdates: 250 })
+            .catch((e) => console.warn('⚠️ [Cron:SemanticIndexSync]', e.message));
+    }, tzOpt);
     cron.schedule('40 4 * * *', () => {
         runNightlyClipEnrichment(10).catch((e) => console.warn('⚠️ [Cron:NightlyClipEnrich]', e.message));
     }, tzOpt);
@@ -446,7 +452,7 @@ function initKnowledgeBatchScheduler() {
         deliverTelegramReports('weekly').catch((e) => console.warn('⚠️ [Cron:WeeklyTgPush]', e.message));
     }, tzOpt);
 
-    console.log('✅ 로컬 AI 지식 배치 스케줄러 가동 완료 (04:40 태그보강 / 05:10 데일리 / 일 22:30 주간 / 07:30·월 08:00 배달)');
+    console.log('✅ 로컬 AI 지식 배치 스케줄러 가동 완료 (04:20 시맨틱색인 / 04:40 태그보강 / 05:10 데일리 / 일 22:30 주간 / 07:30·월 08:00 배달)');
 }
 
 module.exports = {

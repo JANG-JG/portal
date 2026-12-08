@@ -13,6 +13,7 @@ const kindergartenService = require('../kindergarten.service');
 const { isChosungOnly, matchesQuery } = require('./chosung.util');
 const { searchClipsAndBotDocs } = require('./webBotStore.service');
 const meiliClient = require('./meiliClient.service');
+const { searchSemanticKnowledge } = require('../knowledge/semanticIndex.service');
 
 const SITE_SHORTCUTS = [
     { id: 'home', title: 'JG 포털 홈', desc: '통합 대시보드 및 데일리 브리핑', url: '/', icon: '🏠', keywords: '포털 홈 메인 대시보드 브리핑' },
@@ -370,15 +371,26 @@ async function searchAllInternal(rawQuery, user) {
     const cleanChosung = rawQuery.replace(/\s+/g, '').toLowerCase();
 
     const meiliPromise = !isChosung ? meiliClient.searchMeiliUnified(rawQuery, perm).catch(() => null) : Promise.resolve(null);
+    const semanticPromise = !isChosung && String(rawQuery || '').trim().length >= 2
+        ? searchSemanticKnowledge({
+            user,
+            query: rawQuery,
+            sourceTypes: perm.hasWiki ? ['memo', 'clip', 'wiki'] : ['memo', 'clip'],
+            limit: 6,
+            minScore: 0.45,
+            timeoutMs: 1800
+        }).catch(() => [])
+        : Promise.resolve([]);
 
-    const [memos, calendar, album, hospitals, medications, assets, meiliHits] = await Promise.all([
+    const [memos, calendar, album, hospitals, medications, assets, meiliHits, semanticHits] = await Promise.all([
         searchMemos(perm.userId, rawQuery, isChosung, cleanChosung),
         searchCalendar(perm.userId, rawQuery, isChosung, cleanChosung),
         searchAlbum(perm.hasAlbum, rawQuery, isChosung, cleanChosung),
         searchHospitals(perm.hasBlood, perm.userId, perm.isAdmin, rawQuery, isChosung, cleanChosung),
         searchMedications(perm.hasBlood, perm.userId, perm.isAdmin, rawQuery, isChosung, cleanChosung),
         searchAssets(perm.isAdmin, rawQuery, isChosung, cleanChosung),
-        meiliPromise
+        meiliPromise,
+        semanticPromise
     ]);
 
     let news = meiliHits?.news || [];
@@ -402,6 +414,14 @@ async function searchAllInternal(rawQuery, user) {
         botDocs = fbClipAndBot?.botDocs || [];
     }
 
+    const { mergeSemanticIntoInternalResults } = require('../knowledge/semanticEmbeddingClient.service');
+    const semanticAdded = mergeSemanticIntoInternalResults(semanticHits, {
+        memos,
+        savedClips,
+        wiki,
+        hasWiki: perm.hasWiki
+    });
+
     const shortcuts = searchShortcuts(perm, rawQuery, isChosung, cleanChosung);
     const kindergarten = searchKindergarten(perm.isAdmin, rawQuery, isChosung, cleanChosung);
 
@@ -411,7 +431,8 @@ async function searchAllInternal(rawQuery, user) {
 
     return {
         isChosung,
-        searchEngine: meiliHits ? 'meilisearch' : 'sqlite',
+        searchEngine: semanticAdded > 0 ? `${meiliHits ? 'meilisearch' : 'sqlite'}+semantic` : (meiliHits ? 'meilisearch' : 'sqlite'),
+        semanticMatches: semanticAdded,
         total,
         permissions: {
             isAdmin: perm.isAdmin,
