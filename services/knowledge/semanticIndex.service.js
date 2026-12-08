@@ -415,7 +415,7 @@ async function searchSemanticKnowledge({
     query,
     sourceTypes = ['memo', 'clip', 'wiki'],
     limit = 6,
-    minScore = 0.42,
+    minScore = 0.25,
     timeoutMs = 2500
 } = {}) {
     const cleanQuery = String(query || '').trim();

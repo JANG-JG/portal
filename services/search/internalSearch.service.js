@@ -377,7 +377,7 @@ async function searchAllInternal(rawQuery, user) {
             query: rawQuery,
             sourceTypes: perm.hasWiki ? ['memo', 'clip', 'wiki'] : ['memo', 'clip'],
             limit: 6,
-            minScore: 0.45,
+            minScore: 0.27,
             timeoutMs: 1800
         }).catch(() => [])
         : Promise.resolve([]);

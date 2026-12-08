@@ -309,7 +309,7 @@ async function retrieveUnifiedKnowledge({
             query: cleanQuery,
             sourceTypes: access.hasWiki ? ['memo', 'clip', 'wiki'] : ['memo', 'clip'],
             limit: maxTotal,
-            minScore: 0.42,
+            minScore: 0.24,
             timeoutMs: 2200
         }), 2500)
     ]);
