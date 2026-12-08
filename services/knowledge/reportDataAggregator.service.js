@@ -5,7 +5,7 @@
  * - [규칙 2] 100% 한국어 | [규칙 3] 500줄 이하 모듈화
  */
 
-const { db } = require('../db');
+const { db, portalDb } = require('../db');
 const { isServiceAllowed } = require('../moduleRegistry.service');
 const { ADMIN_USERS } = require('../../config/constants');
 const {
@@ -17,6 +17,7 @@ const {
 const { getTopNewsIssues } = require('../newsHeadline.service');
 const { getWikiSummary } = require('../wikiSummary.service');
 const { listRecentUserClips, ensureUserClipSchema } = require('../search/userClipStore.service');
+const { outingDb } = require('../outing/outingDb.service');
 
 function isAdmin(user) {
     if (!user) return false;
@@ -49,43 +50,166 @@ function getKstDateInfo() {
     };
 }
 
+function dbGetAsync(conn, sql, params = []) {
+    return new Promise((resolve) => {
+        conn.get(sql, params, (err, row) => resolve(err ? null : (row || null)));
+    });
+}
+
+function dbAllAsync(conn, sql, params = []) {
+    return new Promise((resolve) => {
+        conn.all(sql, params, (err, rows) => resolve(err || !Array.isArray(rows) ? [] : rows));
+    });
+}
+
 /**
- * 최근 7일 혈압 평균 및 복약 일수 집계 (권한자 본인 전용)
+ * 최근 7일 혈압 평균, 복약 일수(레거시+신규 병합), 예정 병원, 아이 열 기록 집계 (권한자 본인 전용)
  */
-async function fetchWeeklyBloodStats(user) {
+async function fetchWeeklyBloodStats(user, todayKst, endDateKst) {
     if (!user || (!isAdmin(user) && !isServiceAllowed(user, 'blood'))) return null;
     const userId = user.username || 'admin';
-    return new Promise((resolve) => {
-        db.get(
+    const admin = isAdmin(user);
+    const scopeSql = admin ? `(user_id = 'admin' OR user_id = ? OR user_id IS NULL)` : `user_id = ?`;
+
+    const [bpRow, medLogRows, legacyMedRows, hospitalRows, feverRows] = await Promise.all([
+        dbGetAsync(
+            db,
             `SELECT COUNT(*) AS cnt,
                     ROUND(AVG(systolic), 1) AS avg_sys,
                     ROUND(AVG(diastolic), 1) AS avg_dia,
                     ROUND(AVG(pulse), 1) AS avg_pulse
              FROM records
-             WHERE user_id = ? AND systolic IS NOT NULL
+             WHERE ${scopeSql} AND systolic IS NOT NULL
                AND measured_at >= datetime('now', 'localtime', '-7 days')`,
-            [userId],
-            (err, bpRow) => {
-                if (err) return resolve(null);
-                db.get(
-                    `SELECT COUNT(DISTINCT substr(log_date, 1, 10)) AS med_days
-                     FROM health_medication_logs
-                     WHERE user_id = ? AND status = 'taken'
-                       AND log_date >= date('now', 'localtime', '-7 days')`,
-                    [userId],
-                    (mErr, mRow) => {
-                        resolve({
-                            measureCount: Number(bpRow?.cnt || 0),
-                            avgSys: bpRow?.avg_sys || null,
-                            avgDia: bpRow?.avg_dia || null,
-                            avgPulse: bpRow?.avg_pulse || null,
-                            medDays: mErr ? 0 : Number(mRow?.med_days || 0)
-                        });
-                    }
-                );
-            }
-        );
-    });
+            [userId]
+        ),
+        dbAllAsync(
+            db,
+            `SELECT DISTINCT substr(log_date, 1, 10) AS d
+             FROM health_medication_logs
+             WHERE ${scopeSql} AND status = 'taken'
+               AND substr(log_date, 1, 10) >= date('now', 'localtime', '-6 days')`,
+            [userId]
+        ),
+        dbAllAsync(
+            db,
+            `SELECT DISTINCT substr(measured_at, 1, 10) AS d
+             FROM records
+             WHERE ${scopeSql} AND medication_time IS NOT NULL AND TRIM(medication_time) != ''
+               AND substr(measured_at, 1, 10) >= date('now', 'localtime', '-6 days')`,
+            [userId]
+        ),
+        dbAllAsync(
+            db,
+            `SELECT next_visit_date, hospital_name, department, target_label
+             FROM hospital_visits
+             WHERE (${scopeSql} OR share_with_family = 1)
+               AND next_visit_date IS NOT NULL
+               AND next_visit_date >= ? AND next_visit_date <= ?
+             ORDER BY next_visit_date ASC
+             LIMIT 5`,
+            [userId, todayKst, endDateKst]
+        ),
+        dbAllAsync(
+            db,
+            `SELECT child_label, COUNT(*) AS cnt, MAX(fever_temp) AS max_temp
+             FROM health_fever_logs
+             WHERE substr(taken_at, 1, 10) >= date('now', 'localtime', '-6 days')
+             GROUP BY child_label
+             LIMIT 4`
+        )
+    ]);
+
+    const medDateSet = new Set();
+    medLogRows.forEach((r) => { if (r && r.d) medDateSet.add(r.d); });
+    legacyMedRows.forEach((r) => { if (r && r.d) medDateSet.add(r.d); });
+
+    return {
+        measureCount: Number(bpRow?.cnt || 0),
+        avgSys: bpRow?.avg_sys || null,
+        avgDia: bpRow?.avg_dia || null,
+        avgPulse: bpRow?.avg_pulse || null,
+        medDays: Math.min(7, medDateSet.size),
+        upcomingHospitals: hospitalRows.map((h) => ({
+            date: h.next_visit_date,
+            name: h.hospital_name || '병원',
+            department: h.department || '',
+            target: h.target_label || ''
+        })),
+        childFevers: feverRows.map((f) => ({
+            childLabel: f.child_label || '아이',
+            count: Number(f.cnt || 0),
+            maxTemp: f.max_temp ? Number(f.max_temp) : null
+        }))
+    };
+}
+
+/**
+ * 최근 7일 사용자 메모 조회 (user_id 격리)
+ */
+async function fetchWeeklyMemos(user) {
+    const userId = user?.username || 'admin';
+    const scopeSql = isAdmin(user) ? `(user_id = ? OR user_id = 'admin')` : `user_id = ?`;
+    const rows = await dbAllAsync(
+        portalDb,
+        `SELECT title, content, category, substr(updated_at, 1, 10) AS updated_date
+         FROM user_memos
+         WHERE ${scopeSql}
+           AND updated_at >= datetime('now', 'localtime', '-7 days')
+         ORDER BY is_pinned DESC, updated_at DESC
+         LIMIT 6`,
+        [userId]
+    );
+    return rows.map((r) => ({
+        title: String(r.title || '').trim(),
+        content: String(r.content || '').replace(/\s+/g, ' ').trim().slice(0, 90),
+        category: r.category || '메모',
+        updatedDate: r.updated_date || ''
+    }));
+}
+
+/**
+ * 최근 7일 가족 나들이 방문 기록 + 향후 7일 예정 여행 조회 (공용 가족 데이터)
+ */
+async function fetchWeeklyOutings(pastStartDate, todayKst, endDate) {
+    if (!outingDb) return { visits: [], trips: [] };
+    const [visits, trips] = await Promise.all([
+        dbAllAsync(
+            outingDb,
+            `SELECT v.visited_date, v.rating, v.comment, p.name AS place_name, p.region
+             FROM outing_visits v
+             LEFT JOIN outing_places p ON p.id = v.place_id
+             WHERE v.visited_date >= ? AND v.visited_date <= ?
+             ORDER BY v.visited_date DESC
+             LIMIT 5`,
+            [pastStartDate, todayKst]
+        ),
+        dbAllAsync(
+            outingDb,
+            `SELECT title, trip_type, start_date, end_date, region, status
+             FROM outing_trips
+             WHERE end_date >= ? AND start_date <= ?
+             ORDER BY start_date ASC
+             LIMIT 4`,
+            [todayKst, endDate]
+        )
+    ]);
+    return {
+        visits: visits.map((v) => ({
+            date: v.visited_date || '',
+            place: v.place_name || '나들이',
+            region: v.region || '',
+            rating: Number(v.rating || 0),
+            comment: String(v.comment || '').trim().slice(0, 70)
+        })),
+        trips: trips.map((t) => ({
+            title: t.title || '가족 여행',
+            tripType: t.trip_type || '당일치기',
+            startDate: t.start_date || '',
+            endDate: t.end_date || '',
+            region: t.region || ''
+        }))
+    };
 }
 
 /**
@@ -113,6 +237,18 @@ async function listActivePortalUsers() {
     });
 }
 
+function mergeCalendarEvents(personalCal, familyCal) {
+    const merged = [
+        ...((personalCal && Array.isArray(personalCal.events)) ? personalCal.events : []),
+        ...((familyCal && Array.isArray(familyCal.events)) ? familyCal.events : [])
+    ].map((ev) => ({
+        event_date: ev.date || ev.event_date || '',
+        event_time: ev.time || ev.event_time || '',
+        title: ev.title || '일정'
+    })).sort((a, b) => `${a.event_date} ${a.event_time}`.localeCompare(`${b.event_date} ${b.event_time}`));
+    return merged;
+}
+
 /**
  * 사용자별 데일리/주간 리포트 원천 데이터 집계
  */
@@ -124,6 +260,8 @@ async function aggregateUserReportData(user, reportType = 'daily') {
     const dateInfo = getKstDateInfo();
 
     const startDate = dateInfo.todayKst;
+    const pastStartDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
+    const yesterdayDate = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
     const endDateObj = new Date(Date.now() + (isWeekly ? 7 : 2) * 24 * 60 * 60 * 1000);
     const endDate = endDateObj.toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
 
@@ -132,29 +270,28 @@ async function aggregateUserReportData(user, reportType = 'daily') {
         newsIssues,
         personalCal,
         familyCal,
+        pastPersonalCal,
+        pastFamilyCal,
         bloodToday,
         bloodWeekly,
         assetSummary,
-        wikiSummary
+        wikiSummary,
+        memos,
+        outings
     ] = await Promise.all([
-        listRecentUserClips(userId, lookbackMs, isWeekly ? 12 : 6).catch(() => []),
-        Promise.resolve().then(() => getTopNewsIssues(isWeekly ? 8 : 5)).catch(() => []),
+        listRecentUserClips(userId, lookbackMs, isWeekly ? 10 : 6).catch(() => []),
+        Promise.resolve().then(() => getTopNewsIssues(isWeekly ? 6 : 5)).catch(() => []),
         fetchPersonalCalendar(user, startDate, endDate).catch(() => null),
         fetchFamilyCalendar(startDate, endDate).catch(() => null),
+        isWeekly ? fetchPersonalCalendar(user, pastStartDate, yesterdayDate).catch(() => null) : Promise.resolve(null),
+        isWeekly ? fetchFamilyCalendar(pastStartDate, yesterdayDate).catch(() => null) : Promise.resolve(null),
         fetchBloodSummary(user).catch(() => null),
-        isWeekly ? fetchWeeklyBloodStats(user).catch(() => null) : Promise.resolve(null),
+        isWeekly ? fetchWeeklyBloodStats(user, startDate, endDate).catch(() => null) : Promise.resolve(null),
         isWeekly ? fetchAssetSummary(user).catch(() => null) : Promise.resolve(null),
-        isWeekly ? Promise.resolve().then(() => getWikiSummary()).catch(() => null) : Promise.resolve(null)
+        isWeekly ? Promise.resolve().then(() => getWikiSummary()).catch(() => null) : Promise.resolve(null),
+        isWeekly ? fetchWeeklyMemos(user).catch(() => []) : Promise.resolve([]),
+        isWeekly ? fetchWeeklyOutings(pastStartDate, startDate, endDate).catch(() => ({ visits: [], trips: [] })) : Promise.resolve({ visits: [], trips: [] })
     ]);
-
-    const mergedEvents = [
-        ...((personalCal && Array.isArray(personalCal.events)) ? personalCal.events : []),
-        ...((familyCal && Array.isArray(familyCal.events)) ? familyCal.events : [])
-    ].map((ev) => ({
-        event_date: ev.date || ev.event_date || '',
-        event_time: ev.time || ev.event_time || '',
-        title: ev.title || '일정'
-    })).sort((a, b) => `${a.event_date} ${a.event_time}`.localeCompare(`${b.event_date} ${b.event_time}`));
 
     return {
         user: {
@@ -167,11 +304,14 @@ async function aggregateUserReportData(user, reportType = 'daily') {
         dateInfo,
         clips: Array.isArray(clips) ? clips : [],
         news: Array.isArray(newsIssues) ? newsIssues : [],
-        calendar: { events: mergedEvents },
+        calendar: { events: mergeCalendarEvents(personalCal, familyCal) },
+        pastCalendar: { events: isWeekly ? mergeCalendarEvents(pastPersonalCal, pastFamilyCal) : [] },
         bloodToday: bloodToday || null,
         bloodWeekly: bloodWeekly || null,
         assetSummary: assetSummary || null,
-        wikiSummary: wikiSummary || null
+        wikiSummary: wikiSummary || null,
+        memos: Array.isArray(memos) ? memos : [],
+        outings: outings || { visits: [], trips: [] }
     };
 }
 

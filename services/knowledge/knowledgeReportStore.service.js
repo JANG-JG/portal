@@ -246,6 +246,49 @@ async function saveUserReportPrefs(userId, patch = {}) {
     return { userId, ...next };
 }
 
+async function getReportAdminStats() {
+    await ensureReportSchema();
+    const [totals, recent7d, latest] = await Promise.all([
+        allSql(
+            `SELECT report_type, COUNT(*) AS cnt, ROUND(AVG(elapsed_ms)) AS avg_ms
+             FROM ai_scheduled_reports
+             GROUP BY report_type`
+        ),
+        allSql(
+            `SELECT report_type, status, COUNT(*) AS cnt
+             FROM ai_scheduled_reports
+             WHERE created_at >= datetime('now', 'localtime', '-7 days')
+             GROUP BY report_type, status`
+        ),
+        allSql(
+            `SELECT report_type, MAX(created_at) AS last_created_at
+             FROM ai_scheduled_reports
+             GROUP BY report_type`
+        )
+    ]);
+
+    const byType = { daily: { total: 0, avgMs: 0, lastCreatedAt: null }, weekly: { total: 0, avgMs: 0, lastCreatedAt: null } };
+    totals.forEach((r) => {
+        if (byType[r.report_type]) {
+            byType[r.report_type].total = Number(r.cnt || 0);
+            byType[r.report_type].avgMs = Number(r.avg_ms || 0);
+        }
+    });
+    latest.forEach((r) => {
+        if (byType[r.report_type]) byType[r.report_type].lastCreatedAt = r.last_created_at || null;
+    });
+
+    const recentSummary = { ready: 0, fallbackE2b: 0, fallbackRule: 0 };
+    recent7d.forEach((r) => {
+        const cnt = Number(r.cnt || 0);
+        if (r.status === 'ready') recentSummary.ready += cnt;
+        else if (r.status === 'fallback_e2b') recentSummary.fallbackE2b += cnt;
+        else recentSummary.fallbackRule += cnt;
+    });
+
+    return { byType, recent7d: recentSummary };
+}
+
 module.exports = {
     ensureReportSchema,
     saveScheduledReport,
@@ -254,5 +297,6 @@ module.exports = {
     listUserReports,
     markReportNotified,
     getUserReportPrefs,
-    saveUserReportPrefs
+    saveUserReportPrefs,
+    getReportAdminStats
 };

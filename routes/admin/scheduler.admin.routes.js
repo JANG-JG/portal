@@ -141,10 +141,10 @@ const SCHEDULER_JOBS = [
     },
     {
         id: 'weekly_e4b_report',
-        name: '새벽 E4B 주간 종합 지식 리포트 생성',
+        name: '주간 가족 종합 리포트 생성 (E4B)',
         category: '로컬 AI 배치',
-        schedule: '매주 월 05:30 생성 / 08:00 텔레그램',
-        description: '한 주간의 뉴스·스크랩·위키·건강·자산 변화를 Gemma 4 E4B로 종합해 주간 리포트를 생성합니다.',
+        schedule: '매주 일 22:30 생성 / 월 08:00 텔레그램',
+        description: '한 주간의 건강·복약·자산·나들이·일정·메모·스크랩·위키를 Gemma 4 E4B로 종합해 주간 리포트와 다음 주 체크리스트를 생성합니다.',
         canRunNow: true,
         runner: async () => {
             const { runBatchReportGeneration } = require('../../services/knowledge/e4bReportGenerator.service');
@@ -178,6 +178,12 @@ router.get('/', async (req, res) => {
             }
         } catch (e) {}
 
+        let reportStats = null;
+        try {
+            const { getReportAdminStats } = require('../../services/knowledge/knowledgeReportStore.service');
+            reportStats = await getReportAdminStats();
+        } catch (e) {}
+
         const jobs = SCHEDULER_JOBS.map((job) => {
             const hist = jobRunHistory[job.id] || null;
             return {
@@ -199,6 +205,7 @@ router.get('/', async (req, res) => {
             success: true,
             serverTime: nowKst(),
             webBotInfo,
+            reportStats,
             jobs
         });
     } catch (e) {
