@@ -82,6 +82,7 @@
                 <button type="button" class="jg-tab-btn active" data-tab="all">통합검색 <span class="jg-tab-count" id="tabCntAll">0</span></button>
                 <button type="button" class="jg-tab-btn" data-tab="web">웹문서 <span class="jg-tab-count" id="tabCntWeb">0</span></button>
                 <button type="button" class="jg-tab-btn" data-tab="blog">블로그·카페 <span class="jg-tab-count" id="tabCntBlog">0</span></button>
+                <button type="button" class="jg-tab-btn" id="tabBtnSns" data-tab="sns">SNS·반응 <span class="jg-tab-count" id="tabCntSns">0</span></button>
                 <button type="button" class="jg-tab-btn" data-tab="image">이미지 <span class="jg-tab-count" id="tabCntImage">0</span></button>
                 <button type="button" class="jg-tab-btn" data-tab="local">맛집·지역 <span class="jg-tab-count" id="tabCntLocal">0</span></button>
                 <button type="button" class="jg-tab-btn" data-tab="encyc">백과·지식 <span class="jg-tab-count" id="tabCntEncyc">0</span></button>
@@ -141,7 +142,13 @@
             <div id="jgRelatedTopMount" class="jg-related-top-mount" style="display:none;" aria-label="연관 검색어"></div>
             <div class="jg-results-toolbar">
                 <div id="jgSearchStatusLine" class="jg-search-status-line"></div>
-                <button type="button" id="jgAiSummaryBtn" class="jg-ai-summary-btn">✨ AI 한눈에 요약</button>
+                <div class="jg-toolbar-actions">
+                    <div id="jgSortBar" class="jg-sort-toggle" role="group" aria-label="정렬 기준">
+                        <button type="button" class="jg-sort-btn active" data-sort="relevance" aria-pressed="true">정확도순</button>
+                        <button type="button" class="jg-sort-btn" data-sort="date" aria-pressed="false">최신순</button>
+                    </div>
+                    <button type="button" id="jgAiSummaryBtn" class="jg-ai-summary-btn">✨ AI 한눈에 요약</button>
+                </div>
             </div>
             <div id="jgAiSummaryMount" style="display:none;"></div>
             <div id="jgSearchLoading" class="jg-loading-box" style="display:none;">

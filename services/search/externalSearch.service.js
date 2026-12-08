@@ -38,6 +38,11 @@ const {
 const { enrichSearchItemsWithMeta } = require('./webBotScheduler.service');
 const { enqueueSearchAutoLearn } = require('./webBotTopics.service');
 const { promoteOfficialSite } = require('./officialSiteRanker.service');
+const {
+    rankMergedDocuments,
+    attachSnsAndScore,
+    detectSnsSource
+} = require('./searchRanker.service');
 
 const TAB_PAGE_SIZE = 15;
 const MAX_NAVER_PAGE = 67;
@@ -257,15 +262,61 @@ async function fetchGoogleSearch(rawQuery, num = 6, page = 1) {
     }
 }
 
-async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1) {
+async function fetchSnsOnDemand(q, page, sort, { naverActive, daumActive }) {
+    const daumPage = Math.min(50, page);
+    const snsSiteQuery = `${q} (site:youtube.com OR site:instagram.com OR site:x.com OR site:threads.net OR site:reddit.com)`;
+    const communitySiteQuery = `${q} (site:clien.net OR site:ppomppu.co.kr OR site:fmkorea.com OR site:ruliweb.com OR site:theqoo.net OR site:dcinside.com)`;
+
+    const [daumSns, daumComm, naverSns] = await Promise.all([
+        daumActive && page <= 50
+            ? fetchDaumEndpoint('web', snsSiteQuery, 10, daumPage)
+            : Promise.resolve(emptyDaumBucket(10, daumPage)),
+        daumActive && page <= 50
+            ? fetchDaumEndpoint('web', communitySiteQuery, 8, daumPage)
+            : Promise.resolve(emptyDaumBucket(8, daumPage)),
+        naverActive && isSubApiEnabled('webkr')
+            ? fetchNaverEndpoint('webkr', `${q} 유튜브 OR 인스타 OR 레딧 OR 커뮤니티`, 10, page)
+            : Promise.resolve(emptyNaverBucket(10, page))
+    ]);
+
+    const onlySns = (items) => (items || []).filter((it) => it && it.link && Boolean(detectSnsSource(it.link)));
+    const daumCombined = [...onlySns(daumSns.items), ...onlySns(daumComm.items)];
+    const naverFiltered = onlySns(naverSns.items);
+    const ranked = rankMergedDocuments(q, daumCombined, naverFiltered, {
+        maxCount: TAB_PAGE_SIZE,
+        sort,
+        hostCap: 4
+    });
+
+    await enrichSearchItemsWithMeta(ranked, { quickFetchMax: 3, quickBudgetMs: 650 });
+    await incrementUsage('snsTab', false);
+
+    const total = Math.max(ranked.length, (daumSns.meta.total || 0) + (daumComm.meta.total || 0));
+    const totalPages = Math.max(daumSns.meta.totalPages || 0, daumComm.meta.totalPages || 0, ranked.length > 0 ? page : 0);
+    return {
+        items: ranked,
+        enabled: true,
+        meta: {
+            total,
+            page,
+            display: TAB_PAGE_SIZE,
+            totalPages: Math.min(20, totalPages),
+            hasMore: Boolean((daumSns.meta.hasMore || daumComm.meta.hasMore) && ranked.length >= 6 && page < 20)
+        }
+    };
+}
+
+async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1, rawSort = 'relevance') {
     await ensureExternalSchema();
     const q = (rawQuery || '').trim();
-    if (!q) return { wikipedia: null, naver: {}, images: { items: [] }, google: { items: [] } };
+    if (!q) return { wikipedia: null, naver: {}, images: { items: [] }, google: { items: [] }, sns: { items: [], meta: { total: 0, page: 1, display: TAB_PAGE_SIZE, totalPages: 0, hasMore: false } } };
 
     const mode = rawMode === 'webBlog' ? 'web' : (rawMode === 'news' ? 'wikiNews' : rawMode);
+    const sort = rawSort === 'date' ? 'date' : 'relevance';
     const page = Math.max(1, Math.min(MAX_NAVER_PAGE, parseInt(rawPage, 10) || 1));
     const daumPage = Math.min(50, page);
     const engineToggles = getEngineToggles();
+    const snsTabEnabled = engineToggles.snsTab !== false;
     const naverSubApis = getNaverSubApis();
     const naverActive = engineToggles.naver && isNaverConfigured();
     const daumActive = engineToggles.daumSearch !== false && isDaumConfigured();
@@ -280,20 +331,20 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1) {
     const tasks = {
         wikipedia: ((mode === 'all' || mode === 'encyc') && page === 1) ? fetchWikipediaSummary(q) : Promise.resolve(null),
         naverWeb: naverActive && isSubApiEnabled('webkr') && (mode === 'all' || mode === 'web')
-            ? fetchNaverEndpoint('webkr', q, mode === 'web' ? TAB_PAGE_SIZE : 5, mode === 'web' ? page : 1)
-            : Promise.resolve(emptyNaverBucket(mode === 'web' ? TAB_PAGE_SIZE : 5, mode === 'web' ? page : 1)),
+            ? fetchNaverEndpoint('webkr', q, mode === 'web' ? TAB_PAGE_SIZE : 8, mode === 'web' ? page : 1)
+            : Promise.resolve(emptyNaverBucket(mode === 'web' ? TAB_PAGE_SIZE : 8, mode === 'web' ? page : 1)),
         daumWeb: daumActive && (mode === 'all' || mode === 'web') && page <= 50
-            ? fetchDaumEndpoint('web', q, mode === 'web' ? 10 : 5, mode === 'web' ? daumPage : 1)
-            : Promise.resolve(emptyDaumBucket(mode === 'web' ? 10 : 5, mode === 'web' ? daumPage : 1)),
+            ? fetchDaumEndpoint('web', q, mode === 'web' ? 12 : 8, mode === 'web' ? daumPage : 1)
+            : Promise.resolve(emptyDaumBucket(mode === 'web' ? 12 : 8, mode === 'web' ? daumPage : 1)),
         naverBlog: naverActive && isSubApiEnabled('blog') && (mode === 'all' || mode === 'blog')
-            ? fetchNaverEndpoint('blog', q, mode === 'blog' ? TAB_PAGE_SIZE : 5, mode === 'blog' ? page : 1)
-            : Promise.resolve(emptyNaverBucket(mode === 'blog' ? TAB_PAGE_SIZE : 5, mode === 'blog' ? page : 1)),
+            ? fetchNaverEndpoint('blog', q, mode === 'blog' ? TAB_PAGE_SIZE : 6, mode === 'blog' ? page : 1)
+            : Promise.resolve(emptyNaverBucket(mode === 'blog' ? TAB_PAGE_SIZE : 6, mode === 'blog' ? page : 1)),
         daumBlog: daumActive && (mode === 'all' || mode === 'blog') && page <= 50
-            ? fetchDaumEndpoint('blog', q, mode === 'blog' ? 10 : 4, mode === 'blog' ? daumPage : 1)
-            : Promise.resolve(emptyDaumBucket(mode === 'blog' ? 10 : 4, mode === 'blog' ? daumPage : 1)),
+            ? fetchDaumEndpoint('blog', q, mode === 'blog' ? 10 : 5, mode === 'blog' ? daumPage : 1)
+            : Promise.resolve(emptyDaumBucket(mode === 'blog' ? 10 : 5, mode === 'blog' ? daumPage : 1)),
         daumCafe: daumActive && (mode === 'all' || mode === 'blog') && page <= 50
-            ? fetchDaumEndpoint('cafe', q, mode === 'blog' ? 8 : 3, mode === 'blog' ? daumPage : 1)
-            : Promise.resolve(emptyDaumBucket(mode === 'blog' ? 8 : 3, mode === 'blog' ? daumPage : 1)),
+            ? fetchDaumEndpoint('cafe', q, mode === 'blog' ? 8 : 4, mode === 'blog' ? daumPage : 1)
+            : Promise.resolve(emptyDaumBucket(mode === 'blog' ? 8 : 4, mode === 'blog' ? daumPage : 1)),
         daumImage: daumActive && (mode === 'all' || mode === 'image') && page <= 50
             ? fetchDaumEndpoint('image', q, mode === 'image' ? 24 : 8, mode === 'image' ? daumPage : 1)
             : Promise.resolve(emptyDaumBucket(mode === 'image' ? 24 : 8, mode === 'image' ? daumPage : 1)),
@@ -301,14 +352,21 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1) {
             ? fetchNaverEndpoint('encyc', q, mode === 'encyc' ? TAB_PAGE_SIZE : 3, mode === 'encyc' ? page : 1)
             : Promise.resolve(emptyNaverBucket(mode === 'encyc' ? TAB_PAGE_SIZE : 3, mode === 'encyc' ? page : 1)),
         naverNews: naverActive && isSubApiEnabled('news') && (mode === 'all' || mode === 'wikiNews')
-            ? fetchNaverEndpoint('news', q, mode === 'wikiNews' ? TAB_PAGE_SIZE : 5, mode === 'wikiNews' ? page : 1)
-            : Promise.resolve(emptyNaverBucket(mode === 'wikiNews' ? TAB_PAGE_SIZE : 5, mode === 'wikiNews' ? page : 1)),
+            ? fetchNaverEndpoint('news', q, mode === 'wikiNews' ? TAB_PAGE_SIZE : 6, mode === 'wikiNews' ? page : 1)
+            : Promise.resolve(emptyNaverBucket(mode === 'wikiNews' ? TAB_PAGE_SIZE : 6, mode === 'wikiNews' ? page : 1)),
         naverLocal: naverActive && isSubApiEnabled('local') && (mode === 'all' || mode === 'local')
             ? fetchNaverEndpoint('local', q, mode === 'local' ? TAB_PAGE_SIZE : 4, mode === 'local' ? page : 1)
             : Promise.resolve(emptyNaverBucket(mode === 'local' ? TAB_PAGE_SIZE : 4, mode === 'local' ? page : 1)),
         google: shouldCallGoogle
             ? fetchGoogleSearch(q, mode === 'google' ? 10 : 5, mode === 'google' ? page : 1)
             : Promise.resolve({ items: [], skipped: true }),
+        sns: (mode === 'sns' && snsTabEnabled)
+            ? fetchSnsOnDemand(q, page, sort, { naverActive, daumActive })
+            : Promise.resolve({
+                items: [],
+                enabled: snsTabEnabled,
+                meta: { total: 0, page: 1, display: TAB_PAGE_SIZE, totalPages: 0, hasMore: false }
+            }),
         extras: Promise.all(extraSubApis.map(async (sub) => {
             const subBucket = await fetchNaverEndpoint(sub.code, q, mode === 'all' ? 5 : TAB_PAGE_SIZE, mode === 'all' ? 1 : page);
             return {
@@ -333,6 +391,7 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1) {
         naverNews,
         naverLocal,
         google,
+        sns,
         naverExtras
     ] = await Promise.all([
         tasks.wikipedia,
@@ -346,20 +405,32 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1) {
         tasks.naverNews,
         tasks.naverLocal,
         tasks.google,
+        tasks.sns,
         tasks.extras
     ]);
 
-    const webDisplayLimit = mode === 'web' ? TAB_PAGE_SIZE : 5;
-    const rawMergedWeb = mergeDedupedDocuments(naverWeb.items, daumWeb.items, mode === 'web' ? TAB_PAGE_SIZE : 10);
-    const rankedWeb = page === 1
+    const webDisplayLimit = mode === 'web' ? TAB_PAGE_SIZE : 8;
+    const rawMergedWeb = rankMergedDocuments(q, naverWeb.items, daumWeb.items, {
+        maxCount: mode === 'web' ? TAB_PAGE_SIZE : 12,
+        sort
+    });
+    const rankedWeb = page === 1 && sort !== 'date'
         ? promoteOfficialSite(q, rawMergedWeb, { primaryItems: naverWeb.items, secondaryItems: daumWeb.items })
         : rawMergedWeb;
     const mergedWeb = rankedWeb.slice(0, webDisplayLimit);
-    if (page === 1 && Array.isArray(google?.items) && google.items.length > 0) {
-        google.items = promoteOfficialSite(q, google.items);
+    if (Array.isArray(google?.items) && google.items.length > 0) {
+        google.items = attachSnsAndScore(q, google.items);
+        if (page === 1 && sort !== 'date') {
+            google.items = promoteOfficialSite(q, google.items);
+        }
     }
-    const daumBlogCafe = mergeDedupedDocuments(daumBlog.items, daumCafe.items, mode === 'blog' ? TAB_PAGE_SIZE : 6);
-    const mergedBlog = mergeDedupedDocuments(naverBlog.items, daumBlogCafe, mode === 'blog' ? TAB_PAGE_SIZE : 6);
+    const daumBlogCafe = mergeDedupedDocuments(daumBlog.items, daumCafe.items, mode === 'blog' ? TAB_PAGE_SIZE : 8);
+    const mergedBlog = rankMergedDocuments(q, naverBlog.items, daumBlogCafe, {
+        maxCount: mode === 'blog' ? TAB_PAGE_SIZE : 8,
+        sort
+    });
+    const scoredEncyc = attachSnsAndScore(q, naverEncyc.items);
+    const scoredNews = attachSnsAndScore(q, naverNews.items);
 
     await Promise.all([
         enrichSearchItemsWithMeta(mergedWeb, { quickFetchMax: 4, quickBudgetMs: 800 }),
@@ -372,14 +443,14 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1) {
     const webMeta = {
         total: Math.max(naverWeb.meta.total || 0, daumWeb.meta.total || 0, mergedWeb.length),
         page,
-        display: mode === 'web' ? TAB_PAGE_SIZE : 5,
+        display: mode === 'web' ? TAB_PAGE_SIZE : 8,
         totalPages: Math.max(naverWeb.meta.totalPages || 0, daumWeb.meta.totalPages || 0),
         hasMore: Boolean(naverWeb.meta.hasMore || daumWeb.meta.hasMore)
     };
     const blogMeta = {
         total: (naverBlog.meta.total || 0) + (daumBlog.meta.total || 0) + (daumCafe.meta.total || 0),
         page,
-        display: mode === 'blog' ? TAB_PAGE_SIZE : 6,
+        display: mode === 'blog' ? TAB_PAGE_SIZE : 8,
         totalPages: Math.max(naverBlog.meta.totalPages || 0, daumBlog.meta.totalPages || 0, daumCafe.meta.totalPages || 0),
         hasMore: Boolean(naverBlog.meta.hasMore || daumBlog.meta.hasMore || daumCafe.meta.hasMore)
     };
@@ -393,13 +464,15 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1) {
         },
         toggles: { ...engineToggles },
         page,
+        sort,
         wikipedia,
         images: daumImage,
+        sns,
         naver: {
             web: mergedWeb,
             blog: mergedBlog,
-            encyc: naverEncyc.items,
-            news: naverNews.items,
+            encyc: scoredEncyc,
+            news: scoredNews,
             local: naverLocal.items,
             extras: naverExtras,
             meta: {

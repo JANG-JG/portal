@@ -28,7 +28,8 @@ let engineToggles = {
     smartStock: true,
     smartTools: true,
     smartKnowledge: true,
-    smartPersonal: true
+    smartPersonal: true,
+    snsTab: true
 };
 
 const DEFAULT_NAVER_SUBAPIS = [
@@ -333,6 +334,15 @@ async function getSearchEngineStatus() {
                 todayCalls: usage.smartPersonal?.calls || 0,
                 todayErrors: usage.smartPersonal?.errors || 0,
                 dailyLimit: null
+            },
+            {
+                id: 'snsTab',
+                name: 'SNS·반응 탭 (유튜브·인스타·X·스레드·커뮤니티 온디맨드 검색)',
+                configured: true,
+                enabled: engineToggles.snsTab !== false,
+                todayCalls: usage.snsTab?.calls || 0,
+                todayErrors: usage.snsTab?.errors || 0,
+                dailyLimit: null
             }
         ]
     };
@@ -350,7 +360,7 @@ async function isEngineEnabled(engineId) {
 
 async function setEngineToggle(engineId, enabled) {
     await ensureExternalSchema();
-    if (!['wikipedia', 'naver', 'daumSearch', 'webBot', 'google', 'externalSuggest', 'kakaoMap', 'geminiSummary', 'smartStock', 'smartTools', 'smartKnowledge', 'smartPersonal'].includes(engineId)) {
+    if (!['wikipedia', 'naver', 'daumSearch', 'webBot', 'google', 'externalSuggest', 'kakaoMap', 'geminiSummary', 'smartStock', 'smartTools', 'smartKnowledge', 'smartPersonal', 'snsTab'].includes(engineId)) {
         return { success: false, message: '지원하지 않는 검색 엔진입니다.' };
     }
     engineToggles[engineId] = Boolean(enabled);

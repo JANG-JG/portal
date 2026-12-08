@@ -9,8 +9,10 @@
         query: '',
         tab: 'all',
         page: 1,
+        sort: 'relevance',
         localCat: 'ALL',
         autoSave: true,
+        snsTabEnabled: true,
         basePayload: null,
         baseCounts: null,
         baseTotals: null,
@@ -21,6 +23,7 @@
         all: '통합검색',
         web: '웹문서',
         blog: '블로그·카페',
+        sns: 'SNS·반응',
         image: '이미지',
         encyc: '백과·지식',
         wikiNews: '위키·뉴스',
@@ -61,6 +64,7 @@
             q: (sp.get('q') || '').trim(),
             tab: normalizeTab(sp.get('tab') || 'all'),
             page: Number.isFinite(rawPage) && rawPage > 1 ? Math.min(67, rawPage) : 1,
+            sort: sp.get('sort') === 'date' ? 'date' : 'relevance',
             cat: (sp.get('cat') || 'ALL').trim().toUpperCase()
         };
     }
@@ -69,12 +73,20 @@
         const sp = new URLSearchParams();
         if (q) sp.set('q', q);
         if (tab && tab !== 'all') sp.set('tab', tab);
+        if (state.sort === 'date') sp.set('sort', 'date');
         if (tab === 'local' && state.localCat && state.localCat !== 'ALL') sp.set('cat', state.localCat);
         if (page && page > 1) sp.set('page', String(page));
         const qs = sp.toString();
         const nextUrl = qs ? `/search?${qs}` : '/search';
-        if (replace) window.history.replaceState({ q, tab, page, cat: state.localCat }, '', nextUrl);
-        else window.history.pushState({ q, tab, page, cat: state.localCat }, '', nextUrl);
+        if (replace) window.history.replaceState({ q, tab, page, sort: state.sort, cat: state.localCat }, '', nextUrl);
+        else window.history.pushState({ q, tab, page, sort: state.sort, cat: state.localCat }, '', nextUrl);
+    }
+
+    function applyFeatureFlags(features) {
+        if (!features || typeof features.snsTab !== 'boolean') return;
+        state.snsTabEnabled = features.snsTab;
+        const snsBtn = el('tabBtnSns');
+        if (snsBtn) snsBtn.style.display = state.snsTabEnabled ? '' : 'none';
     }
 
     async function loadHomeData() {
@@ -84,6 +96,7 @@
             if (!data.success) return;
 
             state.autoSave = data.autoSave !== false;
+            applyFeatureFlags(data.features);
             updateAutoSaveBtn();
 
             if (data.miniWeather && data.miniWeather.temp) {
@@ -183,6 +196,7 @@
             if (!opts.localCat) state.localCat = 'ALL';
         }
         if (opts.localCat) state.localCat = opts.localCat;
+        if (opts.sort) state.sort = opts.sort === 'date' ? 'date' : 'relevance';
 
         state.query = q;
         state.tab = nextTab;
@@ -215,7 +229,8 @@
         try {
             const saveParam = opts.saveHistory === false || state.page > 1 ? '&save=0' : '';
             const catParam = state.tab === 'local' && state.localCat !== 'ALL' ? `&cat=${encodeURIComponent(state.localCat)}` : '';
-            const url = `/api/search/portal?q=${encodeURIComponent(q)}&tab=${encodeURIComponent(state.tab)}&page=${state.page}${catParam}${saveParam}`;
+            const sortParam = state.sort === 'date' ? '&sort=date' : '';
+            const url = `/api/search/portal?q=${encodeURIComponent(q)}&tab=${encodeURIComponent(state.tab)}&page=${state.page}${sortParam}${catParam}${saveParam}`;
             const res = await fetch(url, { credentials: 'include' });
             const payload = await res.json();
             el('jgSearchLoading').style.display = 'none';
@@ -223,6 +238,7 @@
                 showEmpty(q);
                 return;
             }
+            applyFeatureFlags(payload.features);
             state.lastPayload = payload;
             if (state.tab === 'all' && state.page === 1) {
                 state.basePayload = payload;
@@ -242,7 +258,7 @@
         if (!state.query) return;
 
         const internalOnlyTabs = ['internal', 'memoCalendar', 'album', 'healthAsset'];
-        if (nextPage === 1 && state.basePayload && state.basePayload.query === state.query) {
+        if (nextPage === 1 && state.basePayload && state.basePayload.query === state.query && (state.basePayload.sort || 'relevance') === state.sort) {
             if (nextTab === 'all' || internalOnlyTabs.includes(nextTab)) {
                 state.tab = nextTab;
                 state.page = 1;
@@ -270,6 +286,15 @@
                 btn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest', container: 'nearest' });
             }
         });
+        const sortBar = el('jgSortBar');
+        if (sortBar) {
+            sortBar.style.display = ['all', 'web', 'blog', 'sns'].includes(state.tab) ? 'inline-flex' : 'none';
+            sortBar.querySelectorAll('.jg-sort-btn').forEach((btn) => {
+                const isAct = (btn.dataset.sort || 'relevance') === state.sort;
+                btn.classList.toggle('active', isAct);
+                btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+            });
+        }
     }
 
     function updateTabCounts(counts, totals = {}) {
@@ -292,6 +317,7 @@
         setCnt('tabCntAll', mergedCnt.all);
         setCnt('tabCntWeb', mergedTot.web || mergedCnt.web);
         setCnt('tabCntBlog', mergedTot.blog || mergedCnt.blog);
+        setCnt('tabCntSns', mergedTot.sns || mergedCnt.sns);
         setCnt('tabCntImage', mergedTot.image || mergedCnt.image);
         setCnt('tabCntEncyc', mergedTot.encyc || mergedCnt.encyc);
         setCnt('tabCntWikiNews', mergedTot.wikiNews || mergedCnt.wikiNews);
@@ -318,6 +344,7 @@
         const B = window.JGSearchBlendedView;
 
         const navHandlers = {
+            sort: state.sort,
             activeLocalCat: state.localCat,
             onSwitchTab: (targetTab, targetPage = 1) => switchTab(targetTab, targetPage, true),
             onPageChange: (targetPage) => switchTab(state.tab, targetPage, true),
@@ -432,6 +459,14 @@
             });
         });
 
+        document.querySelectorAll('#jgSortBar .jg-sort-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const nextSort = btn.dataset.sort === 'date' ? 'date' : 'relevance';
+                if (!state.query || nextSort === state.sort) return;
+                runSearch(state.query, state.tab, true, 1, { sort: nextSort, saveHistory: false, keepAiSummary: true });
+            });
+        });
+
         const aiBtn = el('jgAiSummaryBtn');
         if (aiBtn) {
             aiBtn.addEventListener('click', () => {
@@ -472,17 +507,17 @@
         });
 
         window.addEventListener('popstate', () => {
-            const { q, tab, page, cat } = readUrlParams();
-            if (q) runSearch(q, tab, false, page, { localCat: cat });
+            const { q, tab, page, sort, cat } = readUrlParams();
+            if (q) runSearch(q, tab, false, page, { sort, localCat: cat });
             else showHomeMode();
         });
     }
 
     document.addEventListener('DOMContentLoaded', () => {
         initEvents();
-        const { q, tab, page, cat } = readUrlParams();
+        const { q, tab, page, sort, cat } = readUrlParams();
         if (q) {
-            runSearch(q, tab, false, page, { localCat: cat });
+            runSearch(q, tab, false, page, { sort, localCat: cat });
         } else {
             showHomeMode();
         }

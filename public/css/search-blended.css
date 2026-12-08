@@ -486,3 +486,54 @@ dialog.jg-media-dialog::backdrop {
 .jg-media-doc-link:hover {
     background: #1d4ed8;
 }
+
+/* 6. 검색 결과 툴바 정렬 토글 & SNS 배지 (차분한 뉴트럴 톤, 360px 대응) */
+.jg-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    max-width: 100%;
+}
+
+.jg-sort-toggle {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 999px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.jg-sort-btn {
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 0.28rem 0.62rem;
+    border-radius: 999px;
+    cursor: pointer;
+    line-height: 1.2;
+    white-space: nowrap;
+    font-family: inherit;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.jg-sort-btn.active {
+    background: #ffffff;
+    color: #0f172a;
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.jg-cat-pill.is-sns-yt { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+.jg-cat-pill.is-sns-ig { background: #fdf2f8; color: #9d174d; border: 1px solid #fbcfe8; }
+.jg-cat-pill.is-sns-x  { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+.jg-cat-pill.is-sns-th { background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; }
+.jg-cat-pill.is-sns-rd { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+.jg-cat-pill.is-sns-tt { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
+.jg-cat-pill.is-sns-cm { background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; }
+

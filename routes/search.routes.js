@@ -178,7 +178,7 @@ router.get('/unified', authenticateToken, async (req, res) => {
 // ==============================================================================
 const { resolveSmartWidget, getHomeMiniWeather } = require('../services/search/smartWidget.service');
 const { searchAllInternal, getAllowedShortcuts } = require('../services/search/internalSearch.service');
-const { searchExternal } = require('../services/search/externalSearch.service');
+const { searchExternal, isEngineEnabled } = require('../services/search/externalSearch.service');
 const { streamSearchAiSummary, cacheSearchContext } = require('../services/search/searchAiBriefing.service');
 const { getUserClippedUrlSet, hashUrl } = require('../services/search/webBotStore.service');
 const { initWebBotScheduler } = require('../services/search/webBotScheduler.service');
@@ -199,10 +199,11 @@ initMeiliSyncScheduler();
 router.get('/home', authenticateToken, async (req, res) => {
     const userId = req.user.username || 'admin';
     try {
-        const [miniWeather, history, autoSave] = await Promise.all([
+        const [miniWeather, history, autoSave, snsTabEnabled] = await Promise.all([
             getHomeMiniWeather(req.user),
             getHistory(userId, 12),
-            getAutoSaveSetting(userId)
+            getAutoSaveSetting(userId),
+            isEngineEnabled('snsTab')
         ]);
         const shortcuts = getAllowedShortcuts(req.user);
         res.json({
@@ -210,7 +211,8 @@ router.get('/home', authenticateToken, async (req, res) => {
             miniWeather,
             history,
             autoSave,
-            shortcuts
+            shortcuts,
+            features: { snsTab: snsTabEnabled }
         });
     } catch (e) {
         console.error('[Search home err]:', e);
@@ -222,18 +224,22 @@ router.get('/portal', authenticateToken, async (req, res) => {
     const rawQuery = (req.query.q || '').trim().slice(0, 120);
     const rawMode = (req.query.tab || 'all').trim();
     const mode = rawMode === 'webBlog' ? 'web' : rawMode;
+    const sort = String(req.query.sort || 'relevance').trim().toLowerCase() === 'date' ? 'date' : 'relevance';
     const page = Math.max(1, Math.min(67, parseInt(req.query.page, 10) || 1));
     const localCat = String(req.query.cat || 'ALL').trim().toUpperCase().slice(0, 10);
     const userId = req.user.username || 'admin';
 
     if (!rawQuery) {
+        const snsTabEnabled = await isEngineEnabled('snsTab');
         return res.json({
             success: true,
             query: '',
             page: 1,
+            sort,
+            features: { snsTab: snsTabEnabled },
             smartWidget: null,
             internal: { isChosung: false, total: 0, results: {} },
-            external: { wikipedia: null, naver: {}, images: { items: [] }, google: { items: [] } },
+            external: { wikipedia: null, naver: {}, images: { items: [] }, google: { items: [] }, sns: { items: [] } },
             counts: {},
             totals: {}
         });
@@ -244,7 +250,7 @@ router.get('/portal', authenticateToken, async (req, res) => {
             addHistory(userId, rawQuery).catch(() => {});
         }
 
-        const extMode = ['web', 'blog', 'image', 'encyc', 'wikiNews', 'local', 'google'].includes(mode) ? mode : 'all';
+        const extMode = ['web', 'blog', 'image', 'encyc', 'wikiNews', 'local', 'google', 'sns'].includes(mode) ? mode : 'all';
         const needSmartWidget = page === 1 && mode === 'all';
         const needInternal = page === 1 || ['all', 'internal', 'memoCalendar', 'wikiNews', 'album', 'healthAsset'].includes(mode);
         const { searchLocalTabPlaces } = require('../services/search/kakaoMapWidget.service');
@@ -252,7 +258,7 @@ router.get('/portal', authenticateToken, async (req, res) => {
         const [smartWidget, internal, external, kakaoLocal] = await Promise.all([
             needSmartWidget ? resolveSmartWidget(rawQuery, req.user) : Promise.resolve(null),
             needInternal ? searchAllInternal(rawQuery, req.user) : Promise.resolve({ isChosung: false, total: 0, results: {} }),
-            searchExternal(rawQuery, extMode, page),
+            searchExternal(rawQuery, extMode, page, sort),
             mode === 'local' ? searchLocalTabPlaces(rawQuery, req.user, { page, categoryGroup: localCat }) : Promise.resolve(null)
         ]);
 
@@ -262,7 +268,7 @@ router.get('/portal', authenticateToken, async (req, res) => {
         const nv = ext.naver || {};
         const nvMeta = nv.meta || {};
 
-        const extDocBuckets = [nv.web || [], nv.blog || [], nv.encyc || [], nv.news || [], ext.google?.items || []];
+        const extDocBuckets = [nv.web || [], nv.blog || [], nv.encyc || [], nv.news || [], ext.google?.items || [], ext.sns?.items || []];
         const imageItems = ext.images?.items || [];
         const candidateUrls = [];
         if (ext.wikipedia?.url) candidateUrls.push(ext.wikipedia.url);
@@ -305,7 +311,9 @@ router.get('/portal', authenticateToken, async (req, res) => {
         const kakaoLocalCnt = kakaoLocal?.places?.length || 0;
         const localCnt = kakaoLocalCnt > 0 ? kakaoLocalCnt + (nv.local?.length || 0) : (nv.local?.length || 0) + widgetPlacesCnt;
         const googleCnt = ext.google?.items?.length || 0;
-        const externalTotal = webCnt + blogCnt + imageCnt + encycCnt + localCnt + (nv.news?.length || 0) + googleCnt;
+        const snsCnt = ext.sns?.items?.length || 0;
+        const snsInlineCnt = [...(nv.web || []), ...(nv.blog || []), ...(ext.google?.items || [])].filter((it) => it && it.sns).length;
+        const externalTotal = webCnt + blogCnt + imageCnt + encycCnt + localCnt + (nv.news?.length || 0) + googleCnt + snsCnt;
 
         const counts = {
             all: internal.total + externalTotal + (smartWidget ? 1 : 0),
@@ -320,7 +328,8 @@ router.get('/portal', authenticateToken, async (req, res) => {
             webBlog: webCnt + blogCnt,
             encyc: encycCnt,
             local: localCnt,
-            google: googleCnt
+            google: googleCnt,
+            sns: snsCnt || snsInlineCnt
         };
 
         const totals = {
@@ -330,7 +339,8 @@ router.get('/portal', authenticateToken, async (req, res) => {
             encyc: (nvMeta.encyc?.total || 0) + (ext.wikipedia ? 1 : 0),
             wikiNews: (r.wiki?.length || 0) + (r.news?.length || 0) + (nvMeta.news?.total || 0) + (r.botDocs?.length || 0),
             local: Math.max(kakaoLocal?.meta?.total || 0, (nvMeta.local?.total || 0) + widgetPlacesCnt),
-            google: ext.google?.meta?.total || googleCnt
+            google: ext.google?.meta?.total || googleCnt,
+            sns: ext.sns?.meta?.total || snsCnt || snsInlineCnt
         };
 
         if (page === 1 && mode === 'all') {
@@ -341,6 +351,8 @@ router.get('/portal', authenticateToken, async (req, res) => {
             success: true,
             query: rawQuery,
             page,
+            sort,
+            features: { snsTab: ext.toggles?.snsTab !== false },
             smartWidget,
             internal,
             external,

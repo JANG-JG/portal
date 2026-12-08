@@ -39,6 +39,45 @@
             return 0;
         }
 
+        if (tab === 'sns') {
+            const snsBucket = external.sns || { items: [], meta: {} };
+            const snsItems = Array.isArray(snsBucket.items) ? snsBucket.items : [];
+            const snsMeta = snsBucket.meta || {};
+            if (snsBucket.enabled === false) {
+                const sec = H.createSectionShell({ icon: '💬', title: 'SNS·반응 검색', countLabel: '비활성' });
+                sec.appendChild(makeEl('p', 'jg-muted-text', '관리자 설정에서 SNS·반응 탭이 꺼져 있습니다.'));
+                mount.appendChild(sec);
+                return 1;
+            }
+            if (snsItems.length === 0) return 0;
+            const sec = H.createSectionShell({
+                icon: '💬',
+                title: 'SNS·커뮤니티 반응',
+                countLabel: snsMeta.total ? `${snsMeta.total.toLocaleString()}건` : `${snsItems.length}건`
+            });
+            R.renderListItems(sec, snsItems, query, (it) => ({
+                title: it.title,
+                desc: it.description,
+                source: it.siteName || (it.sns ? it.sns.label : 'SNS'),
+                categoryBadge: it.sns
+                    ? { label: `${it.sns.icon} ${it.sns.label}`, tone: it.sns.tone }
+                    : { label: '💬 SNS', tone: 'sns-cm' },
+                date: it.date || '',
+                thumbnail: it.thumbnail || null,
+                images: pickImages(it.link, it.images, it.thumbnail),
+                url: it.link,
+                external: true,
+                clippable: true,
+                clipped: Boolean(it.clipped),
+                clipCategory: 'web'
+            }));
+            if (typeof H.createPaginationBar === 'function' && snsMeta.totalPages > 1) {
+                sec.appendChild(H.createPaginationBar(page, snsMeta.totalPages, snsMeta.hasMore, onPageChange));
+            }
+            mount.appendChild(sec);
+            return snsItems.length;
+        }
+
         // 1) 위키백과 지식 카드 (1페이지에서 우선 노출)
         if ((tab === 'all' || tab === 'encyc') && page === 1 && external.wikipedia) {
             const wk = external.wikipedia;
