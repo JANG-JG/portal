@@ -253,7 +253,7 @@ function sanitizeCardPayload(parsed, query, category, mediaAssets, modelLabel) {
 async function callOllamaJson(systemPrompt, userPrompt, opts = {}) {
     const model = opts.modelOverride || getBalancedModel() || getChatModel() || 'gemma4:e2b-it-qat';
     const keepAlive = opts.keepAlive || '24h';
-    const timeoutMs = opts.timeoutMs || 35000;
+    const timeoutMs = opts.timeoutMs || 55000;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -262,7 +262,7 @@ async function callOllamaJson(systemPrompt, userPrompt, opts = {}) {
             stream: false,
             format: 'json',
             keep_alive: keepAlive,
-            options: { temperature: 0.2, num_ctx: 4096, num_predict: 600 },
+            options: { temperature: 0.2, num_ctx: 4096, num_predict: 520 },
             messages: [
                 { role: 'system', content: systemPrompt },
                 { role: 'user', content: userPrompt }
@@ -279,15 +279,19 @@ async function callOllamaJson(systemPrompt, userPrompt, opts = {}) {
         });
         if (!res.ok) {
             console.warn(`[KnowledgeCard Ollama] ${model} HTTP ${res.status}`);
-            return { ok: false, model };
+            return { ok: false, model, aborted: false };
         }
         const data = await res.json();
         const text = data?.message?.content || '';
         const parsed = parseJsonSafe(text);
-        return { ok: Boolean(parsed), parsed, model };
+        if (!parsed) {
+            console.warn(`[KnowledgeCard Ollama] ${model} JSON 파싱 실패 (done=${data?.done_reason || 'unknown'}, len=${text.length})`);
+        }
+        return { ok: Boolean(parsed), parsed, model, aborted: false };
     } catch (err) {
-        console.warn(`[KnowledgeCard Ollama] ${model} 실패 (폴백 전환):`, err.message);
-        return { ok: false, model };
+        const aborted = err?.name === 'AbortError' || /abort/i.test(String(err?.message || ''));
+        console.warn(`[KnowledgeCard Ollama] ${model} 실패 (${aborted ? '타임아웃' : '오류'}):`, err.message);
+        return { ok: false, model, aborted };
     } finally {
         clearTimeout(timer);
     }
@@ -409,7 +413,7 @@ async function generateKnowledgeCard(user, rawQuery, options = {}) {
     const category = detectKnowledgeCategory(q, external);
     if (!category) return { eligible: false };
 
-    const contextText = maskSensitiveInfo(buildPublicContextText(null, external, 2000));
+    const contextText = maskSensitiveInfo(buildPublicContextText(null, external, 1300));
     if (!contextText || contextText.length < 35) return { eligible: false };
 
     const mediaAssets = {
@@ -464,7 +468,7 @@ async function generateKnowledgeCard(user, rawQuery, options = {}) {
             const card = sanitizeCardPayload(e2bRes.parsed, q, category, mediaAssets, `로컬 AI (${e2bRes.model})`);
             if (card) return persistAndReturn(card, 'search_local', e2bRes.model, ['search_knowledge_card', isFallback ? 'local_fallback' : 'local_primary', ...(allowRefresh ? ['manual_refresh'] : [])]);
         }
-        const e4bModel = allowE4bRetry ? getGemma4bModel() : '';
+        const e4bModel = allowE4bRetry && !e2bRes.aborted ? getGemma4bModel() : '';
         if (e4bModel && e4bModel !== e2bRes.model) {
             await ensureModelSlot(e4bModel).catch(() => {});
             const e4bRes = await callOllamaJson(systemPrompt, userPrompt, { modelOverride: e4bModel, keepAlive: '5m', timeoutMs: 60000 });
@@ -484,6 +488,7 @@ async function generateKnowledgeCard(user, rawQuery, options = {}) {
     if (result) return result;
 
     incrementUsage('smartKnowledge', true).catch(() => {});
+    recordAiAuditLog({ user, requestType: 'search_knowledge', routedMode: providerMode, model: getBalancedModel() || 'gemma4:e2b-it-qat', toolsUsed: ['search_knowledge_card', ...(allowRefresh ? ['manual_refresh'] : [])], prompt: q, durationMs: Date.now() - startMs, status: 'ERROR' });
     return { eligible: false };
 }
 

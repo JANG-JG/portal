@@ -433,10 +433,18 @@
         const refreshBtn = makeEl('button', 'jg-sc-refresh-btn', '🔄 갱신');
         refreshBtn.type = 'button';
         refreshBtn.title = cardData.model ? `최신 검색 자료로 다시 정리 (${cardData.model})` : '최신 검색 자료로 다시 정리';
-        refreshBtn.addEventListener('click', () => {
+        refreshBtn.addEventListener('click', async () => {
             refreshBtn.disabled = true;
             refreshBtn.textContent = '갱신 중...';
-            loadKnowledgeCardAsync(mount, meta.query || cardData.title, { refresh: true });
+            const ok = await loadKnowledgeCardAsync(mount, meta.query || cardData.title, { refresh: true });
+            if (!ok && refreshBtn.isConnected) {
+                refreshBtn.textContent = '갱신 실패';
+                setTimeout(() => {
+                    if (!refreshBtn.isConnected) return;
+                    refreshBtn.textContent = '🔄 갱신';
+                    refreshBtn.disabled = false;
+                }, 2500);
+            }
         });
         metaRight.appendChild(refreshBtn);
         badgeRow.appendChild(metaRight);
@@ -571,13 +579,13 @@
 
     let knowledgeAbort = null;
     async function loadKnowledgeCardAsync(mount, query, opts = {}) {
-        if (!mount) return;
+        if (!mount) return false;
         if (knowledgeAbort) {
             try { knowledgeAbort.abort(); } catch (_) {}
         }
         if (!opts.refresh) mount.replaceChildren();
         const q = String(query || '').trim();
-        if (!q || q.length < 2) return;
+        if (!q || q.length < 2) return false;
 
         knowledgeAbort = new AbortController();
         const myController = knowledgeAbort;
@@ -589,13 +597,17 @@
                 signal: myController.signal,
                 body: JSON.stringify({ query: q, refresh: Boolean(opts.refresh) })
             });
-            if (!res.ok || myController.signal.aborted) return;
+            if (!res.ok || myController.signal.aborted) return false;
             const data = await res.json();
-            if (myController.signal.aborted) return;
+            if (myController.signal.aborted) return false;
             if (data && data.eligible && data.card) {
                 renderKnowledgeCard(mount, data.card, { cached: Boolean(data.cached), query: q });
+                return true;
             }
-        } catch (_) {}
+            return false;
+        } catch (_) {
+            return false;
+        }
     }
 
     function render(mount, widget) {
