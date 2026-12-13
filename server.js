@@ -546,4 +546,5 @@ app.listen(PORT, () => {
     // 백그라운드 캐시 사전 웜업 및 주기적 자동 갱신 스케줄러 기동
     initWeatherAutoRefresh();
     getLiveMarketData().catch(() => {});
+    require('./services/search/trendingIssues.service').warmupTrendingIssues();
 });

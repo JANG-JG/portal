@@ -6,16 +6,57 @@
  */
 
 const axios = require('axios');
-const { OLLAMA_HOST } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, getChatModel, getBalancedModel } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 const { decodeHtmlEntities } = require('./trendingCollector.service');
 
 const POLISH_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
 const POLISH_FAIL_TTL_MS = 10 * 60 * 1000;
+const OLLAMA_TAGS_TTL_MS = 5 * 60 * 1000;
 const MAX_POLISH_CACHE = 300;
 const CHUNK_SIZE = 8;
 const MAX_BATCH_SIZE = 24;
 const POLISH_TIMEOUT_MS = 18000;
+
+let installedModelsCache = { names: [], expiresAt: 0 };
+
+async function resolveInstalledOllamaModel(forceReload = false) {
+    const preferred = [
+        typeof getBalancedModel === 'function' ? getBalancedModel() : '',
+        typeof getChatModel === 'function' ? getChatModel() : '',
+        'gemma4:e2b-it-qat',
+        'gemma4:e4b-it-qat',
+        'qwen3-vl:2b-instruct'
+    ].map((m) => String(m || '').trim()).filter((m, i, arr) => m && arr.indexOf(m) === i);
+
+    const now = Date.now();
+    if (forceReload || installedModelsCache.expiresAt <= now) {
+        try {
+            const tagsRes = await axios.get(`${OLLAMA_HOST}/api/tags`, { timeout: 2500 });
+            const names = (tagsRes?.data?.models || [])
+                .map((m) => String(m?.name || m?.model || '').trim())
+                .filter((n) => n && !/embed|bge-m3|paraphrase-multilingual/i.test(n));
+            if (names.length > 0) {
+                installedModelsCache = { names, expiresAt: now + OLLAMA_TAGS_TTL_MS };
+            }
+        } catch (_) {}
+    }
+
+    const installed = installedModelsCache.names;
+    if (installed.length > 0) {
+        const norm = (s) => s.replace(/:latest$/i, '');
+        for (const cand of preferred) {
+            const hit = installed.find((n) => n === cand || norm(n) === norm(cand));
+            if (hit) return hit;
+        }
+        return installed[0];
+    }
+    return preferred[0] || 'gemma4:e2b-it-qat';
+}
+
+function resetInstalledModelsCache() {
+    installedModelsCache = { names: [], expiresAt: 0 };
+}
 
 const LONG_TREND_MATCH_RE = /\s+(대|vs\.?|versus)\s+/i;
 const TRAILING_PARTICLE_RE = /(에서는|으로는|에서도|로부터|부터|까지|에서|으로|에게|처럼|보다|은|는|이|가|을|를|의|에|도|로|와|과)$/;
@@ -281,6 +322,8 @@ function getKeywordPolishStats() {
 }
 
 module.exports = {
+    resolveInstalledOllamaModel,
+    resetInstalledModelsCache,
     needsKeywordPolish,
     sanitizePolishedKeyword,
     polishTrendingKeywords,

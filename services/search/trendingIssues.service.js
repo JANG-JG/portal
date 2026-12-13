@@ -6,7 +6,7 @@
 
 const axios = require('axios');
 const { portalDb } = require('../db');
-const { OLLAMA_HOST, getChatModel, getBalancedModel } = require('../aiModelRouter.service');
+const { OLLAMA_HOST } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 const {
     decodeHtmlEntities,
@@ -21,19 +21,19 @@ const {
     buildRankedTrendingPool
 } = require('./trendingRanker.service');
 const {
+    resolveInstalledOllamaModel,
+    resetInstalledModelsCache,
     polishTrendingKeywords,
     clearKeywordPolishCache,
     getKeywordPolishStats
 } = require('./trendingKeywordPolisher.service');
+const { loadTrendingSnapshot, saveTrendingSnapshot } = require('./trendingSnapshot.service');
 
 const AI_SUMMARY_TIMEOUT_MS = 18000;
 const AI_CACHE_TTL_MS = 20 * 60 * 1000;
 const AI_FALLBACK_TTL_MS = 60 * 1000;
 const MAX_AI_CACHE = 60;
-const OLLAMA_TAGS_TTL_MS = 5 * 60 * 1000;
 const TOP_LIMIT = 10;
-
-let installedModelsCache = { names: [], expiresAt: 0 };
 
 let schemaReady = false;
 let settings = {
@@ -115,7 +115,16 @@ function ensureSchema() {
                             }
                         }
                         schemaReady = true;
-                        resolve();
+                        if (!cacheState.items.length) {
+                            loadTrendingSnapshot().then((snap) => {
+                                if (snap && !cacheState.items.length) {
+                                    cacheState = { ...cacheState, ...snap, expiresAt: 0 };
+                                }
+                                resolve();
+                            }).catch(() => resolve());
+                        } else {
+                            resolve();
+                        }
                     }
                 );
             }
@@ -197,76 +206,88 @@ async function refreshTrendingIssues(force = false) {
                 perCategoryLimit: TOP_LIMIT
             });
 
-            await polishTrendingKeywords({
+            const shouldDeferPolish = !force && cacheState.items.length === 0;
+            const polishArgs = {
                 topItems: ranked.topItems,
                 categoryItems: ranked.categoryItems,
                 resolveModel: resolveInstalledOllamaModel,
                 isExcludedFn: isExcludedText
-            }).catch(() => {});
-
-            const prevMap = cacheState.prevRankMap;
-            const nextRankMap = new Map();
-            const formatItem = (item, idx, trackRank = false) => {
-                const rank = idx + 1;
-                const normKey = item.keyword.toLowerCase().replace(/\s+/g, '');
-                if (trackRank) nextRankMap.set(normKey, rank);
-                let rankChange = 'SAME';
-                let rankDiff = 0;
-                if (trackRank && prevMap.size > 0) {
-                    if (!prevMap.has(normKey)) {
-                        rankChange = 'NEW';
-                    } else {
-                        const prev = prevMap.get(normKey);
-                        rankDiff = prev - rank;
-                        if (rankDiff > 0) rankChange = 'UP';
-                        else if (rankDiff < 0) rankChange = 'DOWN';
-                    }
-                }
-                return {
-                    rank,
-                    keyword: item.keyword,
-                    category: item.category || '이슈',
-                    source: item.source,
-                    traffic: item.traffic || '',
-                    rankChange,
-                    rankDiff,
-                    headline: item.articles?.[0]?.title || '',
-                    instantSummary: buildInstantSummary(item.keyword, item.articles),
-                    articles: (item.articles || []).slice(0, 3)
-                };
             };
-
-            const finalItems = ranked.topItems.map((item, idx) => formatItem(item, idx, true));
-            const formattedCategories = {};
-            for (const [cat, list] of Object.entries(ranked.categoryItems || {})) {
-                formattedCategories[cat] = list.map((item, idx) => formatItem(item, idx, false));
+            if (!shouldDeferPolish) {
+                await polishTrendingKeywords(polishArgs).catch(() => {});
             }
 
-            const extOk = Boolean(extRes.ok || gNewsRes.ok);
-            const extCount = (ranked.stats?.googleNewsCount || 0) + (ranked.stats?.trendsCount || 0);
-            const intCount = ranked.stats?.newsroomCount || 0;
-            const errNotes = [];
-            if (settings.externalEnabled && !gNewsRes.ok && gNewsRes.error) errNotes.push(`구글뉴스:${gNewsRes.error}`);
-            if (settings.externalEnabled && !extRes.ok && extRes.error) errNotes.push(`트렌드:${extRes.error}`);
+            const prevMap = cacheState.prevRankMap;
+            const commitRankedState = () => {
+                const nextRankMap = new Map();
+                const formatItem = (item, idx, trackRank = false) => {
+                    const rank = idx + 1;
+                    const normKey = item.keyword.toLowerCase().replace(/\s+/g, '');
+                    if (trackRank) nextRankMap.set(normKey, rank);
+                    let rankChange = 'SAME';
+                    let rankDiff = 0;
+                    if (trackRank && prevMap.size > 0) {
+                        if (!prevMap.has(normKey)) {
+                            rankChange = 'NEW';
+                        } else {
+                            const prev = prevMap.get(normKey);
+                            rankDiff = prev - rank;
+                            if (rankDiff > 0) rankChange = 'UP';
+                            else if (rankDiff < 0) rankChange = 'DOWN';
+                        }
+                    }
+                    return {
+                        rank,
+                        keyword: item.keyword,
+                        category: item.category || '이슈',
+                        source: item.source,
+                        traffic: item.traffic || '',
+                        rankChange,
+                        rankDiff,
+                        headline: item.articles?.[0]?.title || '',
+                        instantSummary: buildInstantSummary(item.keyword, item.articles),
+                        articles: (item.articles || []).slice(0, 3)
+                    };
+                };
 
-            const updatedAt = getNowKstStr();
-            const ttlMs = Math.max(5, settings.refreshMinutes) * 60 * 1000;
-            cacheState = {
-                items: finalItems,
-                categoryItems: formattedCategories,
-                sourceStats: ranked.stats,
-                prevRankMap: nextRankMap,
-                updatedAt,
-                expiresAt: Date.now() + ttlMs,
-                sourceMode: extCount > 0 && intCount > 0
-                    ? 'hybrid'
-                    : (extCount > 0 ? 'google_news' : 'newsroom_fallback'),
-                lastExternalOk: extOk,
-                lastExternalAt: extOk ? updatedAt : cacheState.lastExternalAt,
-                lastExternalCount: extCount,
-                lastInternalCount: intCount,
-                lastError: errNotes.join(' / ')
+                const finalItems = ranked.topItems.map((item, idx) => formatItem(item, idx, true));
+                const formattedCategories = {};
+                for (const [cat, list] of Object.entries(ranked.categoryItems || {})) {
+                    formattedCategories[cat] = list.map((item, idx) => formatItem(item, idx, false));
+                }
+
+                const extOk = Boolean(extRes.ok || gNewsRes.ok);
+                const extCount = (ranked.stats?.googleNewsCount || 0) + (ranked.stats?.trendsCount || 0);
+                const intCount = ranked.stats?.newsroomCount || 0;
+                const errNotes = [];
+                if (settings.externalEnabled && !gNewsRes.ok && gNewsRes.error) errNotes.push(`구글뉴스:${gNewsRes.error}`);
+                if (settings.externalEnabled && !extRes.ok && extRes.error) errNotes.push(`트렌드:${extRes.error}`);
+
+                const updatedAt = getNowKstStr();
+                const ttlMs = Math.max(5, settings.refreshMinutes) * 60 * 1000;
+                cacheState = {
+                    items: finalItems,
+                    categoryItems: formattedCategories,
+                    sourceStats: ranked.stats,
+                    prevRankMap: nextRankMap,
+                    updatedAt,
+                    expiresAt: Date.now() + ttlMs,
+                    sourceMode: extCount > 0 && intCount > 0 ? 'hybrid' : (extCount > 0 ? 'google_news' : 'newsroom_fallback'),
+                    lastExternalOk: extOk,
+                    lastExternalAt: extOk ? updatedAt : cacheState.lastExternalAt,
+                    lastExternalCount: extCount,
+                    lastInternalCount: intCount,
+                    lastError: errNotes.join(' / ')
+                };
+                saveTrendingSnapshot(cacheState).catch(() => {});
             };
+
+            commitRankedState();
+            if (shouldDeferPolish) {
+                polishTrendingKeywords(polishArgs)
+                    .then((res) => { if (res && res.applied > 0) commitRankedState(); })
+                    .catch(() => {});
+            }
         } finally {
             inflightRefresh = null;
         }
@@ -312,40 +333,6 @@ function setAiCache(key, entry) {
     aiBriefingCache.set(key, entry);
 }
 
-async function resolveInstalledOllamaModel() {
-    const preferred = [
-        typeof getBalancedModel === 'function' ? getBalancedModel() : '',
-        typeof getChatModel === 'function' ? getChatModel() : '',
-        'gemma4:e2b-it-qat',
-        'gemma4:e4b-it-qat',
-        'qwen3-vl:2b-instruct'
-    ].map((m) => String(m || '').trim()).filter((m, i, arr) => m && arr.indexOf(m) === i);
-
-    const now = Date.now();
-    if (installedModelsCache.expiresAt <= now) {
-        try {
-            const tagsRes = await axios.get(`${OLLAMA_HOST}/api/tags`, { timeout: 2500 });
-            const names = (tagsRes?.data?.models || [])
-                .map((m) => String(m?.name || m?.model || '').trim())
-                .filter((n) => n && !/embed|bge-m3|paraphrase-multilingual/i.test(n));
-            if (names.length > 0) {
-                installedModelsCache = { names, expiresAt: now + OLLAMA_TAGS_TTL_MS };
-            }
-        } catch (_) {}
-    }
-
-    const installed = installedModelsCache.names;
-    if (installed.length > 0) {
-        const norm = (s) => s.replace(/:latest$/i, '');
-        for (const cand of preferred) {
-            const hit = installed.find((n) => n === cand || norm(n) === norm(cand));
-            if (hit) return hit;
-        }
-        return installed[0];
-    }
-    return preferred[0] || 'gemma4:e2b-it-qat';
-}
-
 async function callLocalOllamaOneLine(keyword, articles) {
     const model = await resolveInstalledOllamaModel();
     const contextLines = (articles || []).slice(0, 3).map((a, i) => {
@@ -388,7 +375,7 @@ async function callLocalOllamaOneLine(keyword, articles) {
         return { summary: cleaned.slice(0, 180), model };
     } catch (err) {
         if (err?.response?.status === 404) {
-            installedModelsCache = { names: [], expiresAt: 0 };
+            resetInstalledModelsCache();
         }
         try {
             recordAiAuditLog({
@@ -480,10 +467,22 @@ async function getTrendingAdminStatus() {
     };
 }
 
+function warmupTrendingIssues() {
+    ensureSchema()
+        .then(() => {
+            if (!settings.enabled) return;
+            setTimeout(() => {
+                refreshTrendingIssues(false).catch(() => {});
+            }, 1500);
+        })
+        .catch(() => {});
+}
+
 module.exports = {
     getTrendingIssues,
     getIssueBriefing,
     refreshTrendingIssues,
+    warmupTrendingIssues,
     updateTrendingSettings,
     clearTrendingBriefingCache,
     getTrendingAdminStatus

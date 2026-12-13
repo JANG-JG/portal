@@ -422,29 +422,61 @@
         mount.appendChild(card);
     }
 
-    async function loadTrendingData() {
+    const TRENDING_CACHE_KEY = 'jg_trending_cache_v1';
+    const TRENDING_CACHE_TTL_MS = 30 * 60 * 1000;
+
+    function readTrendingCache() {
+        try {
+            const raw = localStorage.getItem(TRENDING_CACHE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || !parsed.savedAt || Date.now() - parsed.savedAt > TRENDING_CACHE_TTL_MS) return null;
+            return parsed.data && Array.isArray(parsed.data.items) && parsed.data.items.length ? parsed.data : null;
+        } catch (_) { return null; }
+    }
+
+    function writeTrendingCache(data) {
+        try {
+            if (!data || !Array.isArray(data.items) || !data.items.length) return;
+            localStorage.setItem(TRENDING_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data }));
+        } catch (_) {}
+    }
+
+    function applyTrendingData(data, portalMount, searchMount) {
+        state.enabled = data.enabled !== false;
+        state.items = Array.isArray(data.items) ? data.items : [];
+        state.categoryTabs = Array.isArray(data.categoryTabs) && data.categoryTabs.length
+            ? data.categoryTabs
+            : DEFAULT_CATEGORY_TABS.slice();
+        state.categoryItems = data.categoryItems && typeof data.categoryItems === 'object' ? data.categoryItems : {};
+        state.updatedAt = data.updatedAt || '';
+        state.sourceMode = data.sourceMode || '';
+        if (portalMount) renderPortalWidget(portalMount);
+        if (searchMount) renderSearchHomeWidget(searchMount);
+    }
+
+    async function loadTrendingData(forceRefresh) {
         const portalMount = document.getElementById('jgPortalTrendingMount');
         const searchMount = document.getElementById('jgSearchTrendingMount');
         if (!portalMount && !searchMount) return;
+
+        let renderedSig = '';
+        if (!forceRefresh && !state.items.length) {
+            const cached = readTrendingCache();
+            if (cached) {
+                applyTrendingData(cached, portalMount, searchMount);
+                renderedSig = `${cached.updatedAt || ''}|${cached.items.map((x) => x.keyword).join(',')}`;
+            }
+        }
 
         try {
             const res = await fetch('/api/search/trending', { credentials: 'include' });
             const data = await res.json();
             if (!data.success) return;
-
-            state.enabled = data.enabled !== false;
-            state.items = Array.isArray(data.items) ? data.items : [];
-            state.categoryTabs = Array.isArray(data.categoryTabs) && data.categoryTabs.length
-                ? data.categoryTabs
-                : DEFAULT_CATEGORY_TABS.slice();
-            state.categoryItems = data.categoryItems && typeof data.categoryItems === 'object'
-                ? data.categoryItems
-                : {};
-            state.updatedAt = data.updatedAt || '';
-            state.sourceMode = data.sourceMode || '';
-
-            if (portalMount) renderPortalWidget(portalMount);
-            if (searchMount) renderSearchHomeWidget(searchMount);
+            writeTrendingCache(data);
+            const nextSig = `${data.updatedAt || ''}|${(data.items || []).map((x) => x.keyword).join(',')}`;
+            if (!forceRefresh && renderedSig && renderedSig === nextSig) return;
+            applyTrendingData(data, portalMount, searchMount);
         } catch (_) {}
     }
 
