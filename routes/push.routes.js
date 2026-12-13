@@ -492,5 +492,6 @@ async function handleInternalEventPublish(req, res) {
 
 router.post('/events', handleInternalEventPublish);
 router.post('/broadcast', handleInternalEventPublish);
+router.use('/dnd', require('./dnd.routes'));
 
 module.exports = router;

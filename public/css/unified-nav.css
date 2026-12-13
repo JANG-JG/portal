@@ -2011,5 +2011,225 @@ body.dark #notificationModal .btn-notif-close:hover {
     background: #3f3f46 !important;
 }
 
+/* 🌙 알림 방해금지(DND) 카드 (360px 모바일 퍼스트 + 절제된 뉴트럴 톤) */
+#notificationModal .notif-dnd-card {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 0.85rem;
+}
+#notificationModal .notif-dnd-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+#notificationModal .notif-dnd-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    cursor: pointer;
+    margin: 0;
+    min-width: 0;
+}
+#notificationModal .notif-dnd-title-wrap input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: #2563eb;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+#notificationModal .notif-dnd-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+}
+#notificationModal .notif-dnd-desc {
+    margin: 0.35rem 0 0.65rem;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: #64748b;
+}
+#notificationModal .notif-dnd-quick-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid #e2e8f0;
+}
+#notificationModal .notif-dnd-sublabel {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #475569;
+}
+#notificationModal .notif-dnd-quick-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+#notificationModal .notif-dnd-quick-btn {
+    flex: 1 1 auto;
+    min-height: 34px;
+    padding: 0.35rem 0.65rem;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+#notificationModal .notif-dnd-quick-btn:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+#notificationModal .notif-dnd-quick-active {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #1e293b;
+}
+#notificationModal .notif-dnd-clear-btn {
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #dc2626;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+#notificationModal .notif-dnd-schedule-box {
+    margin-top: 0.65rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid #e2e8f0;
+}
+#notificationModal .notif-dnd-split-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #334155;
+    cursor: pointer;
+    margin-bottom: 0.55rem;
+}
+#notificationModal .notif-dnd-split-toggle input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: #2563eb;
+}
+#notificationModal .notif-dnd-time-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.45rem;
+}
+#notificationModal .notif-dnd-day-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #475569;
+    min-width: 72px;
+}
+#notificationModal .notif-dnd-time-inputs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    max-width: 100%;
+    flex-wrap: nowrap;
+}
+#notificationModal .notif-dnd-time-inputs input[type="time"] {
+    min-height: 34px;
+    padding: 0.25rem 0.45rem;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    font-size: 0.82rem;
+    max-width: 122px;
+    box-sizing: border-box;
+}
+#notificationModal .notif-dnd-tilde {
+    font-size: 0.82rem;
+    color: #64748b;
+}
+#notificationModal .notif-dnd-feedback {
+    margin-top: 0.45rem;
+    font-size: 0.76rem;
+    font-weight: 600;
+}
+
+#notificationModal.dark-zinc .notif-dnd-badge,
+#notificationModal.theme-dark .notif-dnd-badge,
+body.dark #notificationModal .notif-dnd-badge {
+    background: #27272a !important;
+    color: #e4e4e7 !important;
+    border-color: #3f3f46 !important;
+}
+#notificationModal.dark-zinc .notif-dnd-desc,
+#notificationModal.theme-dark .notif-dnd-desc,
+body.dark #notificationModal .notif-dnd-desc,
+#notificationModal.dark-zinc .notif-dnd-sublabel,
+#notificationModal.theme-dark .notif-dnd-sublabel,
+body.dark #notificationModal .notif-dnd-sublabel,
+#notificationModal.dark-zinc .notif-dnd-day-label,
+#notificationModal.theme-dark .notif-dnd-day-label,
+body.dark #notificationModal .notif-dnd-day-label {
+    color: #a1a1aa !important;
+}
+#notificationModal.dark-zinc .notif-dnd-quick-section,
+#notificationModal.theme-dark .notif-dnd-quick-section,
+body.dark #notificationModal .notif-dnd-quick-section,
+#notificationModal.dark-zinc .notif-dnd-schedule-box,
+#notificationModal.theme-dark .notif-dnd-schedule-box,
+body.dark #notificationModal .notif-dnd-schedule-box {
+    border-top-color: #27272a !important;
+}
+#notificationModal.dark-zinc .notif-dnd-quick-btn,
+#notificationModal.theme-dark .notif-dnd-quick-btn,
+body.dark #notificationModal .notif-dnd-quick-btn,
+#notificationModal.dark-zinc .notif-dnd-clear-btn,
+#notificationModal.theme-dark .notif-dnd-clear-btn,
+body.dark #notificationModal .notif-dnd-clear-btn {
+    background: #18181b !important;
+    border-color: #3f3f46 !important;
+    color: #e4e4e7 !important;
+}
+#notificationModal.dark-zinc .notif-dnd-clear-btn,
+#notificationModal.theme-dark .notif-dnd-clear-btn,
+body.dark #notificationModal .notif-dnd-clear-btn {
+    color: #f87171 !important;
+}
+#notificationModal.dark-zinc .notif-dnd-quick-active,
+#notificationModal.theme-dark .notif-dnd-quick-active,
+body.dark #notificationModal .notif-dnd-quick-active {
+    background: #18181b !important;
+    border-color: #3f3f46 !important;
+    color: #f4f4f5 !important;
+}
+#notificationModal.dark-zinc .notif-dnd-split-toggle,
+#notificationModal.theme-dark .notif-dnd-split-toggle,
+body.dark #notificationModal .notif-dnd-split-toggle {
+    color: #e4e4e7 !important;
+}
+
+
 
 

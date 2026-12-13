@@ -40,6 +40,55 @@
                 <!-- 1️⃣ 탭 1: 알림 설정 뷰 -->
                 <div id="notifMainViewSettings" style="display: none;">
 
+                    <!-- 🌙 알림 방해금지 시간 설정 -->
+                    <div class="notif-card-group notif-dnd-card" id="notifGroupDnd">
+                        <div class="notif-dnd-header">
+                            <label class="notif-dnd-title-wrap" for="notifDndEnabled">
+                                <input type="checkbox" id="notifDndEnabled" onchange="window.onDndToggleChange && window.onDndToggleChange()">
+                                <strong>🌙 방해금지 시간</strong>
+                            </label>
+                            <span id="notifDndStatusBadge" class="notif-dnd-badge" style="display: none;"></span>
+                        </div>
+                        <p class="notif-dnd-desc">설정한 시간에는 푸시·텔레그램 알림이 울리지 않고 알림함에만 조용히 기록됩니다. (서버 장애 경보·테스트 제외)</p>
+
+                        <div class="notif-dnd-quick-section">
+                            <span class="notif-dnd-sublabel">지금 바로 끄기</span>
+                            <div class="notif-dnd-quick-btns">
+                                <button type="button" class="notif-dnd-quick-btn" onclick="window.applyDndQuickMute && window.applyDndQuickMute('1h')">1시간</button>
+                                <button type="button" class="notif-dnd-quick-btn" onclick="window.applyDndQuickMute && window.applyDndQuickMute('3h')">3시간</button>
+                                <button type="button" class="notif-dnd-quick-btn" onclick="window.applyDndQuickMute && window.applyDndQuickMute('tomorrow_morning')">내일 아침까지</button>
+                            </div>
+                            <div id="notifDndQuickActiveBar" class="notif-dnd-quick-active" style="display: none;">
+                                <span id="notifDndQuickActiveText"></span>
+                                <button type="button" class="notif-dnd-clear-btn" onclick="window.clearDndQuickMute && window.clearDndQuickMute()">해제</button>
+                            </div>
+                        </div>
+
+                        <div id="notifDndScheduleBox" class="notif-dnd-schedule-box" style="display: none;">
+                            <label class="notif-dnd-split-toggle">
+                                <input type="checkbox" id="notifDndSplitWeekend" onchange="window.onDndSplitChange && window.onDndSplitChange()">
+                                <span>평일·주말 다르게 설정</span>
+                            </label>
+                            <div class="notif-dnd-time-row">
+                                <span id="notifDndWeekdayLabel" class="notif-dnd-day-label">매일</span>
+                                <div class="notif-dnd-time-inputs">
+                                    <input type="time" id="notifDndWeekdayStart" value="23:00" onchange="window.onDndTimeChange && window.onDndTimeChange()" aria-label="방해금지 시작 시각">
+                                    <span class="notif-dnd-tilde">~</span>
+                                    <input type="time" id="notifDndWeekdayEnd" value="07:00" onchange="window.onDndTimeChange && window.onDndTimeChange()" aria-label="방해금지 종료 시각">
+                                </div>
+                            </div>
+                            <div id="notifDndWeekendRow" class="notif-dnd-time-row" style="display: none;">
+                                <span class="notif-dnd-day-label">주말 (토·일)</span>
+                                <div class="notif-dnd-time-inputs">
+                                    <input type="time" id="notifDndWeekendStart" value="00:00" onchange="window.onDndTimeChange && window.onDndTimeChange()" aria-label="주말 방해금지 시작 시각">
+                                    <span class="notif-dnd-tilde">~</span>
+                                    <input type="time" id="notifDndWeekendEnd" value="09:00" onchange="window.onDndTimeChange && window.onDndTimeChange()" aria-label="주말 방해금지 종료 시각">
+                                </div>
+                            </div>
+                        </div>
+                        <div id="notifDndFeedback" class="notif-dnd-feedback" style="display: none;"></div>
+                    </div>
+
                     <!-- 0. 📸 가족 앨범 알림 -->
                     <div class="notif-card-group" id="notifGroupAlbum">
                         <div class="notif-toggle-row">

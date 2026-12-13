@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { portalDb } = require('../../services/db');
 const { getRecentPushDiagEvents, sendUnifiedPushNotification } = require('../../services/push.service');
+const { getAllUsersDndOverview } = require('../../services/notification/dnd.service');
 
 const ICON_PRESETS = [
     { label: '기본 포털', path: '/icons/notif/default-192.png' },
@@ -31,7 +32,7 @@ router.get('/overview', (req, res) => {
 
     portalDb.all(devSql, [], (err, rows) => {
         if (err) {
-            return res.status(500).json({ success: false, message: '구독 기기 목록 조회 실패: ' + err.message });
+            return res.status(500).json({ success: false, message: '구독 기기 목록 조회 실패' });
         }
         const devices = (rows || []).map((r) => ({
             id: r.id,
@@ -51,11 +52,16 @@ router.get('/overview', (req, res) => {
             updatedAt: r.updated_at || ''
         }));
 
-        portalDb.all(svcSql, [], (sErr, svcRows) => {
+        portalDb.all(svcSql, [], async (sErr, svcRows) => {
+            let dndUsers = [];
+            try {
+                dndUsers = await getAllUsersDndOverview();
+            } catch {}
             res.json({
                 success: true,
                 devices,
                 services: (!sErr && Array.isArray(svcRows)) ? svcRows : [],
+                dndUsers,
                 iconPresets: ICON_PRESETS,
                 recentEvents: getRecentPushDiagEvents()
             });

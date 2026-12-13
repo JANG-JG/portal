@@ -90,6 +90,7 @@
         window.switchNotifMainTab(initialTab === 'settings' ? 'settings' : 'history');
         if (typeof window.updateBrowserPermissionUI === 'function') window.updateBrowserPermissionUI();
         window.fetchNotificationSettings();
+        if (typeof window.fetchDndSettings === 'function') window.fetchDndSettings();
         if (typeof window.fetchNotificationHistory === 'function') window.fetchNotificationHistory(false);
     };
 

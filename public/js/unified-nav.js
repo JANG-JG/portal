@@ -25,7 +25,7 @@
         }
     };
 
-    const UNAV_VERSION = window.__JG_UI_VERSION__ || '20261213_121544';
+    const UNAV_VERSION = window.__JG_UI_VERSION__ || '20261213_221259';
     const CACHE_KEY_HTML = 'jg_unav_html_v2', CACHE_KEY_VER = 'jg_unav_ver_v2', CACHE_KEY_TIME = 'jg_unav_time_v2';
     const STALE_CHECK_INTERVAL = 5 * 60 * 1000;
     const PORTAL_ORIGIN = window.__JG_PORTAL_ORIGIN__ || 'https://j-jg.cc';
@@ -87,7 +87,7 @@
         if (!document.querySelector('link[href*="pretendard.css"]')) addLink(`${baseUrl}/css/pretendard.css?v=${UNAV_VERSION}`);
         if (!document.querySelector('link[href*="unified-nav.css"]')) addLink(`${baseUrl}/css/unified-nav.css?v=${UNAV_VERSION}`);
 
-        ['unified-nav-push.js', 'unified-nav-modal.js', 'unified-nav-history.js', 'unified-nav-modules.js'].forEach(scriptName => {
+        ['unified-nav-push.js', 'unified-nav-dnd.js', 'unified-nav-modal.js', 'unified-nav-history.js', 'unified-nav-modules.js'].forEach(scriptName => {
             if (!document.querySelector(`script[src*="${scriptName}"]`)) {
                 const s = document.createElement('script');
                 s.src = `${baseUrl}/js/${scriptName}?v=${UNAV_VERSION}`;

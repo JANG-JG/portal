@@ -4,7 +4,7 @@
  */
 (function() {
     'use strict';
-    ['unified-nav-push.js', 'unified-nav-modal.js', 'unified-nav-history.js'].forEach((file) => {
+    ['unified-nav-push.js', 'unified-nav-dnd.js', 'unified-nav-modal.js', 'unified-nav-history.js'].forEach((file) => {
         if (!document.querySelector(`script[src*="${file}"]`)) {
             const s = document.createElement('script');
             s.src = `/js/${file}`;

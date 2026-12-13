@@ -97,6 +97,39 @@
 
             renderServicesTable(data.services || [], data.iconPresets || []);
 
+            const dndBody = document.getElementById('adminPushDndTbody');
+            if (dndBody) {
+                const dndUsers = data.dndUsers || [];
+                if (dndUsers.length === 0) {
+                    dndBody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:1.2rem; color:#94a3b8;">사용자 방해금지 정보가 없습니다.</td></tr>';
+                } else {
+                    dndBody.innerHTML = dndUsers.map((u) => {
+                        const cfg = u.config || {};
+                        const st = u.status || {};
+                        const stateHtml = st.active
+                            ? `<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.74rem; font-weight:700; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;">🌙 적용 중</span>`
+                            : `<span style="font-size:0.78rem; color:#64748b;">해제</span>`;
+                        let schedTxt = '미사용';
+                        if (cfg.enabled) {
+                            const wk = cfg.weekday ? `${cfg.weekday.start}~${cfg.weekday.end}` : '23:00~07:00';
+                            const we = cfg.weekend ? `${cfg.weekend.start}~${cfg.weekend.end}` : '00:00~09:00';
+                            schedTxt = cfg.splitWeekend ? `평일 ${wk} / 주말 ${we}` : `매일 ${wk}`;
+                        }
+                        const tempTxt = (st.active && st.reason === 'temporary' && st.untilLabel)
+                            ? `🔇 ${st.untilLabel}까지`
+                            : '-';
+                        return `
+                            <tr>
+                                <td style="font-weight:700;">${esc(u.userId)}</td>
+                                <td>${stateHtml}</td>
+                                <td style="font-size:0.8rem; color:#334155;">${esc(schedTxt)}</td>
+                                <td style="font-size:0.8rem; color:#475569;">${esc(tempTxt)}</td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+            }
+
             const activeCnt = devices.filter((d) => d.status === 'active' || d.status === 'degraded').length;
             if (countBadge) countBadge.textContent = `활성 ${activeCnt}대 / 전체 ${devices.length}대`;
 
@@ -143,6 +176,10 @@
                         if (ev.kind === 'send') {
                             kindBadge = '📨 서버 발송';
                             detail = `${esc(ev.title || '-')} (성공 ${ev.successCount}/${ev.targetCount})`;
+                        } else if (ev.kind === 'dnd_suppressed') {
+                            kindBadge = '🌙 방해금지 차단';
+                            const targetUsers = Array.isArray(ev.users) ? ev.users.join(', ') : '-';
+                            detail = `${esc(ev.title || '-')} (대상: ${esc(targetUsers)} · 인앱 기록 유지)`;
                         } else if (ev.kind === 'sw-ack') {
                             kindBadge = ev.status === 'error' ? '❌ 기기 오류' : '📲 기기 표시 확인';
                             detail = `${esc(ev.title || '-')} ${ev.error ? '— ' + esc(ev.error) : ''}`;

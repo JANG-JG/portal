@@ -12,6 +12,7 @@
 const { db, portalDb } = require('../db');
 const { dispatchWebPushToSubscriptions, recordPushDiagEvent } = require('./webpush.dispatcher');
 const { dispatchTelegramForUsers } = require('./telegram.dispatcher');
+const { DND_SCOPE_KEY, parseDndFromPrefRow, isDndBypassEvent, evaluateDndStatus } = require('./dnd.service');
 
 function pGet(sql, params = []) {
     return new Promise((resolve) => {
@@ -201,7 +202,7 @@ async function publishNotificationEvent(rawEvent = {}) {
     }
 
     const allPrefs = await pAll(
-        `SELECT user_id, scope_key, enabled FROM user_notification_prefs
+        `SELECT user_id, scope_key, enabled, schedule_json FROM user_notification_prefs
          WHERE user_id IN (${candidates.map(() => '?').join(',')})`,
         candidates.map((u) => u.username)
     );
@@ -252,14 +253,36 @@ async function publishNotificationEvent(rawEvent = {}) {
         if (i === 0) primaryNotifId = ins.lastID;
     }
 
-    // 2) 활성 WebPush 구독 조회 및 발송
-    const subs = await pAll(
-        `SELECT * FROM push_subscriptions
-         WHERE user_id IN (${eligibleUsers.map(() => '?').join(',')})
-           AND status IN ('active', 'degraded')
-         ORDER BY updated_at DESC, id DESC`,
-        eligibleUsers
-    );
+    // 1-2) 방해금지(DND) 평가 — 인앱 알림함에는 이미 조용히 기록됨, 푸시·텔레그램만 사용자별 차단
+    const dndBypassed = isDndBypassEvent({ severity, eventType });
+    const pushAllowedUsers = [];
+    const dndSuppressedUsers = [];
+    const now = new Date();
+    for (const uid of eligibleUsers) {
+        if (dndBypassed) {
+            pushAllowedUsers.push(uid);
+            continue;
+        }
+        const uPrefs = prefsByUser.get(uid);
+        const dndRow = uPrefs ? uPrefs.get(DND_SCOPE_KEY) : null;
+        const dndStatus = evaluateDndStatus(parseDndFromPrefRow(dndRow), now);
+        if (dndStatus.active) {
+            dndSuppressedUsers.push(uid);
+        } else {
+            pushAllowedUsers.push(uid);
+        }
+    }
+
+    // 2) 활성 WebPush 구독 조회 및 발송 (방해금지 제외 대상자 한정)
+    const subs = pushAllowedUsers.length > 0
+        ? await pAll(
+            `SELECT * FROM push_subscriptions
+             WHERE user_id IN (${pushAllowedUsers.map(() => '?').join(',')})
+               AND status IN ('active', 'degraded')
+             ORDER BY updated_at DESC, id DESC`,
+            pushAllowedUsers
+        )
+        : [];
 
     const uniqueSubs = [];
     const seenEndpoints = new Set();
@@ -286,16 +309,18 @@ async function publishNotificationEvent(rawEvent = {}) {
     };
     if (imageUrl) wpPayload.image = imageUrl;
 
-    const wpResult = await dispatchWebPushToSubscriptions(uniqueSubs, wpPayload, { severity, ttl });
+    const wpResult = uniqueSubs.length > 0
+        ? await dispatchWebPushToSubscriptions(uniqueSubs, wpPayload, { severity, ttl })
+        : { targetCount: 0, successCount: 0, failCount: 0, results: [] };
     const webPushSuccessUsers = new Set(
         wpResult.results.filter((r) => r.ok && r.userId).map((r) => r.userId)
     );
 
-    // 3) 외부 메신저(텔레그램) 3모드 라우팅 (직접 sendServerTelegram 발송 건은 중복 방지 스킵)
-    const tgResult = (meta && meta.skipTelegram)
+    // 3) 외부 메신저(텔레그램) 3모드 라우팅 (직접 sendServerTelegram 발송 건 및 방해금지 대상자 제외)
+    const tgResult = (meta && meta.skipTelegram) || pushAllowedUsers.length === 0
         ? { sentCount: 0, skipped: true }
         : await dispatchTelegramForUsers({
-            targetUserIds: eligibleUsers,
+            targetUserIds: pushAllowedUsers,
             messengerMode,
             webPushSuccessUsers,
             serviceKey,
@@ -311,15 +336,29 @@ async function publishNotificationEvent(rawEvent = {}) {
         console.log(`📨 [NotifHub] "${cleanTitle}" (${eventType}) WebPush:${wpResult.successCount}/${wpResult.targetCount}, TG:${tgResult.sentCount}`);
     }
 
-    recordPushDiagEvent({
-        kind: 'send',
-        type: eventType,
-        title: cleanTitle,
-        targetCount: wpResult.targetCount,
-        successCount: wpResult.successCount,
-        failCount: wpResult.failCount,
-        tag: uniqueTag
-    });
+    if (dndSuppressedUsers.length > 0) {
+        console.log(`🌙 [NotifHub] 방해금지 차단: "${cleanTitle}" (${eventType}) → ${dndSuppressedUsers.join(', ')}`);
+        recordPushDiagEvent({
+            kind: 'dnd_suppressed',
+            type: eventType,
+            title: cleanTitle,
+            users: dndSuppressedUsers,
+            targetCount: dndSuppressedUsers.length,
+            tag: uniqueTag
+        });
+    }
+
+    if (wpResult.targetCount > 0 || dndSuppressedUsers.length === 0) {
+        recordPushDiagEvent({
+            kind: 'send',
+            type: eventType,
+            title: cleanTitle,
+            targetCount: wpResult.targetCount,
+            successCount: wpResult.successCount,
+            failCount: wpResult.failCount,
+            tag: uniqueTag
+        });
+    }
 
     return {
         success: true,
@@ -327,6 +366,7 @@ async function publishNotificationEvent(rawEvent = {}) {
         successCount: wpResult.successCount,
         failCount: wpResult.failCount,
         telegramSentCount: tgResult.sentCount,
+        dndSuppressedCount: dndSuppressedUsers.length,
         notifId: primaryNotifId,
         tag: uniqueTag
     };
