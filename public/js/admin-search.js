@@ -63,6 +63,7 @@
             });
 
             renderNaverSubApis(data.naverSubApis || []);
+            if (data.trending) renderAdminTrendingStatus(data.trending);
             if (data.webBot && typeof window.renderAdminWebBotSnapshot === 'function') {
                 window.renderAdminWebBotSnapshot(data.webBot);
             }
@@ -155,6 +156,113 @@
             if (labelEl) labelEl.value = '';
             loadAdminSearchStatus();
         } catch (_) {}
+    };
+
+    function renderAdminTrendingStatus(tr) {
+        if (!tr) return;
+        const badge = document.getElementById('adminTrendingStateBadge');
+        const meta = document.getElementById('adminTrendingMeta');
+        const enabledEl = document.getElementById('adminTrendingEnabled');
+        const extEl = document.getElementById('adminTrendingExternalEnabled');
+        const minEl = document.getElementById('adminTrendingRefreshMin');
+        const excEl = document.getElementById('adminTrendingExcludeInput');
+        const preview = document.getElementById('adminTrendingPreviewWrap');
+
+        if (enabledEl) enabledEl.checked = tr.enabled !== false;
+        if (extEl) extEl.checked = tr.externalEnabled !== false;
+        if (minEl) minEl.value = tr.refreshMinutes || 10;
+        if (excEl) excEl.value = Array.isArray(tr.excludeKeywords) ? tr.excludeKeywords.join(', ') : '';
+
+        if (badge) {
+            if (!tr.enabled) {
+                badge.textContent = '비활성화 (OFF)';
+                badge.style.background = '#f1f5f9';
+                badge.style.color = '#64748b';
+            } else if (tr.sourceMode === 'newsroom_fallback') {
+                badge.textContent = '뉴스룸 폴백 운영 중';
+                badge.style.background = '#fef3c7';
+                badge.style.color = '#b45309';
+            } else {
+                badge.textContent = `정상 (${tr.sourceMode === 'hybrid' ? '하이브리드' : '트렌드'})`;
+                badge.style.background = '#dcfce7';
+                badge.style.color = '#15803d';
+            }
+        }
+
+        if (meta) {
+            const parts = [
+                `갱신: ${tr.updatedAt || '-'}`,
+                `외부 ${tr.lastExternalCount || 0}건 / 뉴스룸 ${tr.lastInternalCount || 0}건`,
+                `AI 요약 캐시 ${tr.aiCacheCount || 0}건`
+            ];
+            if (tr.lastError) parts.push(`참고: 외부(${tr.lastError})`);
+            meta.textContent = parts.join(' · ');
+        }
+
+        if (preview) {
+            preview.replaceChildren();
+            const list = Array.isArray(tr.preview) ? tr.preview : [];
+            if (!list.length) {
+                const empty = document.createElement('span');
+                empty.style.cssText = 'font-size:0.8rem;color:#64748b;';
+                empty.textContent = '표시 중인 실시간 이슈가 없습니다.';
+                preview.appendChild(empty);
+            } else {
+                list.forEach((it) => {
+                    const chip = document.createElement('span');
+                    chip.style.cssText = 'display:inline-flex;align-items:center;gap:0.25rem;padding:3px 8px;border:1px solid #e2e8f0;border-radius:999px;background:#f8fafc;font-size:0.78rem;color:#0f172a;';
+                    chip.textContent = `${it.rank}. ${it.keyword} (${it.category || '이슈'})`;
+                    preview.appendChild(chip);
+                });
+            }
+        }
+    }
+
+    window.saveAdminTrendingSettings = async function () {
+        const enabledEl = document.getElementById('adminTrendingEnabled');
+        const extEl = document.getElementById('adminTrendingExternalEnabled');
+        const minEl = document.getElementById('adminTrendingRefreshMin');
+        const excEl = document.getElementById('adminTrendingExcludeInput');
+        try {
+            const res = await fetch('/api/admin/search/trending/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({
+                    enabled: enabledEl ? enabledEl.checked : true,
+                    externalEnabled: extEl ? extEl.checked : true,
+                    refreshMinutes: minEl ? parseInt(minEl.value, 10) || 10 : 10,
+                    excludeKeywords: excEl ? excEl.value : ''
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                if (data.trending) renderAdminTrendingStatus(data.trending);
+                alert(data.message || '실시간 이슈 설정을 저장했습니다.');
+            } else {
+                alert(data.message || '저장에 실패했습니다.');
+            }
+        } catch (_) {
+            alert('실시간 이슈 설정 저장 중 오류가 발생했습니다.');
+        }
+    };
+
+    window.refreshAdminTrendingIssues = async function () {
+        const btn = document.getElementById('btnAdminTrendingRefresh');
+        if (btn) btn.disabled = true;
+        try {
+            const res = await fetch('/api/admin/search/trending/refresh', {
+                method: 'POST',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.success && data.trending) {
+                renderAdminTrendingStatus(data.trending);
+            }
+        } catch (_) {
+        } finally {
+            if (btn) btn.disabled = false;
+        }
     };
 
     window.loadAdminSearchStatus = loadAdminSearchStatus;

@@ -474,5 +474,6 @@ router.patch('/settings', authenticateToken, async (req, res) => {
 });
 
 router.use('/clips', require('./searchClips.routes'));
+router.use('/trending', require('./searchTrending.routes'));
 
 module.exports = router;

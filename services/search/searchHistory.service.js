@@ -240,12 +240,12 @@ async function getSuggestions(user, rawPrefix) {
 
     const userSources = await getCachedUserSources(userId, isAdmin, hasBlood);
 
-    // 빈 입력(포커스 시): 최근 검색어(삭제 가능) + 추천 키워드 반환
+    // 빈 입력(포커스 시): 최근 검색어(삭제 가능) + 실시간 이슈 TOP 4 + 추천 키워드 반환
     if (!q) {
         getCachedSharedSources().catch(() => {});
         const out = [];
         const seen = new Set();
-        for (const h of userSources.history.slice(0, 6)) {
+        for (const h of userSources.history.slice(0, 4)) {
             const k = h.query.toLowerCase();
             if (!seen.has(k)) {
                 seen.add(k);
@@ -258,6 +258,24 @@ async function getSuggestions(user, rawPrefix) {
                 });
             }
         }
+        try {
+            const { getTrendingIssues } = require('./trendingIssues.service');
+            const trending = await getTrendingIssues({ force: false });
+            if (trending && trending.enabled && Array.isArray(trending.items)) {
+                for (const item of trending.items.slice(0, 4)) {
+                    const k = String(item.keyword || '').toLowerCase();
+                    if (!k || seen.has(k)) continue;
+                    seen.add(k);
+                    out.push({
+                        text: item.keyword,
+                        type: 'trending',
+                        icon: '🔥',
+                        badge: `실시간 ${item.rank}위`,
+                        subtitle: item.headline ? item.headline.slice(0, 44) : item.category
+                    });
+                }
+            }
+        } catch (_) {}
         for (const hint of STATIC_DICTIONARY_HINTS.slice(0, 5)) {
             const k = hint.text.toLowerCase();
             if (!seen.has(k)) {

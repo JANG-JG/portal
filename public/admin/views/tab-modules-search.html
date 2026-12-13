@@ -59,6 +59,53 @@
             </div>
         </div>
 
+        <!-- 카드 1-2: 🔥 실시간 통합 이슈 TOP 10 관제 -->
+        <div class="admin-card" style="margin-top:1rem;">
+            <div class="admin-card-header" style="flex-wrap:wrap; gap:0.5rem;">
+                <div>
+                    <h3>🔥 실시간 통합 이슈 TOP 10 관제</h3>
+                    <p id="adminTrendingMeta" style="font-size:0.8rem; color:#64748b; margin:0.25rem 0 0;">
+                        포털 메인 롤링 바·검색 홈·검색바 추천에 노출되는 실시간 이슈 수집 상태와 제외 키워드를 관리합니다.
+                    </p>
+                </div>
+                <div style="display:flex; gap:0.45rem; align-items:center; flex-wrap:wrap;">
+                    <span id="adminTrendingStateBadge" class="badge" style="background:#f1f5f9; color:#334155; padding:4px 10px; border-radius:999px; font-weight:700; font-size:0.78rem;">
+                        확인 중...
+                    </span>
+                    <button type="button" id="btnAdminTrendingRefresh" class="btn-admin btn-admin-outline btn-admin-sm" onclick="refreshAdminTrendingIssues()">
+                        🔄 즉시 재수집
+                    </button>
+                </div>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:0.6rem; align-items:center; margin-top:0.6rem;">
+                <label style="display:inline-flex; align-items:center; gap:0.35rem; font-size:0.84rem; font-weight:600; cursor:pointer;">
+                    <input type="checkbox" id="adminTrendingEnabled" checked>
+                    포털·검색 홈 실시간 이슈 노출 (ON/OFF)
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:0.35rem; font-size:0.84rem; font-weight:600; cursor:pointer;">
+                    <input type="checkbox" id="adminTrendingExternalEnabled" checked>
+                    외부 급상승 검색어(구글 트렌드) 결합
+                </label>
+                <label style="display:inline-flex; align-items:center; gap:0.35rem; font-size:0.84rem; font-weight:600;">
+                    갱신 주기(분)
+                    <input type="number" id="adminTrendingRefreshMin" min="5" max="60" value="10" style="width:68px; min-height:34px; padding:0 0.45rem; border:1px solid #cbd5e1; border-radius:6px; font-size:0.84rem;">
+                </label>
+            </div>
+            <div style="margin-top:0.7rem;">
+                <label for="adminTrendingExcludeInput" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.3rem;">
+                    제외 키워드 (쉼표로 구분 — 포함 시 TOP 10에서 자동 제외)
+                </label>
+                <input type="text" id="adminTrendingExcludeInput" placeholder="예: 가십, 스포일러, 광고" style="width:100%; box-sizing:border-box; min-height:38px; padding:0.4rem 0.65rem; border:1px solid #cbd5e1; border-radius:8px; font-size:0.85rem;">
+                <button type="button" class="btn-admin btn-admin-primary btn-admin-sm" style="margin-top:0.5rem; width:100%; min-height:40px;" onclick="saveAdminTrendingSettings()">
+                    💾 실시간 이슈 설정 저장
+                </button>
+            </div>
+            <div style="margin-top:0.75rem; padding-top:0.7rem; border-top:1px solid var(--border-color, #e2e8f0);">
+                <div style="font-size:0.8rem; font-weight:700; color:#475569; margin-bottom:0.4rem;">현재 노출 중인 TOP 10 미리보기</div>
+                <div id="adminTrendingPreviewWrap" style="display:flex; flex-wrap:wrap; gap:0.35rem;"></div>
+            </div>
+        </div>
+
         <!-- 카드 2: 🤖 한국형 표적 웹봇(WebBot) 스토리지 · 즉시 수집 관제 -->
         <div class="admin-card" style="margin-top:1rem;">
             <div class="admin-card-header" style="flex-wrap:wrap; gap:0.5rem;">

@@ -47,11 +47,13 @@ async function getWebBotWithMeili() {
 
 router.get('/status', async (req, res) => {
     try {
-        const [status, webBot] = await Promise.all([
+        const { getTrendingAdminStatus } = require('../../services/search/trendingIssues.service');
+        const [status, webBot, trending] = await Promise.all([
             getSearchEngineStatus(),
-            getWebBotWithMeili()
+            getWebBotWithMeili(),
+            getTrendingAdminStatus().catch(() => null)
         ]);
-        res.json({ success: true, ...status, webBot });
+        res.json({ success: true, ...status, webBot, trending });
     } catch (e) {
         console.error('[Admin search status err]:', e);
         res.status(500).json({ success: false, message: '검색 엔진 상태 조회 실패' });
@@ -315,6 +317,41 @@ router.delete('/naver-subapi/:code', async (req, res) => {
     }
 });
 
+router.post('/trending/settings', async (req, res) => {
+    try {
+        const { updateTrendingSettings, getTrendingAdminStatus } = require('../../services/search/trendingIssues.service');
+        const body = req.body || {};
+        await updateTrendingSettings({
+            enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+            externalEnabled: typeof body.externalEnabled === 'boolean' ? body.externalEnabled : undefined,
+            excludeKeywords: body.excludeKeywords,
+            refreshMinutes: body.refreshMinutes
+        });
+        const trending = await getTrendingAdminStatus();
+        res.json({ success: true, trending, message: '실시간 이슈 설정을 저장했습니다.' });
+    } catch (e) {
+        console.error('[Admin trending settings err]:', e);
+        res.status(500).json({ success: false, message: '실시간 이슈 설정 저장에 실패했습니다.' });
+    }
+});
+
+router.post('/trending/refresh', async (req, res) => {
+    try {
+        const {
+            refreshTrendingIssues,
+            clearTrendingBriefingCache,
+            getTrendingAdminStatus
+        } = require('../../services/search/trendingIssues.service');
+        clearTrendingBriefingCache();
+        await refreshTrendingIssues(true);
+        const trending = await getTrendingAdminStatus();
+        res.json({ success: true, trending, message: '실시간 이슈 TOP 10을 새로 수집했습니다.' });
+    } catch (e) {
+        console.error('[Admin trending refresh err]:', e);
+        res.status(500).json({ success: false, message: '실시간 이슈 새로고침에 실패했습니다.' });
+    }
+});
+
 router.post('/clear-cache', async (req, res) => {
     const clearedExt = clearExternalCache();
     const clearedSuggest = clearExternalSuggestCache();
@@ -323,11 +360,12 @@ router.post('/clear-cache', async (req, res) => {
     const { clearMapWidgetCache } = require('../../services/search/kakaoMapWidget.service');
     const { clearRegionCompositeCache } = require('../../services/search/regionComposite.service');
     const { clearAiSummaryCache } = require('../../services/search/searchAiBriefing.service');
+    const { clearTrendingBriefingCache } = require('../../services/search/trendingIssues.service');
     const clearedMap = clearMapWidgetCache() + clearRegionCompositeCache();
-    const clearedAi = clearAiSummaryCache();
+    const clearedAi = clearAiSummaryCache() + clearTrendingBriefingCache();
     const clearedBot = await clearAllWebBotCaches().catch(() => 0);
     const cleared = clearedExt + clearedSuggest + clearedRelated + clearedMap + clearedAi + clearedBot;
-    res.json({ success: true, cleared, message: `검색·추천·연관·지역·지도·AI·웹봇 캐시 ${cleared}건을 비웠습니다.` });
+    res.json({ success: true, cleared, message: `검색·추천·연관·지역·지도·AI·실시간이슈·웹봇 캐시 ${cleared}건을 비웠습니다.` });
 });
 
 module.exports = router;
