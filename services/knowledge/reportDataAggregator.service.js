@@ -12,9 +12,14 @@ const {
     fetchBloodSummary,
     fetchAssetSummary,
     fetchPersonalCalendar,
-    fetchFamilyCalendar
+    fetchFamilyCalendar,
+    fetchWeather
 } = require('../ai/aiDataFetchers.service');
-const { getTopNewsIssues } = require('../newsHeadline.service');
+const {
+    getTopNewsIssues,
+    getWeeklyTopNewsIssues,
+    getDailyWeatherSummary
+} = require('../newsHeadline.service');
 const { getWikiSummary } = require('../wikiSummary.service');
 const { listRecentUserClips, ensureUserClipSchema } = require('../search/userClipStore.service');
 const { outingDb } = require('../outing/outingDb.service');
@@ -237,61 +242,142 @@ async function listActivePortalUsers() {
     });
 }
 
-function mergeCalendarEvents(personalCal, familyCal) {
-    const merged = [
-        ...((personalCal && Array.isArray(personalCal.events)) ? personalCal.events : []),
-        ...((familyCal && Array.isArray(familyCal.events)) ? familyCal.events : [])
-    ].map((ev) => ({
+function normalizeCalendarEvents(cal) {
+    if (!cal || !Array.isArray(cal.events)) return [];
+    return cal.events.map((ev) => ({
         event_date: ev.date || ev.event_date || '',
         event_time: ev.time || ev.event_time || '',
         title: ev.title || '일정'
     })).sort((a, b) => `${a.event_date} ${a.event_time}`.localeCompare(`${b.event_date} ${b.event_time}`));
-    return merged;
+}
+
+function mergeCalendarEvents(personalCal, familyCal) {
+    return [
+        ...normalizeCalendarEvents(personalCal),
+        ...normalizeCalendarEvents(familyCal)
+    ].sort((a, b) => `${a.event_date} ${a.event_time}`.localeCompare(`${b.event_date} ${b.event_time}`));
+}
+
+async function fetchBriefingWeather(todayKst, city = 'Seoul') {
+    try {
+        const dbWeather = await getDailyWeatherSummary(todayKst);
+        if (dbWeather && dbWeather.weather_info && dbWeather.date === todayKst) {
+            return String(dbWeather.weather_info).replace(/\s+/g, ' ').trim().slice(0, 140);
+        }
+    } catch (_) {}
+    try {
+        const live = await fetchWeather(city || 'Seoul');
+        if (live && live.available) {
+            const parts = [
+                live.city || city || '서울',
+                live.description || live.condition || '',
+                live.temp !== undefined ? `${live.temp}℃` : '',
+                (live.minTemp !== undefined && live.maxTemp !== undefined) ? `(최저 ${live.minTemp}℃ / 최고 ${live.maxTemp}℃)` : ''
+            ].filter(Boolean);
+            if (parts.length) return parts.join(' ');
+        }
+    } catch (_) {}
+    return '';
 }
 
 /**
- * 사용자별 데일리/주간 리포트 원천 데이터 집계
+ * 전 가족 공용 데이터 집계 (날씨·핵심 뉴스·가족 일정·나들이·가족 위키)
  */
-async function aggregateUserReportData(user, reportType = 'daily') {
+async function aggregateSharedReportData(reportType = 'daily', weatherCity = 'Seoul') {
+    const isWeekly = reportType === 'weekly';
+    const dateInfo = getKstDateInfo();
+    const startDate = dateInfo.todayKst;
+    const pastStartDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
+    const yesterdayDate = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
+    const endDate = new Date(Date.now() + (isWeekly ? 7 : 2) * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
+
+    const [
+        weatherSummary,
+        newsIssues,
+        familyCal,
+        pastFamilyCal,
+        wikiSummary,
+        outings
+    ] = await Promise.all([
+        isWeekly ? Promise.resolve('') : fetchBriefingWeather(startDate, weatherCity),
+        isWeekly
+            ? Promise.resolve().then(() => getWeeklyTopNewsIssues(6)).catch(() => [])
+            : Promise.resolve().then(() => getTopNewsIssues(startDate, 5)).catch(() => []),
+        fetchFamilyCalendar(startDate, endDate).catch(() => null),
+        isWeekly ? fetchFamilyCalendar(pastStartDate, yesterdayDate).catch(() => null) : Promise.resolve(null),
+        isWeekly ? Promise.resolve().then(() => getWikiSummary()).catch(() => null) : Promise.resolve(null),
+        isWeekly ? fetchWeeklyOutings(pastStartDate, startDate, endDate).catch(() => ({ visits: [], trips: [] })) : Promise.resolve({ visits: [], trips: [] })
+    ]);
+
+    return {
+        reportType: isWeekly ? 'weekly' : 'daily',
+        periodKey: isWeekly ? dateInfo.weekKey : dateInfo.todayKst,
+        dateInfo,
+        startDate,
+        pastStartDate,
+        yesterdayDate,
+        endDate,
+        weatherSummary: weatherSummary || '',
+        news: Array.isArray(newsIssues) ? newsIssues : [],
+        familyCalendar: { events: normalizeCalendarEvents(familyCal) },
+        pastFamilyCalendar: { events: isWeekly ? normalizeCalendarEvents(pastFamilyCal) : [] },
+        wikiSummary: wikiSummary || null,
+        outings: outings || { visits: [], trips: [] }
+    };
+}
+
+/**
+ * 사용자별 개인 데이터 존재 여부 판별 (없으면 공용 브리핑만 즉시 재사용)
+ */
+function hasPersonalReportData(agg) {
+    if (!agg) return false;
+    const hasPersonalCal = Boolean(agg.personalCalendar?.events?.length || agg.pastPersonalCalendar?.events?.length);
+    const hasBloodToday = Boolean(agg.bloodToday && agg.bloodToday.available);
+    const hasBloodWeekly = Boolean(
+        agg.bloodWeekly && (
+            agg.bloodWeekly.measureCount > 0 ||
+            agg.bloodWeekly.medDays > 0 ||
+            agg.bloodWeekly.upcomingHospitals?.length ||
+            agg.bloodWeekly.childFevers?.length
+        )
+    );
+    const hasAsset = Boolean(agg.assetSummary && agg.assetSummary.available && Number(agg.assetSummary.totalValuationKrw || 0) > 0);
+    const hasClips = Boolean(Array.isArray(agg.clips) && agg.clips.length > 0);
+    const hasMemos = Boolean(Array.isArray(agg.memos) && agg.memos.length > 0);
+    return hasPersonalCal || hasBloodToday || hasBloodWeekly || hasAsset || hasClips || hasMemos;
+}
+
+/**
+ * 사용자별 데일리/주간 리포트 원천 데이터 집계 (sharedOverride 전달 시 공용 데이터 재사용)
+ */
+async function aggregateUserReportData(user, reportType = 'daily', sharedOverride = null) {
     await ensureUserClipSchema();
     const userId = user.username || 'admin';
     const isWeekly = reportType === 'weekly';
     const lookbackMs = Date.now() - (isWeekly ? 7 : 1) * 24 * 60 * 60 * 1000;
-    const dateInfo = getKstDateInfo();
-
-    const startDate = dateInfo.todayKst;
-    const pastStartDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
-    const yesterdayDate = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
-    const endDateObj = new Date(Date.now() + (isWeekly ? 7 : 2) * 24 * 60 * 60 * 1000);
-    const endDate = endDateObj.toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
+    const shared = sharedOverride || await aggregateSharedReportData(reportType, user.weather_city || 'Seoul');
+    const { dateInfo, startDate, pastStartDate, yesterdayDate, endDate } = shared;
 
     const [
         clips,
-        newsIssues,
         personalCal,
-        familyCal,
         pastPersonalCal,
-        pastFamilyCal,
         bloodToday,
         bloodWeekly,
         assetSummary,
-        wikiSummary,
-        memos,
-        outings
+        memos
     ] = await Promise.all([
-        listRecentUserClips(userId, lookbackMs, isWeekly ? 10 : 6).catch(() => []),
-        Promise.resolve().then(() => getTopNewsIssues(isWeekly ? 6 : 5)).catch(() => []),
+        listRecentUserClips(userId, lookbackMs, isWeekly ? 8 : 5).catch(() => []),
         fetchPersonalCalendar(user, startDate, endDate).catch(() => null),
-        fetchFamilyCalendar(startDate, endDate).catch(() => null),
         isWeekly ? fetchPersonalCalendar(user, pastStartDate, yesterdayDate).catch(() => null) : Promise.resolve(null),
-        isWeekly ? fetchFamilyCalendar(pastStartDate, yesterdayDate).catch(() => null) : Promise.resolve(null),
         fetchBloodSummary(user).catch(() => null),
         isWeekly ? fetchWeeklyBloodStats(user, startDate, endDate).catch(() => null) : Promise.resolve(null),
         isWeekly ? fetchAssetSummary(user).catch(() => null) : Promise.resolve(null),
-        isWeekly ? Promise.resolve().then(() => getWikiSummary()).catch(() => null) : Promise.resolve(null),
-        isWeekly ? fetchWeeklyMemos(user).catch(() => []) : Promise.resolve([]),
-        isWeekly ? fetchWeeklyOutings(pastStartDate, startDate, endDate).catch(() => ({ visits: [], trips: [] })) : Promise.resolve({ visits: [], trips: [] })
+        isWeekly ? fetchWeeklyMemos(user).catch(() => []) : Promise.resolve([])
     ]);
+
+    const normPersonalCal = { events: normalizeCalendarEvents(personalCal) };
+    const normPastPersonalCal = { events: isWeekly ? normalizeCalendarEvents(pastPersonalCal) : [] };
 
     return {
         user: {
@@ -299,24 +385,31 @@ async function aggregateUserReportData(user, reportType = 'daily') {
             nickname: user.nickname || userId,
             role: user.role || 'family'
         },
-        reportType: isWeekly ? 'weekly' : 'daily',
-        periodKey: isWeekly ? dateInfo.weekKey : dateInfo.todayKst,
+        reportType: shared.reportType,
+        periodKey: shared.periodKey,
         dateInfo,
+        weatherSummary: shared.weatherSummary,
         clips: Array.isArray(clips) ? clips : [],
-        news: Array.isArray(newsIssues) ? newsIssues : [],
-        calendar: { events: mergeCalendarEvents(personalCal, familyCal) },
-        pastCalendar: { events: isWeekly ? mergeCalendarEvents(pastPersonalCal, pastFamilyCal) : [] },
+        news: shared.news,
+        familyCalendar: shared.familyCalendar,
+        pastFamilyCalendar: shared.pastFamilyCalendar,
+        personalCalendar: normPersonalCal,
+        pastPersonalCalendar: normPastPersonalCal,
+        calendar: { events: mergeCalendarEvents(normPersonalCal, shared.familyCalendar) },
+        pastCalendar: { events: isWeekly ? mergeCalendarEvents(normPastPersonalCal, shared.pastFamilyCalendar) : [] },
         bloodToday: bloodToday || null,
         bloodWeekly: bloodWeekly || null,
         assetSummary: assetSummary || null,
-        wikiSummary: wikiSummary || null,
+        wikiSummary: shared.wikiSummary,
         memos: Array.isArray(memos) ? memos : [],
-        outings: outings || { visits: [], trips: [] }
+        outings: shared.outings
     };
 }
 
 module.exports = {
     getKstDateInfo,
     listActivePortalUsers,
-    aggregateUserReportData
+    aggregateSharedReportData,
+    aggregateUserReportData,
+    hasPersonalReportData
 };

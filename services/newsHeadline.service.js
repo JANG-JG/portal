@@ -87,9 +87,13 @@ function clusterTopIssues(articles, limit) {
         media_name: c.lead.media_name,
         category_name: c.category,
         published_at: c.lead.published_at,
+        summary: c.lead.summary ? String(c.lead.summary).replace(/\s+/g, ' ').trim() : '',
         report_count: c.total
     }));
 }
+
+let weeklyCache = { date: '', ts: 0, items: [] };
+const WEEKLY_CACHE_TTL_MS = 5 * 60 * 1000;
 
 /**
  * 오늘(KST)의 주요 이슈 Top N 반환 (2분 캐시)
@@ -142,6 +146,42 @@ function getTopNewsIssues(todayKst, limit = 5) {
                     cache = { date: targetDate, ts: now, items };
                     resolve(items.slice(0, maxLimit));
                 } catch (e) {
+                    resolve([]);
+                }
+            }
+        );
+    });
+}
+
+/**
+ * 최근 7일(주간) 주요 이슈 Top N 반환 (5분 캐시, 주간 리포트 전용)
+ */
+function getWeeklyTopNewsIssues(limit = 6) {
+    const todayKst = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+    const startKst = new Date(Date.now() + 9 * 3600000 - 6 * 86400000).toISOString().slice(0, 10);
+    const now = Date.now();
+    if (weeklyCache.date === todayKst && now - weeklyCache.ts < WEEKLY_CACHE_TTL_MS && weeklyCache.items.length) {
+        return Promise.resolve(weeklyCache.items.slice(0, limit));
+    }
+    return new Promise((resolve) => {
+        if (!newsDb) return resolve([]);
+        newsDb.all(
+            `SELECT id, category_name, title, link, media_name, summary, published_at, image_url
+             FROM news_articles
+             WHERE date >= ? AND date <= ?
+               AND category_name != '속보'
+               AND title NOT LIKE '%[속보]%' AND title NOT LIKE '%(속보)%'
+             ORDER BY id DESC LIMIT 1200`,
+            [startKst, todayKst],
+            (err, rows) => {
+                if (err || !rows || rows.length === 0) {
+                    return getTopNewsIssues(todayKst, limit).then(resolve);
+                }
+                try {
+                    const items = clusterTopIssues(rows, 10);
+                    weeklyCache = { date: todayKst, ts: now, items };
+                    resolve(items.slice(0, limit));
+                } catch (_) {
                     resolve([]);
                 }
             }
@@ -297,6 +337,7 @@ function getDailyWeatherSummary(todayKst) {
 
 module.exports = {
     getTopNewsIssues,
+    getWeeklyTopNewsIssues,
     searchNewsByKeyword,
     getRecentBreaking,
     getLatestByCategories,

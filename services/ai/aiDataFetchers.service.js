@@ -68,11 +68,13 @@ function safeDecryptCalendar(cipherText, userId, isFamily = false) {
 async function fetchBloodSummary(user) {
     if (!user || (!isAdmin(user) && !isServiceAllowed(user, 'blood'))) return null;
     const userId = user.username || 'admin';
+    const admin = isAdmin(user);
+    const scopeSql = admin ? `(user_id = 'admin' OR user_id = ? OR user_id IS NULL)` : `user_id = ?`;
     const today = getTodayKst();
 
     return new Promise((resolve) => {
         db.get(
-            'SELECT systolic, diastolic, pulse, measured_at FROM records WHERE user_id = ? AND systolic IS NOT NULL ORDER BY measured_at DESC LIMIT 1',
+            `SELECT systolic, diastolic, pulse, measured_at FROM records WHERE ${scopeSql} AND systolic IS NOT NULL ORDER BY measured_at DESC LIMIT 1`,
             [userId],
             (err, row) => {
                 if (err || !row) {
@@ -84,9 +86,9 @@ async function fetchBloodSummary(user) {
                 const isTodayMeasured = row.measured_at ? row.measured_at.startsWith(today) : false;
 
                 db.get(
-                    `SELECT 1 FROM records WHERE user_id = ? AND substr(medication_time, 1, 10) = ?
+                    `SELECT 1 FROM records WHERE ${scopeSql} AND substr(medication_time, 1, 10) = ?
                      UNION ALL
-                     SELECT 1 FROM health_medication_logs WHERE user_id = ? AND log_date = ? AND status = 'taken'
+                     SELECT 1 FROM health_medication_logs WHERE ${scopeSql} AND log_date = ? AND status = 'taken'
                      LIMIT 1`,
                     [userId, today, userId, today],
                     (mErr, todayMed) => {

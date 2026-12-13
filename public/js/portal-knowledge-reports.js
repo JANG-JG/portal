@@ -11,7 +11,7 @@
     let historyCache = { daily: [], weekly: [] };
     let selectedHistoryId = { daily: null, weekly: null };
     let activeTab = 'daily';
-    let selectedMode = 'precision';
+    let selectedMode = 'fast';
     let dialogEl = null;
     let pollTimer = null;
 

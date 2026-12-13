@@ -104,8 +104,8 @@ router.put('/preferences', authenticateToken, async (req, res) => {
 router.post('/generate', authenticateToken, async (req, res) => {
     const userId = req.user.username || 'admin';
     const typeRaw = String(req.body?.type || 'daily').trim();
-    const modeRaw = String(req.body?.mode || 'precision').trim();
-    const mode = modeRaw === 'fast' ? 'fast' : 'precision';
+    const modeRaw = String(req.body?.mode || 'fast').trim();
+    const mode = modeRaw === 'precision' ? 'precision' : 'fast';
 
     if (typeRaw !== 'daily' && typeRaw !== 'weekly') {
         return res.status(400).json({ success: false, message: '리포트 유형은 daily 또는 weekly만 허용됩니다.' });
@@ -148,7 +148,8 @@ router.post('/generate', authenticateToken, async (req, res) => {
         username: userId,
         role: req.user.role || 'family',
         nickname: req.user.nickname || userId,
-        allowed_services: req.user.allowed_services || null
+        allowed_services: req.user.allowed_services || null,
+        weather_city: req.user.weather_city || 'Seoul'
     };
 
     // Cloudflare 100초 프록시 타임아웃(524) 방지를 위해 비동기 백그라운드 실행 후 202 즉시 응답
