@@ -292,11 +292,11 @@
                 mount,
                 {
                     icon: '🗞️',
-                    title: '실시간 외부 뉴스',
+                    title: '주요 최신 뉴스',
                     countLabel: tab === 'wikiNews' ? `${H.formatTotalCount(meta.total, newsItems.length)} · ${meta.page || 1}페이지` : `상위 ${newsItems.length}건`,
                     moreTab: canMoreNews ? 'wikiNews' : null,
                     moreChipText: '뉴스 더보기 ›',
-                    footerMoreLabel: canMoreNews ? '🗞️ 실시간 뉴스 결과 더보기 ›' : null,
+                    footerMoreLabel: canMoreNews ? '🗞️ 주요 최신 뉴스 더보기 ›' : null,
                     paginationMeta: tab === 'wikiNews' ? meta : null,
                     onSwitchTab,
                     onPageChange
@@ -306,13 +306,16 @@
                     R.renderListItems(sec, rows, query, (it) => ({
                         title: it.title,
                         desc: it.description,
-                        source: it.source || (it.provider === 'google_news_rss' ? '구글 뉴스' : ''),
+                        source: it.isNewsroom
+                            ? `📰 뉴스룸${it.source && it.source !== 'JG 뉴스룸' ? ' · ' + it.source : ''}`
+                            : (it.source || (it.provider === 'google_news_rss' ? '구글 뉴스' : '')),
+                        tag: it.tag || '',
                         date: it.date || '',
                         thumbnail: it.thumbnail || null,
                         images: pickImages(it.link, it.images, it.thumbnail),
                         url: it.link,
-                        external: true,
-                        clippable: true,
+                        external: Boolean(it.link && it.link !== '/go/news'),
+                        clippable: Boolean(it.link && it.link !== '/go/news'),
                         clipped: Boolean(it.clipped),
                         clipCategory: 'news'
                     }));

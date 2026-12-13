@@ -276,8 +276,14 @@
             title: it.title,
             desc: it.description,
             source: it.source || '',
+            tag: it.tag || '',
             relevanceScore: typeof it.relevanceScore === 'number' ? it.relevanceScore : null,
-            categoryBadge: { label: it.source ? `🗞️ ${it.source}` : '🗞️ 뉴스', tone: 'news' },
+            categoryBadge: {
+                label: it.isNewsroom
+                    ? (it.source ? `📰 뉴스룸 · ${it.source}` : '📰 뉴스룸')
+                    : (it.source ? `🗞️ ${it.source}` : '🗞️ 뉴스'),
+                tone: 'news'
+            },
             date: it.date || '',
             thumbnail: it.thumbnail || null,
             images: pickImages(it.link, it.images, it.thumbnail),

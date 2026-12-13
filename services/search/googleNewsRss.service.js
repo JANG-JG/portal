@@ -92,6 +92,8 @@ function stripPublisherSuffix(title, source) {
     return cleanTitle;
 }
 
+const MAJOR_PRESS_PATTERN = /(연합뉴스|뉴시스|뉴스1|KBS|MBC|SBS|YTN|JTBC|MBN|채널A|TV조선|조선일보|중앙일보|동아일보|한겨레|경향신문|한국일보|서울신문|국민일보|세계일보|매일경제|한국경제|서울경제|머니투데이|이데일리|파이낸셜뉴스|아시아경제|헤럴드경제|지디넷코리아|전자신문|디지털타임스|블로터)/i;
+
 function parseGoogleNewsRss(xmlText, maxItems = 15) {
     const items = [];
     const blocks = String(xmlText || '').match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) || [];
@@ -113,21 +115,21 @@ function parseGoogleNewsRss(xmlText, maxItems = 15) {
 
         items.push({
             title,
-            description: source ? `${source} · 구글 뉴스 최신 보도` : '구글 뉴스 최신 보도',
+            description: source ? `${source} · 구글 뉴스 주요 보도` : '구글 뉴스 주요 보도',
             link,
             domain,
             source: source || '구글 뉴스',
             date,
             publishedAtMs,
+            sourceRank: items.length,
             provider: 'google_news_rss'
         });
 
-        if (items.length >= maxItems * 2) break;
+        if (items.length >= maxItems) break;
     }
 
-    // 최신 발행일 우선 정렬 후 상한 적용
-    items.sort((a, b) => (b.publishedAtMs || 0) - (a.publishedAtMs || 0));
-    return items.slice(0, maxItems);
+    // 구글 뉴스 RSS가 제공하는 주요 뉴스(관련도·중요도) 원본 순서를 그대로 보존
+    return items;
 }
 
 function getRssCache(key) {
@@ -206,58 +208,95 @@ function normalizeHeadlineKey(title) {
 function computeNewsRecencyAdjustment(publishedAtMs) {
     if (!publishedAtMs || !Number.isFinite(publishedAtMs)) return -4;
     const ageHours = Math.max(0, (Date.now() - publishedAtMs) / (1000 * 60 * 60));
-    if (ageHours <= 24) return 22;
-    if (ageHours <= 72) return 16;
-    if (ageHours <= 24 * 7) return 10;
-    if (ageHours <= 24 * 14) return 4;
+    if (ageHours <= 24) return 18;
+    if (ageHours <= 72) return 14;
+    if (ageHours <= 24 * 7) return 9;
+    if (ageHours <= 24 * 14) return 3;
     if (ageHours <= 24 * 30) return 0;
-    if (ageHours <= 24 * 180) return -10;
-    if (ageHours <= 24 * 365) return -20;
-    return -30;
+    if (ageHours <= 24 * 180) return -12;
+    if (ageHours <= 24 * 365) return -24;
+    return -34;
+}
+
+function normalizeInternalNewsItem(n, idx) {
+    if (!n || !n.title) return null;
+    const rawLink = n.link ? sanitizeSafeUrl(n.link) : '/go/news';
+    const safeLink = rawLink || '/go/news';
+    const rawDate = n.published_at || n.date || '';
+    const pubMs = parseDateMs(rawDate);
+    return {
+        title: String(n.title).trim(),
+        description: String(n.summary || '').trim().slice(0, 160),
+        link: safeLink,
+        domain: extractCleanDomain(safeLink) || 'newsroom',
+        source: String(n.media_name || 'JG 뉴스룸').trim(),
+        tag: String(n.category_name || '').trim(),
+        date: pubMs ? formatKstDateTime(pubMs) : String(n.date || '').trim(),
+        publishedAtMs: pubMs,
+        sourceRank: idx,
+        provider: 'newsroom',
+        isNewsroom: true
+    };
 }
 
 /**
- * 구글 뉴스 RSS + 네이버 뉴스 API 결과 중복 제거 및 정확도+최신성 결합 정렬
+ * 구글 뉴스 RSS + 네이버 뉴스 API (+ 뉴스룸) 중복 제거 및 주요 뉴스순+최신성 결합 정렬
  */
 function mergeAndRankNews(query, googleItems = [], naverItems = [], options = {}) {
-    const mode = options.mode || 'all';
     const sort = options.sort === 'date' ? 'date' : 'relevance';
     const maxCount = Math.max(1, Math.min(30, parseInt(options.maxCount, 10) || 15));
+    const internalItems = Array.isArray(options.internalItems) ? options.internalItems : [];
 
     const byHeadline = new Map();
     const seenLinks = new Set();
 
     const ingest = (rawItem, rankIdx, defaultProvider) => {
         if (!rawItem || !rawItem.title || !rawItem.link) return;
-        const safeLink = sanitizeSafeUrl(rawItem.link);
-        if (!safeLink || seenLinks.has(safeLink)) return;
+        const safeLink = rawItem.link === '/go/news' ? '/go/news' : sanitizeSafeUrl(rawItem.link);
+        if (!safeLink) return;
+        if (safeLink !== '/go/news' && seenLinks.has(safeLink)) return;
 
         const headlineKey = normalizeHeadlineKey(rawItem.title);
         if (!headlineKey) return;
 
         const pubMs = Number(rawItem.publishedAtMs) || parseDateMs(rawItem.date || rawItem.pubDate || '');
+        const provider = rawItem.provider || defaultProvider;
+        const sourceRank = Number.isFinite(rawItem.sourceRank) ? rawItem.sourceRank : rankIdx;
         const item = {
             ...rawItem,
             link: safeLink,
-            provider: rawItem.provider || defaultProvider,
-            publishedAtMs: pubMs
+            provider,
+            sourceRank,
+            publishedAtMs: pubMs,
+            isNewsroom: Boolean(rawItem.isNewsroom || provider === 'newsroom')
         };
         const snsInfo = detectSnsSource(safeLink);
         if (snsInfo) item.sns = snsInfo;
 
         const existing = byHeadline.get(headlineKey);
         if (!existing) {
-            seenLinks.add(safeLink);
-            byHeadline.set(headlineKey, { item, rankIdx });
+            if (safeLink !== '/go/news') seenLinks.add(safeLink);
+            byHeadline.set(headlineKey, {
+                item,
+                ranks: [sourceRank],
+                providers: new Set([provider])
+            });
             return;
         }
 
-        // 중복 기사일 경우 더 최신 기사 또는 본문 요약이 풍부한 네이버 기사 우선 보강
-        const existingIsGoogle = existing.item.provider === 'google_news_rss';
-        const incomingIsNaver = item.provider === 'naver_news';
-        if (incomingIsNaver && existingIsGoogle && item.description && item.description.length > 25) {
+        existing.providers.add(provider);
+        existing.ranks.push(sourceRank);
+        if (item.isNewsroom) {
+            existing.item.isNewsroom = true;
+            if (item.tag && !existing.item.tag) existing.item.tag = item.tag;
+        }
+        // 본문 요약이 풍부한 기사(뉴스룸 요약·네이버 요약)로 설명 보강
+        const existingIsGeneric = !existing.item.description || existing.item.description.includes('구글 뉴스 주요 보도');
+        if (existingIsGeneric && item.description && !item.description.includes('구글 뉴스 주요 보도') && item.description.length > 20) {
             existing.item.description = item.description;
-            if (!existing.item.source && item.source) existing.item.source = item.source;
+        }
+        if ((!existing.item.source || existing.item.source === '구글 뉴스') && item.source) {
+            existing.item.source = item.source;
         }
         if (pubMs > (existing.item.publishedAtMs || 0)) {
             existing.item.publishedAtMs = pubMs;
@@ -266,40 +305,74 @@ function mergeAndRankNews(query, googleItems = [], naverItems = [], options = {}
     };
 
     (googleItems || []).forEach((it, idx) => ingest(it, idx, 'google_news_rss'));
+    (internalItems || []).forEach((it, idx) => {
+        const norm = it && it.provider === 'newsroom' ? it : normalizeInternalNewsItem(it, idx);
+        if (norm) ingest(norm, idx, 'newsroom');
+    });
     (naverItems || []).forEach((it, idx) => ingest(it, idx, 'naver_news'));
 
-    const merged = Array.from(byHeadline.values()).map(({ item, rankIdx }) => {
+    const merged = Array.from(byHeadline.values()).map(({ item, ranks, providers }) => {
         const baseScore = scoreDocument(query, item, {
-            ranks: [rankIdx],
-            engineCount: 1,
+            ranks,
+            engineCount: providers.size,
             freshIntent: false
         });
         const recencyAdj = computeNewsRecencyAdjustment(item.publishedAtMs);
-        // 구글 뉴스 RSS의 짧은 고정 설명에 의한 과도한 감점(+4) 보정
-        const rssDescNeutralizer = item.provider === 'google_news_rss' ? 4 : 0;
-        const relevanceScore = Math.round((baseScore + recencyAdj + rssDescNeutralizer) * 10) / 10;
+        // 구글 뉴스 RSS 원본 주요 뉴스 순위 가중치 (상위 기사일수록 주요 뉴스)
+        const googleTopBoost = providers.has('google_news_rss')
+            ? Math.round((50 / (4 + (item.sourceRank || 0))) * 10) / 10
+            : 0;
+        // 우리 뉴스룸 브리핑 선정 기사 & 주요 언론사 가점
+        const newsroomBoost = item.isNewsroom ? 6 : 0;
+        const majorPressBoost = MAJOR_PRESS_PATTERN.test(item.source || '') ? 5 : 0;
+        // 구글 뉴스 RSS의 짧은 고정 설명 감점(+4) 보정
+        const rssDescNeutralizer = item.provider === 'google_news_rss' && item.description.includes('구글 뉴스 주요 보도') ? 4 : 0;
+
+        const relevanceScore = Math.round(
+            (baseScore + recencyAdj + googleTopBoost + newsroomBoost + majorPressBoost + rssDescNeutralizer) * 10
+        ) / 10;
+
         return {
             ...item,
             relevanceScore
         };
     });
 
-    if (mode === 'wikiNews' || sort === 'date') {
-        merged.sort((a, b) => (b.publishedAtMs || 0) - (a.publishedAtMs || 0) || (b.relevanceScore - a.relevanceScore));
+    if (sort === 'date') {
+        merged.sort((a, b) => ((b.publishedAtMs || 0) - (a.publishedAtMs || 0)) || (b.relevanceScore - a.relevanceScore));
     } else {
-        // 통합검색('all') 정확도순: 정확도+최신성 결합 점수 우선, 동점 시 최신 기사 우선
+        // 기본(정확도·주요 뉴스순): 주요 뉴스 중요도 + 검색어 정확도 + 최신성 결합 점수 우선
         merged.sort((a, b) => (b.relevanceScore - a.relevanceScore) || ((b.publishedAtMs || 0) - (a.publishedAtMs || 0)));
     }
 
     return merged.slice(0, maxCount).map((it) => {
         const clean = { ...it };
         delete clean.publishedAtMs;
+        delete clean.sourceRank;
         return clean;
+    });
+}
+
+/**
+ * 이미 병합된 외부 뉴스 목록에 우리 뉴스룸 브리핑 기사를 통합·재랭킹
+ */
+function mergeNewsroomIntoNews(query, externalNews = [], internalNews = [], options = {}) {
+    const googlePart = [];
+    const naverPart = [];
+    (externalNews || []).forEach((it) => {
+        if (!it) return;
+        if (it.provider === 'google_news_rss') googlePart.push(it);
+        else naverPart.push(it);
+    });
+    return mergeAndRankNews(query, googlePart, naverPart, {
+        ...options,
+        internalItems: internalNews || []
     });
 }
 
 module.exports = {
     fetchGoogleNewsRss,
     mergeAndRankNews,
+    mergeNewsroomIntoNews,
     clearGoogleNewsRssCache
 };

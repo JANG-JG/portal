@@ -268,6 +268,29 @@ router.get('/portal', authenticateToken, async (req, res) => {
         const nv = ext.naver || {};
         const nvMeta = nv.meta || {};
 
+        // 뉴스룸 브리핑(내부) + 실시간 뉴스(구글 RSS·네이버)를 주요 뉴스순+최신성으로 통합
+        if (page === 1 && (mode === 'all' || mode === 'wikiNews') && Array.isArray(r.news) && r.news.length > 0) {
+            const { mergeNewsroomIntoNews } = require('../services/search/googleNewsRss.service');
+            const mergedNews = mergeNewsroomIntoNews(rawQuery, nv.news || [], r.news, {
+                mode,
+                sort,
+                maxCount: mode === 'wikiNews' ? 20 : 10
+            });
+            nv.news = mergedNews;
+            nvMeta.news = {
+                ...(nvMeta.news || {}),
+                total: Math.max(nvMeta.news?.total || 0, mergedNews.length),
+                page,
+                display: mode === 'wikiNews' ? 20 : 10,
+                totalPages: Math.max(nvMeta.news?.totalPages || 0, mergedNews.length > 0 ? 1 : 0)
+            };
+            const mergedNewsCount = r.news.length;
+            r.news = [];
+            if (typeof internal.total === 'number') {
+                internal.total = Math.max(0, internal.total - mergedNewsCount);
+            }
+        }
+
         const extDocBuckets = [nv.web || [], nv.blog || [], nv.encyc || [], nv.news || [], ext.google?.items || [], ext.sns?.items || []];
         const imageItems = ext.images?.items || [];
         const candidateUrls = [];
