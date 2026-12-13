@@ -13,12 +13,13 @@ const { decodeHtmlEntities } = require('./trendingCollector.service');
 const POLISH_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
 const POLISH_FAIL_TTL_MS = 10 * 60 * 1000;
 const MAX_POLISH_CACHE = 300;
+const CHUNK_SIZE = 8;
 const MAX_BATCH_SIZE = 24;
-const POLISH_TIMEOUT_MS = 24000;
+const POLISH_TIMEOUT_MS = 18000;
 
 const LONG_TREND_MATCH_RE = /\s+(대|vs\.?|versus)\s+/i;
 const TRAILING_PARTICLE_RE = /(에서는|으로는|에서도|로부터|부터|까지|에서|으로|에게|처럼|보다|은|는|이|가|을|를|의|에|도|로|와|과)$/;
-const BAD_ENDING_RE = /(했다|한다|됐다|된다|이다|맞아|해야|없다|있다|였다|됐다|라며|라고|에서|으로|부터)$/;
+const BAD_ENDING_RE = /(했다|한다|됐다|된다|이다|맞아|해야|없다|있다|였다|라며|라고|에서|으로|부터)$/;
 
 const polishCache = new Map();
 let polishStats = {
@@ -129,21 +130,21 @@ function parsePolishJsonResponse(rawContent) {
     return [];
 }
 
-async function callOllamaBatchPolish(batch, model) {
-    const lines = batch.map((entry, idx) => (
-        `${idx + 1}. [${entry.category || '이슈'}] ${entry.headline.slice(0, 90)}`
+async function callOllamaPolishChunk(chunk, model) {
+    const lines = chunk.map((entry, idx) => (
+        `${idx + 1}. ${entry.headline.slice(0, 85)}`
     )).join('\n');
 
+    const exampleObj = chunk.map((_, idx) => `"${idx + 1}":"키워드"`).join(',');
     const prompt = maskSensitive(
-        `아래 한국어 뉴스 헤드라인마다 포털 실시간 이슈 목록에 표시할 자연스러운 핵심 키워드 구를 1개씩 만들어 주세요.\n\n` +
-        `규칙:\n` +
-        `- 반드시 2~3어절 한국어 명사구(공백 포함 6~16자)로 작성\n` +
-        `- 조사(은/는/이/가/을/를/의/에/에서/부터/로)나 서술어(~다/~했다/~맞아)로 끝나지 말 것\n` +
-        `- 따옴표·기호·말줄임표 금지, 헤드라인 사실 외 내용 창작 금지\n` +
-        `- 좋은 예: "약수역 인도 돌진", "제주 우박 피해", "강원 산지 폭설", "로마 망원경 관측", "GTA VI 판매 실적"\n\n` +
-        `헤드라인 목록:\n${lines}\n\n` +
-        `반드시 아래 JSON 형식으로만 답하세요:\n` +
-        `{"items":[{"id":1,"k":"핵심 키워드"}]}`
+        `아래 한국어 뉴스 제목 ${chunk.length}개를 각각 포털 실시간 이슈 키워드(2~3어절 한국어 명사구, 공백 포함 6~16자)로 바꿔 JSON으로 답하세요.\n` +
+        `필수 규칙:\n` +
+        `- 제목의 핵심 고유명사(인물·지역·기관·제품·팀명)와 사건을 함께 담기\n` +
+        `- 조사(은/는/이/가/을/를/의/에/에서/부터)나 서술어(~다/~했다)로 끝내지 말기\n` +
+        `- 예시: "강원 산지에 무거운 습설 최대 30cm" -> "강원 산지 폭설", "GTA VI의 기록적인 판매 실적" -> "GTA VI 판매 실적"\n` +
+        `- 1번부터 ${chunk.length}번까지 모두 빠짐없이 출력\n\n` +
+        `${lines}\n\n` +
+        `출력 형식: {${exampleObj}}`
     );
 
     const startedAt = Date.now();
@@ -159,40 +160,21 @@ async function callOllamaBatchPolish(batch, model) {
                 messages: [
                     {
                         role: 'system',
-                        content: '당신은 한국 포털 실시간 이슈 키워드 편집기입니다. 뉴스 제목을 2~3어절의 자연스러운 명사구 키워드로 정제해 JSON으로만 출력합니다.'
+                        content: '당신은 한국 포털 실시간 이슈 키워드 편집기입니다. 핵심 고유명사와 사건을 살린 2~3어절 명사구만 JSON으로 출력합니다.'
                     },
                     { role: 'user', content: prompt }
                 ],
-                options: { temperature: 0.15, num_predict: Math.min(720, Math.max(240, batch.length * 28)) }
+                options: { temperature: 0.15, num_predict: 360 }
             },
             { timeout: POLISH_TIMEOUT_MS }
         );
 
         const latencyMs = Date.now() - startedAt;
         const rows = parsePolishJsonResponse(res?.data?.message?.content || '');
-        try {
-            recordAiAuditLog({
-                feature: 'trending_keyword_polish',
-                model,
-                latencyMs,
-                status: rows.length > 0 ? 'ok' : 'error',
-                error: rows.length > 0 ? '' : 'empty_json_items'
-            });
-        } catch (_) {}
-
         return { ok: rows.length > 0, rows, latencyMs, error: rows.length > 0 ? '' : 'empty_json_items' };
     } catch (err) {
         const latencyMs = Date.now() - startedAt;
         const errMsg = String(err?.code || err?.response?.status || err?.message || 'ollama_error').slice(0, 80);
-        try {
-            recordAiAuditLog({
-                feature: 'trending_keyword_polish',
-                model,
-                latencyMs,
-                status: 'error',
-                error: errMsg
-            });
-        } catch (_) {}
         return { ok: false, rows: [], latencyMs, error: errMsg };
     }
 }
@@ -223,19 +205,35 @@ async function polishTrendingKeywords({ topItems = [], categoryItems = {}, resol
     if (batch.length === 0) return { applied: 0, batchSize: 0 };
 
     const model = typeof resolveModel === 'function' ? await resolveModel() : 'gemma4:e2b-it-qat';
-    const result = await callOllamaBatchPolish(batch, model);
-
-    let applied = 0;
     const resolvedMap = new Map();
-    if (result.ok) {
-        for (const row of result.rows) {
-            const idx = Number(row?.id) - 1;
-            if (!Number.isInteger(idx) || idx < 0 || idx >= batch.length) continue;
-            const clean = sanitizePolishedKeyword(row?.k || row?.keyword || '', isExcludedFn);
-            if (!clean) continue;
-            resolvedMap.set(batch[idx].key, clean);
+    let totalLatencyMs = 0;
+    let lastError = '';
+
+    for (let offset = 0; offset < batch.length; offset += CHUNK_SIZE) {
+        const chunk = batch.slice(offset, offset + CHUNK_SIZE);
+        const result = await callOllamaPolishChunk(chunk, model);
+        totalLatencyMs += result.latencyMs;
+        if (!result.ok && result.error) lastError = result.error;
+        if (result.ok) {
+            for (const row of result.rows) {
+                const idx = Number(row?.id) - 1;
+                if (!Number.isInteger(idx) || idx < 0 || idx >= chunk.length) continue;
+                const clean = sanitizePolishedKeyword(row?.k || row?.keyword || '', isExcludedFn);
+                if (!clean) continue;
+                resolvedMap.set(chunk[idx].key, clean);
+            }
         }
     }
+
+    try {
+        recordAiAuditLog({
+            feature: 'trending_keyword_polish',
+            model,
+            latencyMs: totalLatencyMs,
+            status: resolvedMap.size > 0 ? 'ok' : 'error',
+            error: resolvedMap.size > 0 ? '' : (lastError || 'no_valid_keywords')
+        });
+    } catch (_) {}
 
     for (const entry of batch) {
         const polished = resolvedMap.get(entry.key) || '';
@@ -246,6 +244,7 @@ async function polishTrendingKeywords({ topItems = [], categoryItems = {}, resol
         }
     }
 
+    let applied = 0;
     for (const item of allItems) {
         if (!needsKeywordPolish(item)) continue;
         const key = makeHeadlineKey(item.articles?.[0]?.title || item.headline || '');
@@ -259,13 +258,13 @@ async function polishTrendingKeywords({ topItems = [], categoryItems = {}, resol
     polishStats = {
         lastAt: new Date().toISOString(),
         lastModel: model,
-        lastLatencyMs: result.latencyMs,
+        lastLatencyMs: totalLatencyMs,
         lastBatchSize: batch.length,
         lastAppliedCount: applied,
-        lastError: result.error || ''
+        lastError: resolvedMap.size > 0 ? '' : lastError
     };
 
-    return { applied, batchSize: batch.length, model, latencyMs: result.latencyMs };
+    return { applied, batchSize: batch.length, model, latencyMs: totalLatencyMs };
 }
 
 function clearKeywordPolishCache() {
