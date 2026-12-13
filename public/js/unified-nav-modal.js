@@ -49,7 +49,7 @@
 
     async function ensureModalMounted() {
         let modal = document.getElementById('notificationModal');
-        if (modal && modal.querySelector('.notif-category-bar')) return modal;
+        if (modal && modal.querySelector('#notifHistoryList')) return modal;
         if (modal) { modal.remove(); modal = null; }
 
         try {
@@ -74,22 +74,36 @@
     }
 
     window.openNotificationModal = async function(initialTab) {
+        // 전용 알림 센터 페이지에서는 팝업 대신 페이지 내 탭 전환
+        if (document.getElementById('notifPageRoot')) {
+            if (typeof window.switchNotifPageTab === 'function') {
+                window.switchNotifPageTab(initialTab === 'settings' ? 'settings' : 'history');
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+
+        // 설정 탭 직접 요청 시 전용 알림 설정 페이지로 이동
+        if (initialTab === 'settings') {
+            window.location.href = `${getBaseUrl()}/notifications?tab=settings`;
+            return;
+        }
+
         const modal = await ensureModalMounted();
         if (!modal) return;
+
+        // 포털/서브서비스 경로 보정
+        const base = getBaseUrl();
+        const setLink = modal.querySelector('#notifPopupSettingsLink');
+        const allLink = modal.querySelector('#notifPopupViewAllLink');
+        if (setLink) setLink.setAttribute('href', `${base}/notifications?tab=settings`);
+        if (allLink) allLink.setAttribute('href', `${base}/notifications?tab=history`);
 
         window.applyNotifAdaptiveTheme(modal);
         modal.classList.add('open');
         modal.style.setProperty('display', 'flex', 'important');
 
-        if (typeof window.lockBodyScroll === 'function') window.lockBodyScroll();
-        else {
-            document.documentElement.classList.add('modal-open');
-            document.body.classList.add('modal-open');
-        }
-
-        window.switchNotifMainTab(initialTab === 'settings' ? 'settings' : 'history');
         if (typeof window.updateBrowserPermissionUI === 'function') window.updateBrowserPermissionUI();
-        window.fetchNotificationSettings();
         if (typeof window.fetchDndSettings === 'function') window.fetchDndSettings();
         if (typeof window.fetchNotificationHistory === 'function') window.fetchNotificationHistory(false);
     };
@@ -338,6 +352,7 @@
                 await window.registerWebPushSubscription(false);
             }
             if (typeof window.updateBrowserPermissionUI === 'function') await window.updateBrowserPermissionUI();
+            if (typeof window.__onNotifSettingsSaved === 'function') window.__onNotifSettingsSaved();
             alert(result.message || '알림 설정이 저장되었습니다.');
         } catch (err) {
             console.error('[Notification] 설정 저장 오류:', err);

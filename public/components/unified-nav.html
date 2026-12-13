@@ -448,353 +448,46 @@
 </header>
 
 <!-- ========================================== -->
-<!-- 🔔 [전 사이트 공통] JG 통합 알림 센터 모달 팝업 -->
+<!-- 🔔 [전 사이트 공통] JG 가벼운 알림 수신함 팝업 (PC 드로어 / 모바일 바텀시트) -->
 <!-- ========================================== -->
-<div id="notificationModal" class="notif-modal-backdrop" style="display: none;">
-    <div class="notif-modal-dialog">
-        <!-- 모달 상단 고정 헤더 -->
-        <div class="notif-modal-header">
+<div id="notificationModal" class="notif-modal-backdrop notif-drawer-mode" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="notifPopupTitle">
+    <div class="notif-modal-dialog notif-drawer-dialog">
+        <div class="notif-sheet-handle-wrap" aria-hidden="true">
+            <span class="notif-sheet-handle"></span>
+        </div>
+        <div class="notif-modal-header notif-drawer-header">
             <div class="notif-header-title-box">
                 <span class="notif-header-bell">🔔</span>
-                <h3 class="notif-header-title">알림 센터</h3>
+                <h3 id="notifPopupTitle" class="notif-header-title">알림</h3>
+                <span id="notifHistoryBadge" class="notif-tab-badge" style="display: none;">0</span>
+                <span id="notifPopupDndBadge" class="notif-popup-dnd-badge" style="display: none;" title="방해금지 시간 적용 중">🌙 방해금지</span>
             </div>
             <div class="notif-header-actions">
-                <label class="notif-master-toggle-label">
-                    <input type="checkbox" id="notifMasterEnabled" checked onchange="window.toggleNotifMaster && window.toggleNotifMaster(this.checked)" style="width: 16px; height: 16px; accent-color: #2563eb; cursor: pointer;">
-                    <span>전체 켜기</span>
-                </label>
+                <a href="https://j-jg.cc/notifications?tab=settings" class="notif-header-icon-btn" id="notifPopupSettingsLink" title="알림 맞춤 설정" aria-label="알림 맞춤 설정">⚙️</a>
                 <button type="button" onclick="closeNotificationModal()" class="notif-close-x" aria-label="닫기">✕</button>
             </div>
         </div>
-
-        <!-- 메인 탭 전환 바 (수신 내역 vs 설정) -->
-        <div class="notif-main-tabs">
-            <button type="button" id="notifMainTabHistory" class="notif-tab-item active" onclick="switchNotifMainTab('history')">
-                <span>📬 알림 수신 내역</span>
-                <span id="notifHistoryBadge" class="notif-tab-badge">0</span>
-            </button>
-            <button type="button" id="notifMainTabSettings" class="notif-tab-item" onclick="switchNotifMainTab('settings')">
-                <span>⚙️ 알림 맞춤 설정</span>
-            </button>
+        <div id="notifPermissionBanner" class="notif-perm-banner notif-drawer-perm" style="display: none;">
+            <span id="notifPermissionStatusText">🔒 브라우저 알림 권한 확인 중...</span>
+            <button type="button" id="btnRequestNotifPermission" onclick="requestBrowserNotificationPermission()">허용</button>
         </div>
-
-        <!-- 모달 본문 스크롤 영역 -->
-        <div class="notif-modal-scroll">
-            <!-- 브라우저 권한 배너 -->
-            <div id="notifPermissionBanner" class="notif-perm-banner" style="margin-bottom: 0.75rem;">
-                <span id="notifPermissionStatusText">🔒 브라우저 알림 권한 상태 확인 중...</span>
-                <button type="button" id="btnRequestNotifPermission" onclick="requestBrowserNotificationPermission()">권한 허용</button>
+        <div class="notif-drawer-toolbar">
+            <div class="notif-seg-group" role="tablist" aria-label="알림 필터">
+                <button type="button" id="notifSegAll" class="notif-seg-btn active" onclick="window.setNotifUnreadOnly && window.setNotifUnreadOnly(false)">전체</button>
+                <button type="button" id="notifSegUnread" class="notif-seg-btn" onclick="window.setNotifUnreadOnly && window.setNotifUnreadOnly(true)">안 읽음</button>
             </div>
-
-            <!-- 1️⃣ 탭 1: 알림 설정 뷰 -->
-            <div id="notifMainViewSettings" style="display: none;">
-
-                <!-- 🌙 알림 방해금지 시간 설정 -->
-                <div class="notif-card-group notif-dnd-card" id="notifGroupDnd">
-                    <div class="notif-dnd-header">
-                        <label class="notif-dnd-title-wrap" for="notifDndEnabled">
-                            <input type="checkbox" id="notifDndEnabled" onchange="window.onDndToggleChange && window.onDndToggleChange()">
-                            <strong>🌙 방해금지 시간</strong>
-                        </label>
-                        <span id="notifDndStatusBadge" class="notif-dnd-badge" style="display: none;"></span>
-                    </div>
-                    <p class="notif-dnd-desc">설정한 시간에는 푸시·텔레그램 알림이 울리지 않고 알림함에만 조용히 기록됩니다. (서버 장애 경보·테스트 제외)</p>
-
-                    <div class="notif-dnd-quick-section">
-                        <span class="notif-dnd-sublabel">지금 바로 끄기</span>
-                        <div class="notif-dnd-quick-btns">
-                            <button type="button" class="notif-dnd-quick-btn" onclick="window.applyDndQuickMute && window.applyDndQuickMute('1h')">1시간</button>
-                            <button type="button" class="notif-dnd-quick-btn" onclick="window.applyDndQuickMute && window.applyDndQuickMute('3h')">3시간</button>
-                            <button type="button" class="notif-dnd-quick-btn" onclick="window.applyDndQuickMute && window.applyDndQuickMute('tomorrow_morning')">내일 아침까지</button>
-                        </div>
-                        <div id="notifDndQuickActiveBar" class="notif-dnd-quick-active" style="display: none;">
-                            <span id="notifDndQuickActiveText"></span>
-                            <button type="button" class="notif-dnd-clear-btn" onclick="window.clearDndQuickMute && window.clearDndQuickMute()">해제</button>
-                        </div>
-                    </div>
-
-                    <div id="notifDndScheduleBox" class="notif-dnd-schedule-box" style="display: none;">
-                        <label class="notif-dnd-split-toggle">
-                            <input type="checkbox" id="notifDndSplitWeekend" onchange="window.onDndSplitChange && window.onDndSplitChange()">
-                            <span>평일·주말 다르게 설정</span>
-                        </label>
-                        <div class="notif-dnd-time-row">
-                            <span id="notifDndWeekdayLabel" class="notif-dnd-day-label">매일</span>
-                            <div class="notif-dnd-time-inputs">
-                                <input type="time" id="notifDndWeekdayStart" value="23:00" onchange="window.onDndTimeChange && window.onDndTimeChange()" aria-label="방해금지 시작 시각">
-                                <span class="notif-dnd-tilde">~</span>
-                                <input type="time" id="notifDndWeekdayEnd" value="07:00" onchange="window.onDndTimeChange && window.onDndTimeChange()" aria-label="방해금지 종료 시각">
-                            </div>
-                        </div>
-                        <div id="notifDndWeekendRow" class="notif-dnd-time-row" style="display: none;">
-                            <span class="notif-dnd-day-label">주말 (토·일)</span>
-                            <div class="notif-dnd-time-inputs">
-                                <input type="time" id="notifDndWeekendStart" value="00:00" onchange="window.onDndTimeChange && window.onDndTimeChange()" aria-label="주말 방해금지 시작 시각">
-                                <span class="notif-dnd-tilde">~</span>
-                                <input type="time" id="notifDndWeekendEnd" value="09:00" onchange="window.onDndTimeChange && window.onDndTimeChange()" aria-label="주말 방해금지 종료 시각">
-                            </div>
-                        </div>
-                    </div>
-                    <div id="notifDndFeedback" class="notif-dnd-feedback" style="display: none;"></div>
-                </div>
-
-                <!-- 0. 📸 가족 앨범 알림 -->
-                <div class="notif-card-group" id="notifGroupAlbum">
-                    <div class="notif-toggle-row">
-                        <input type="checkbox" id="notifAlbumPushEnabled" checked onchange="toggleAlbumSubOptions(this.checked)">
-                        <div class="notif-toggle-content">
-                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.25rem;">
-                                <label for="notifAlbumPushEnabled" style="cursor: pointer; margin: 0; display: inline-flex; align-items: center;">
-                                    <strong>📸 가족 앨범 알림</strong>
-                                </label>
-                            </div>
-                            <p>가족 앨범에 새 사진이 등록되거나 댓글, 멘션(@호출) 시 실시간 웹 푸시를 받습니다.</p>
-                            <div class="notif-sub-option-box" style="margin-top: 0.5rem; display: flex; gap: 0.85rem; flex-wrap: wrap; padding: 0.45rem 0.65rem; border-radius: 6px;">
-                                <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; margin: 0;">
-                                    <input type="checkbox" id="notifAlbumNewPhotoEnabled" checked onchange="handleAlbumSubOptionChange()" style="margin: 0 !important; width: 16px !important; height: 16px !important; min-width: 16px !important; min-height: 16px !important;">
-                                    <span>📷 새 사진</span>
-                                </label>
-                                <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; margin: 0;">
-                                    <input type="checkbox" id="notifAlbumCommentEnabled" checked onchange="handleAlbumSubOptionChange()" style="margin: 0 !important; width: 16px !important; height: 16px !important; min-width: 16px !important; min-height: 16px !important;">
-                                    <span>💬 새 댓글</span>
-                                </label>
-                                <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; margin: 0;">
-                                    <input type="checkbox" id="notifAlbumMentionEnabled" checked onchange="handleAlbumSubOptionChange()" style="margin: 0 !important; width: 16px !important; height: 16px !important; min-width: 16px !important; min-height: 16px !important;">
-                                    <span>📢 멘션(@호출)</span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 1. 🚨 실시간 속보 알림 -->
-                <div class="notif-card-group">
-                    <label class="notif-toggle-row">
-                        <input type="checkbox" id="notifBreakingNewsEnabled" checked>
-                        <div class="notif-toggle-content">
-                            <strong>🚨 실시간 속보 알림</strong>
-                            <p>주요 언론사의 실시간 긴급 속보 발생 시 10분 주기 자동 수집하여 웹앱 푸시를 발송합니다.</p>
-                        </div>
-                    </label>
-                </div>
-
-                <!-- 1-2. 📰 뉴스 텔레그램 브리핑 전송 시간표 설정 -->
-                <div class="notif-card-group admin-only-section" data-role="admin" style="padding: 0.85rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
-                        <div>
-                            <strong style="font-size: 0.95rem;">📰 텔레그램 뉴스 브리핑 전송 시간</strong>
-                            <p style="margin: 0.15rem 0 0; font-size: 0.8rem;">지정한 시각마다 최신 뉴스를 수집하고 모닝 브리핑을 텔레그램으로 자동 발송합니다.</p>
-                        </div>
-                    </div>
-                    <div class="notif-time-box">
-                        <div class="notif-time-box-header">
-                            <span style="color: #0284c7; font-weight: bold;">⏰ 브리핑 발송 시각 목록</span>
-                            <div style="display: flex; gap: 0.25rem;">
-                                <input type="time" id="inputTelegramBriefingTime">
-                                <button type="button" id="btnAddTelegramBriefingTime" class="btn-time-add" style="background:#0284c7;" onclick="window.addTelegramBriefingTime()">추가 +</button>
-                            </div>
-                        </div>
-                        <div id="containerTelegramBriefingTimes" class="chips-container"></div>
-                    </div>
-                </div>
-
-                <!-- 2. 🌤️ 아침 날씨 -->
-                <div class="notif-card-group">
-                    <div class="notif-toggle-row">
-                        <input type="checkbox" id="notifWeatherMorningEnabled" checked>
-                        <div class="notif-toggle-content">
-                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.25rem;">
-                                <label for="notifWeatherMorningEnabled" style="cursor: pointer; margin: 0; display: inline-flex; align-items: center;">
-                                    <strong>🌤️ 아침 날씨</strong>
-                                </label>
-                                <div class="notif-inline-time">
-                                    <span>발송 시각:</span>
-                                    <input type="time" id="inputWeatherTime" value="07:00">
-                                </div>
-                            </div>
-                            <p>출근 전 당일 날씨와 기온 요약, 비/눈 예보 시 우산 챙기기 알림을 전송합니다.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 3. 💰 증시/환율 (개장/마감 선택 가능) -->
-                <div class="notif-card-group">
-                    <div class="notif-toggle-row">
-                        <input type="checkbox" id="notifAssetReportEnabled" checked onchange="toggleAssetSubOptions(this.checked)">
-                        <div class="notif-toggle-content">
-                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.25rem;">
-                                <label for="notifAssetReportEnabled" style="cursor: pointer; margin: 0; display: inline-flex; align-items: center;">
-                                    <strong>💰 증시/환율 브리핑 (평일)</strong>
-                                </label>
-                            </div>
-                            <p>평일 코스피 지수 변동과 실시간 원/달러 환율 브리핑을 웹 푸시로 전송합니다. (휴장일 제외)</p>
-                            <div class="notif-sub-option-box" style="margin-top: 0.5rem; display: flex; gap: 0.85rem; flex-wrap: wrap; padding: 0.45rem 0.65rem; border-radius: 6px;">
-                                <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; margin: 0;">
-                                    <input type="checkbox" id="notifAssetOpenEnabled" checked onchange="handleAssetSubOptionChange()" style="margin: 0 !important; width: 16px !important; height: 16px !important; min-width: 16px !important; min-height: 16px !important;">
-                                    <span>🔔 개장 브리핑 (09:00)</span>
-                                </label>
-                                <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; font-weight: 600; cursor: pointer; margin: 0;">
-                                    <input type="checkbox" id="notifAssetCloseEnabled" checked onchange="handleAssetSubOptionChange()" style="margin: 0 !important; width: 16px !important; height: 16px !important; min-width: 16px !important; min-height: 16px !important;">
-                                    <span>🔔 마감 브리핑 (15:30)</span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 4. 🎯 혈압 리마인드 -->
-                <div class="notif-card-group admin-only-section" data-service="blood">
-                    <div class="notif-toggle-row">
-                        <input type="checkbox" id="notifBpReminderEnabled" checked>
-                        <div class="notif-toggle-content">
-                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.25rem;">
-                                <label for="notifBpReminderEnabled" style="cursor: pointer; margin: 0; display: inline-flex; align-items: center;">
-                                    <strong>🎯 혈압 리마인드</strong>
-                                </label>
-                                <div class="notif-inline-time">
-                                    <span>리마인드 시각:</span>
-                                    <input type="time" id="inputBpReminderTime" value="21:00">
-                                </div>
-                            </div>
-                            <p>오늘 혈압 측정 기록이 없는 경우, 취침 전 편안한 상태에서 측정하도록 알림을 보냅니다.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 5. 🏥 병원 진료 예약 오픈 알림 -->
-                <div class="notif-card-group admin-only-section" data-service="blood">
-                    <label class="notif-toggle-row">
-                        <input type="checkbox" id="notifHospitalPushEnabled" checked>
-                        <div class="notif-toggle-content">
-                            <strong>🏥 병원 진료 예약 오픈 알림 (웹 푸시 동시 수신)</strong>
-                            <p>약 잔여량 기준 예약 오픈 시각(금요일 오전 11시 등)에 이메일과 함께 푸시를 동시 발송합니다.</p>
-                        </div>
-                    </label>
-                </div>
-
-                <!-- 6 & 7. 💊 복약 및 🩸 혈압 측정 정기 시간표 설정 -->
-                <div class="notif-card-group admin-only-section" data-service="blood" style="padding: 0.85rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
-                        <strong style="color: #0f172a; font-size: 0.95rem;">⏰ 정기 복약 & 혈압 측정 시간표</strong>
-                        <div class="notif-sub-tabs">
-                            <button type="button" id="notifTabWeekday" class="active" onclick="switchNotifSubTab('weekday')">평일 (월~금)</button>
-                            <button type="button" id="notifTabWeekend" onclick="switchNotifSubTab('weekend')">주말 / 공휴일</button>
-                        </div>
-                    </div>
-
-                    <!-- 평일 설정 -->
-                    <div id="notifSubTabWeekday">
-                        <div class="notif-time-box">
-                            <div class="notif-time-box-header">
-                                <span style="color: #2563eb; font-weight: bold;">💊 약 복용 알림 시각 (평일)</span>
-                                <div style="display: flex; gap: 0.25rem;">
-                                    <input type="time" id="inputWeekdayMedTime">
-                                    <button type="button" class="btn-time-add" onclick="addNotifTime('weekday', 'med')">추가 +</button>
-                                </div>
-                            </div>
-                            <div id="containerWeekdayMedTimes" class="chips-container"></div>
-                        </div>
-
-                        <div class="notif-time-box" style="margin-top: 0.5rem;">
-                            <div class="notif-time-box-header">
-                                <span style="color: #dc2626; font-weight: bold;">🩸 혈압 측정 알림 시각 (평일)</span>
-                                <div style="display: flex; gap: 0.25rem;">
-                                    <input type="time" id="inputWeekdayBpTime">
-                                    <button type="button" class="btn-time-add" style="background:#dc2626;" onclick="addNotifTime('weekday', 'bp')">추가 +</button>
-                                </div>
-                            </div>
-                            <div id="containerWeekdayBpTimes" class="chips-container"></div>
-                        </div>
-                    </div>
-
-                    <!-- 주말/공휴일 설정 -->
-                    <div id="notifSubTabWeekend" style="display: none;">
-                        <div class="notif-time-box">
-                            <div class="notif-time-box-header">
-                                <span style="color: #2563eb; font-weight: bold;">💊 약 복용 알림 시각 (주말/휴일)</span>
-                                <div style="display: flex; gap: 0.25rem;">
-                                    <input type="time" id="inputWeekendMedTime">
-                                    <button type="button" class="btn-time-add" onclick="addNotifTime('weekend', 'med')">추가 +</button>
-                                </div>
-                            </div>
-                            <div id="containerWeekendMedTimes" class="chips-container"></div>
-                        </div>
-
-                        <div class="notif-time-box" style="margin-top: 0.5rem;">
-                            <div class="notif-time-box-header">
-                                <span style="color: #dc2626; font-weight: bold;">🩸 혈압 측정 알림 시각 (주말/휴일)</span>
-                                <div style="display: flex; gap: 0.25rem;">
-                                    <input type="time" id="inputWeekendBpTime">
-                                    <button type="button" class="btn-time-add" style="background:#dc2626;" onclick="addNotifTime('weekend', 'bp')">추가 +</button>
-                                </div>
-                            </div>
-                            <div id="containerWeekendBpTimes" class="chips-container"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 8. 🖥️ 서버 경보 (관리자 전용) -->
-                <div class="notif-card-group admin-only-section" data-role="admin">
-                    <label class="notif-toggle-row">
-                        <input type="checkbox" id="notifSystemAlertEnabled" checked>
-                        <div class="notif-toggle-content">
-                            <div style="display: flex; align-items: center; gap: 0.35rem;">
-                                <strong>🖥️ 서버 경보</strong>
-                                <span class="badge-admin">관리자 전용</span>
-                            </div>
-                            <p>PM2 핵심 프로세스(포털, 혈압, 자산, 뉴스) 다운 감지 시 <strong>관리자 계정에만 즉시 긴급 푸시</strong>를 발송합니다.</p>
-                        </div>
-                    </label>
-                </div>
-
-                <!-- 💾 [알림 맞춤 설정 전용] 설정 저장, 테스트 발송 및 기기 연결 초기화 -->
-                <div class="notif-settings-actions" style="margin-top: 1.25rem; padding: 1rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem; box-sizing: border-box;">
-                    <div style="font-size: 0.82rem; color: #64748b; font-weight: 600;">⚙️ 맞춤 설정 저장 & 내 기기 연결 점검</div>
-                    <button type="button" onclick="saveNotificationSettings()" class="btn-notif-save" style="width: 100%; min-height: 42px;">💾 알림 설정 저장</button>
-                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                        <button type="button" onclick="sendTestNotification()" class="btn-notif-test" style="flex: 1; min-width: 130px; min-height: 40px;">🔔 테스트 발송</button>
-                        <button type="button" onclick="window.resetMyPushDevices && window.resetMyPushDevices()" class="btn-notif-test" style="flex: 1; min-width: 130px; min-height: 40px;">🔄 기기 연결 초기화</button>
-                    </div>
-                </div>
+            <button type="button" onclick="markAllNotificationsAsRead()" class="notif-drawer-readall">✓ 모두 읽음</button>
+        </div>
+        <div class="notif-modal-scroll notif-drawer-scroll">
+            <div id="notifHistoryList" class="notif-history-scroll">
+                <div style="text-align: center; color: #94a3b8; padding: 3rem 0; font-size: 0.88rem;">알림 내역을 불러오는 중...</div>
             </div>
-
-            <!-- 2️⃣ 탭 2: 푸시 알림 수신 내역 뷰 -->
-            <div id="notifMainViewHistory" style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
-                <!-- 카테고리 필터 칩 바 (가로 스크롤 가능) -->
-                <div id="notifCategoryBar" class="notif-category-bar">
-                    <!-- JS에서 동적 주입됨 -->
-                </div>
-
-                <!-- 서브 툴바 (카운트 및 일괄 액션) -->
-                <div class="notif-subtoolbar">
-                    <div class="notif-count-box">
-                        <span id="notifHistoryCountLabel" class="notif-count-label">알림 내역</span>
-                    </div>
-                    <div class="notif-subtoolbar-actions" style="display: flex; gap: 0.35rem; align-items: center; margin-left: auto;">
-                        <button type="button" onclick="markAllNotificationsAsRead()" class="btn-history-tool" style="color: #2563eb; border-color: #bfdbfe; background: #eff6ff; font-weight: 700;">✓ 모두 읽음</button>
-                        <button type="button" onclick="refreshNotificationHistory()" class="btn-history-tool">🔄 새로고침</button>
-                        <button type="button" onclick="clearAllNotificationHistory()" class="btn-history-tool btn-danger-tool">🗑️ 전체 삭제</button>
-                        <div class="notif-info-tooltip-wrapper" id="notifInfoTooltipWrapper">
-                            <button type="button" class="notif-info-btn" id="notifInfoBtn" aria-label="알림 보관 주기 안내" onclick="toggleNotifInfoTooltip(event)" title="알림 보관 주기 안내">i</button>
-                            <div class="notif-info-tooltip">
-                                ℹ️ 알림 내역은 수신일로부터 <strong>30일 후 자동 삭제</strong>됩니다.
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 알림 카드 목록 컨테이너 -->
-                <div id="notifHistoryList" class="notif-history-scroll">
-                    <div style="text-align: center; color: #94a3b8; padding: 3rem 0; font-size: 0.88rem;">알림 내역을 불러오는 중...</div>
-                </div>
-
-                <!-- 이전 알림 더보기 버튼 박스 -->
-                <div id="notifLoadMoreBox" style="text-align: center; padding: 0.75rem 1.25rem; background: #ffffff; border-top: 1px solid #e2e8f0; display: none; flex-shrink: 0;">
-                    <button type="button" id="btnNotifLoadMore" onclick="loadMoreNotificationHistory()" class="btn-history-tool" style="width: 100%; padding: 0.65rem; font-size: 0.85rem; background: #ffffff; border-color: #cbd5e1; color: #1e293b; font-weight: 700; border-radius: 8px;">
-                        + 이전 알림 더보기
-                    </button>
-                </div>
-            </div>
+        </div>
+        <div class="notif-drawer-footer">
+            <a href="https://j-jg.cc/notifications?tab=history" id="notifPopupViewAllLink" class="notif-drawer-viewall">
+                <span>전체 알림 보기</span>
+                <span aria-hidden="true">→</span>
+            </a>
         </div>
     </div>
 </div>

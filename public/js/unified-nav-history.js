@@ -19,6 +19,7 @@
     let notifHistoryTotal = 0;
     let notifHistoryListItems = [];
     let notifSelectedCategory = 'all';
+    let notifUnreadOnly = false;
     const NOTIF_HISTORY_LIMIT = 30;
 
     const NOTIF_CATEGORIES = [
@@ -143,38 +144,79 @@
         renderFilteredNotificationList();
     }
 
+    function setNotifUnreadOnly(flag) {
+        notifUnreadOnly = Boolean(flag);
+        const segAll = document.getElementById('notifSegAll');
+        const segUnread = document.getElementById('notifSegUnread');
+        const pageToggle = document.getElementById('notifPageUnreadOnly');
+        if (segAll) segAll.classList.toggle('active', !notifUnreadOnly);
+        if (segUnread) segUnread.classList.toggle('active', notifUnreadOnly);
+        if (pageToggle) pageToggle.checked = notifUnreadOnly;
+        renderFilteredNotificationList();
+    }
+
+    function getNotificationDateGroup(dateStr) {
+        if (!dateStr) return '이전';
+        const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        const target = m
+            ? new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10))
+            : new Date(dateStr);
+        if (isNaN(target.getTime())) return '이전';
+        const now = new Date();
+        if (now.toDateString() === target.toDateString()) return '오늘';
+        const yest = new Date(now);
+        yest.setDate(now.getDate() - 1);
+        if (yest.toDateString() === target.toDateString()) return '어제';
+        return '이전';
+    }
+
     function renderFilteredNotificationList() {
         const listEl = document.getElementById('notifHistoryList');
         const countLabel = document.getElementById('notifHistoryCountLabel');
         const loadMoreBox = document.getElementById('notifLoadMoreBox');
         if (!listEl) return;
 
-        const filtered = notifSelectedCategory === 'all'
+        const isDedicatedPage = Boolean(document.getElementById('notifPageRoot'));
+        let filtered = notifSelectedCategory === 'all'
             ? notifHistoryListItems
             : notifHistoryListItems.filter(item => getNotificationCategory(item).key === notifSelectedCategory);
+        if (notifUnreadOnly) {
+            filtered = filtered.filter(item => item.is_read === 0);
+        }
         const unreadCount = filtered.filter(i => i.is_read === 0).length;
 
         if (countLabel) {
             const catName = NOTIF_CATEGORIES.find(c => c.key === notifSelectedCategory)?.label || '전체';
-            const unreadTxt = unreadCount > 0 ? `, 미확인 ${unreadCount}건` : '';
+            const unreadTxt = unreadCount > 0 ? `, 안 읽음 ${unreadCount}건` : '';
             countLabel.textContent = notifSelectedCategory === 'all'
                 ? `전체 알림 (총 ${notifHistoryTotal}건 중 ${filtered.length}건${unreadTxt})`
                 : `${catName} 알림 (${filtered.length}건 / 전체 총 ${notifHistoryTotal}건${unreadTxt})`;
         }
 
         if (filtered.length === 0) {
-            listEl.innerHTML = '<div style="text-align: center; color: #94a3b8; padding: 3.5rem 1rem; font-size: 0.9rem;">해당 분류의 알림 내역이 없습니다.</div>';
+            const emptyMsg = notifUnreadOnly
+                ? '안 읽은 알림이 없습니다.'
+                : '해당 분류의 알림 내역이 없습니다.';
+            listEl.innerHTML = `<div class="np-empty-state" style="text-align: center; color: #94a3b8; padding: 3rem 1rem; font-size: 0.88rem;">${emptyMsg}</div>`;
             if (loadMoreBox) loadMoreBox.style.display = 'none';
             return;
         }
 
+        let lastGroup = '';
         const cardsHtml = filtered.map((item) => {
             const cat = getNotificationCategory(item);
             const timeStr = formatNotificationTime(item.created_at);
             const isUnread = item.is_read === 0;
-            const newBadge = isUnread ? '<span class="notif-badge-new">NEW</span>' : '';
+            const unreadDot = isUnread ? '<span class="notif-unread-dot" aria-label="안 읽음"></span>' : '';
             const safeUrlAttr = escapeHtml(item.url || '#');
+            const group = getNotificationDateGroup(item.created_at);
+            const groupHeader = group !== lastGroup
+                ? `<div class="notif-date-divider">${group}</div>`
+                : '';
+            lastGroup = group;
+
             return `
+                ${groupHeader}
                 <div class="notif-card-item ${isUnread ? 'is-unread' : 'is-read'}" id="notif-card-${item.id}" data-url="${safeUrlAttr}" onclick="openAndReadNotification(${item.id}, this.getAttribute('data-url'))">
                     <div class="notif-card-header">
                         <span class="notif-card-category-badge ${cat.colorClass}">
@@ -182,7 +224,7 @@
                         </span>
                         <div class="notif-card-meta">
                             <span class="notif-card-time" title="${escapeHtml(item.created_at || '')}">${timeStr}</span>
-                            ${newBadge}
+                            ${unreadDot}
                         </div>
                     </div>
                     <div class="notif-card-content">
@@ -207,9 +249,11 @@
         }).join('');
 
         const hasMore = notifHistoryListItems.length < notifHistoryTotal;
-        const endHtml = hasMore
-            ? '<div class="notif-list-end-notice has-more"><div class="notif-end-icon">📄</div><div class="notif-end-text">현재 불러온 알림 목록의 마지막입니다.</div><div class="notif-end-sub">아래 <strong>[+ 이전 알림 더보기]</strong>를 눌러 이전 내역을 확인하세요.</div></div>'
-            : '<div class="notif-list-end-notice is-complete"><div class="notif-end-icon">✨</div><div class="notif-end-text">모든 알림을 확인했습니다.</div><div class="notif-end-sub">수신된 알림의 마지막입니다.</div></div>';
+        const endHtml = !isDedicatedPage
+            ? ''
+            : (hasMore
+                ? '<div class="notif-list-end-notice has-more"><div class="notif-end-icon">📄</div><div class="notif-end-text">현재 불러온 알림 목록의 마지막입니다.</div><div class="notif-end-sub">아래 <strong>[+ 이전 알림 더보기]</strong>를 눌러 이전 내역을 확인하세요.</div></div>'
+                : '<div class="notif-list-end-notice is-complete"><div class="notif-end-icon">✨</div><div class="notif-end-text">모든 알림을 확인했습니다.</div><div class="notif-end-sub">수신된 알림의 마지막입니다.</div></div>');
         listEl.innerHTML = cardsHtml + endHtml;
 
         if (loadMoreBox) {
@@ -380,6 +424,7 @@
     window.getNotificationCategory = getNotificationCategory;
     window.renderCategoryChips = renderCategoryChips;
     window.selectNotificationCategory = selectNotificationCategory;
+    window.setNotifUnreadOnly = setNotifUnreadOnly;
     window.renderFilteredNotificationList = renderFilteredNotificationList;
     window.fetchNotificationHistory = fetchNotificationHistory;
     window.refreshNotificationHistory = refreshNotificationHistory;

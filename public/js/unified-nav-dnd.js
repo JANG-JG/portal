@@ -64,6 +64,13 @@
             }
         }
 
+        // 가벼운 알림 팝업 헤더 방해금지 배지 동기화
+        const popupBadge = document.getElementById('notifPopupDndBadge');
+        if (popupBadge) {
+            popupBadge.style.display = st.active ? 'inline-flex' : 'none';
+            if (st.active) popupBadge.title = st.label || '방해금지 적용 중';
+        }
+
         // 일시 방해금지 활성 배너 & 해제 버튼
         const quickBanner = document.getElementById('notifDndQuickActiveBar');
         const quickBannerText = document.getElementById('notifDndQuickActiveText');

@@ -300,6 +300,11 @@ app.get(['/search', '/search.html'], authenticateToken, (req, res) => {
     sendHtml(res, 'search.html');
 });
 
+// 1-4-2. 통합 알림 센터 전용 페이지 (수신 내역 + 알림 맞춤 설정)
+app.get(['/notifications', '/notifications.html'], authenticateToken, (req, res) => {
+    sendHtml(res, 'notifications.html');
+});
+
 // 1-4. 오프라인 대체 화면
 app.get('/offline.html', (req, res) => {
     sendHtml(res, 'offline.html');

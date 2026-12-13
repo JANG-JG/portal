@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>알림 센터 · JG 포털</title>
+    <link rel="stylesheet" href="/css/pretendard.css">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="/css/notifications.css">
+    <link rel="stylesheet" href="/css/notifications-settings.css">
+    <script>
+        (function() {
+            try {
+                var c = document.cookie || '';
+                var mRole = c.match(/(?:^|;\s*)jg_user_role=([^;]*)/);
+                var role = mRole ? decodeURIComponent(mRole[1]) : (localStorage.getItem('jg_user_role') || '');
+                var mAllowed = c.match(/(?:^|;\s*)jg_allowed_services=([^;]*)/);
+                var allowed = mAllowed ? decodeURIComponent(mAllowed[1]) : (localStorage.getItem('jg_allowed_services') || '');
+
+                if (role === 'admin') {
+                    document.documentElement.classList.add('role-admin');
+                } else if (role === 'family') {
+                    document.documentElement.classList.add('role-family', 'hide-ops');
+                    var arr = [];
+                    try { arr = JSON.parse(allowed); } catch(e) { arr = allowed ? allowed.split(',') : []; }
+                    if (!arr.includes('asset') && !arr.includes('all')) document.documentElement.classList.add('hide-asset');
+                    if (!arr.includes('blood') && !arr.includes('all')) document.documentElement.classList.add('hide-blood');
+                } else {
+                    document.documentElement.classList.add('hide-blood', 'hide-asset', 'hide-ops');
+                }
+
+                var theme = localStorage.getItem('jg_theme') || localStorage.getItem('theme');
+                if (theme === 'dark') document.documentElement.classList.add('dark');
+            } catch (e) {}
+        })();
+    </script>
+</head>
+<body class="notif-page-body">
+    <div id="unified-nav-root"></div>
+
+    <main id="notifPageRoot" class="np-shell">
+        <!-- 상단 페이지 헤더 -->
+        <header class="np-header">
+            <div class="np-header-left">
+                <a href="/" class="np-back-link" aria-label="포털 홈으로">← 홈</a>
+                <div class="np-title-wrap">
+                    <h1 class="np-title">🔔 알림 센터</h1>
+                    <p class="np-subtitle">수신된 알림을 한눈에 확인하고 내 알림 규칙을 관리합니다.</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- 메인 탭 바 (수신 내역 vs 알림 맞춤 설정) -->
+        <nav class="np-main-tabs" role="tablist" aria-label="알림 센터 메뉴">
+            <button type="button" role="tab" id="notifMainTabHistory" class="np-tab-btn active" aria-selected="true" onclick="window.switchNotifPageTab('history')">
+                <span>📬 알림 수신 내역</span>
+                <span id="notifHistoryBadge" class="np-tab-badge" style="display: none;">0</span>
+            </button>
+            <button type="button" role="tab" id="notifMainTabSettings" class="np-tab-btn" aria-selected="false" onclick="window.switchNotifPageTab('settings')">
+                <span>⚙️ 알림 맞춤 설정</span>
+            </button>
+        </nav>
+
+        <!-- 브라우저 알림 권한 배너 (미허용 시 노출) -->
+        <div id="notifPermissionBanner" class="np-perm-banner" style="display: none;">
+            <span id="notifPermissionStatusText">🔒 브라우저 알림 권한 상태 확인 중...</span>
+            <button type="button" id="btnRequestNotifPermission" class="np-perm-btn" onclick="requestBrowserNotificationPermission()">권한 허용</button>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- 1️⃣ 탭 1: 알림 수신 내역 -->
+        <!-- ========================================== -->
+        <section id="notifMainViewHistory" class="np-panel" aria-label="알림 수신 내역">
+            <!-- 카테고리 필터 칩 바 -->
+            <div id="notifCategoryBar" class="np-category-bar"></div>
+
+            <!-- 툴바: 안 읽음 필터 + 카운트 + 일괄 액션 -->
+            <div class="np-toolbar">
+                <div class="np-toolbar-left">
+                    <span id="notifHistoryCountLabel" class="np-count-label">알림 내역</span>
+                    <label class="np-unread-filter-toggle">
+                        <input type="checkbox" id="notifPageUnreadOnly" switch role="switch" onchange="window.setNotifUnreadOnly && window.setNotifUnreadOnly(this.checked)">
+                        <span>안 읽음만</span>
+                    </label>
+                </div>
+                <div class="np-toolbar-actions">
+                    <button type="button" onclick="markAllNotificationsAsRead()" class="np-tool-btn np-tool-primary">✓ 모두 읽음</button>
+                    <button type="button" onclick="refreshNotificationHistory()" class="np-tool-btn">🔄 새로고침</button>
+                    <button type="button" onclick="clearAllNotificationHistory()" class="np-tool-btn np-tool-danger">🗑️ 전체 삭제</button>
+                    <div class="notif-info-tooltip-wrapper np-info-wrap" id="notifInfoTooltipWrapper">
+                        <button type="button" class="np-info-btn" id="notifInfoBtn" aria-label="알림 보관 주기 안내" onclick="toggleNotifInfoTooltip(event)" title="알림 보관 주기 안내">i</button>
+                        <div class="notif-info-tooltip">
+                            ℹ️ 알림 내역은 수신일로부터 <strong>30일 후 자동 삭제</strong>됩니다.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 알림 카드 리스트 -->
+            <div id="notifHistoryList" class="np-history-list">
+                <div class="np-empty-state">알림 내역을 불러오는 중...</div>
+            </div>
+
+            <!-- 이전 알림 더보기 -->
+            <div id="notifLoadMoreBox" class="np-load-more-box" style="display: none;">
+                <button type="button" id="btnNotifLoadMore" onclick="loadMoreNotificationHistory()" class="np-load-more-btn">
+                    + 이전 알림 더보기
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 2️⃣ 탭 2: 알림 맞춤 설정 -->
+        <!-- ========================================== -->
+        <section id="notifMainViewSettings" class="np-panel" style="display: none;" aria-label="알림 맞춤 설정">
+            <!-- 상단 전체 알림 마스터 스위치 -->
+            <div class="np-card np-master-card">
+                <div class="np-setting-row">
+                    <div class="np-setting-text">
+                        <strong>🔔 전체 알림 켜기</strong>
+                        <p>끄면 모든 서비스의 웹 푸시 알림 수신이 일시 중지됩니다. (변경 즉시 적용)</p>
+                    </div>
+                    <input type="checkbox" id="notifMasterEnabled" class="np-switch" switch role="switch" checked onchange="window.toggleNotifMaster && window.toggleNotifMaster(this.checked)" aria-label="전체 알림 켜기">
+                </div>
+            </div>
+
+            <!-- 섹션 1: 🌙 방해금지 시간 (즉시 반영) -->
+            <div class="np-section">
+                <div class="np-section-head">
+                    <h2 class="np-section-title">🌙 방해금지 시간</h2>
+                    <span class="np-section-hint">변경 즉시 자동 저장</span>
+                </div>
+                <div class="np-card notif-dnd-card" id="notifGroupDnd">
+                    <div class="np-setting-row">
+                        <div class="np-setting-text">
+                            <div class="np-title-badge-row">
+                                <strong>방해금지 시간 사용</strong>
+                                <span id="notifDndStatusBadge" class="notif-dnd-badge" style="display: none;"></span>
+                            </div>
+                            <p>설정한 시간에는 푸시·텔레그램 알림이 울리지 않고 알림함에만 조용히 기록됩니다. (서버 장애 경보·테스트 제외)</p>
+                        </div>
+                        <input type="checkbox" id="notifDndEnabled" class="np-switch" switch role="switch" onchange="window.onDndToggleChange && window.onDndToggleChange()" aria-label="방해금지 시간 사용">
+                    </div>
+
+                    <div class="notif-dnd-quick-section">
+                        <span class="notif-dnd-sublabel">지금 바로 끄기</span>
+                        <div class="notif-dnd-quick-btns">
+                            <button type="button" class="notif-dnd-quick-btn" onclick="window.applyDndQuickMute && window.applyDndQuickMute('1h')">1시간</button>
+                            <button type="button" class="notif-dnd-quick-btn" onclick="window.applyDndQuickMute && window.applyDndQuickMute('3h')">3시간</button>
+                            <button type="button" class="notif-dnd-quick-btn" onclick="window.applyDndQuickMute && window.applyDndQuickMute('tomorrow_morning')">내일 아침까지</button>
+                        </div>
+                        <div id="notifDndQuickActiveBar" class="notif-dnd-quick-active" style="display: none;">
+                            <span id="notifDndQuickActiveText"></span>
+                            <button type="button" class="notif-dnd-clear-btn" onclick="window.clearDndQuickMute && window.clearDndQuickMute()">해제</button>
+                        </div>
+                    </div>
+
+                    <div id="notifDndScheduleBox" class="notif-dnd-schedule-box" style="display: none;">
+                        <label class="notif-dnd-split-toggle">
+                            <input type="checkbox" id="notifDndSplitWeekend" class="np-switch np-switch-sm" switch role="switch" onchange="window.onDndSplitChange && window.onDndSplitChange()">
+                            <span>평일·주말 다르게 설정</span>
+                        </label>
+                        <div class="notif-dnd-time-row">
+                            <span id="notifDndWeekdayLabel" class="notif-dnd-day-label">매일</span>
+                            <div class="notif-dnd-time-inputs">
+                                <input type="time" id="notifDndWeekdayStart" value="23:00" onchange="window.onDndTimeChange && window.onDndTimeChange()" aria-label="방해금지 시작 시각">
+                                <span class="notif-dnd-tilde">~</span>
+                                <input type="time" id="notifDndWeekdayEnd" value="07:00" onchange="window.onDndTimeChange && window.onDndTimeChange()" aria-label="방해금지 종료 시각">
+                            </div>
+                        </div>
+                        <div id="notifDndWeekendRow" class="notif-dnd-time-row" style="display: none;">
+                            <span class="notif-dnd-day-label">주말 (토·일)</span>
+                            <div class="notif-dnd-time-inputs">
+                                <input type="time" id="notifDndWeekendStart" value="00:00" onchange="window.onDndTimeChange && window.onDndTimeChange()" aria-label="주말 방해금지 시작 시각">
+                                <span class="notif-dnd-tilde">~</span>
+                                <input type="time" id="notifDndWeekendEnd" value="09:00" onchange="window.onDndTimeChange && window.onDndTimeChange()" aria-label="주말 방해금지 종료 시각">
+                            </div>
+                        </div>
+                    </div>
+                    <div id="notifDndFeedback" class="notif-dnd-feedback" style="display: none;"></div>
+                </div>
+            </div>
+
+            <!-- 섹션 2: 📰 일상·소식 -->
+            <div class="np-section" data-dirty-scope="settings">
+                <div class="np-section-head">
+                    <h2 class="np-section-title">📰 일상·소식</h2>
+                </div>
+
+                <div class="np-card-stack">
+                    <!-- 가족 앨범 알림 -->
+                    <div class="np-card" id="notifGroupAlbum">
+                        <div class="np-setting-row">
+                            <div class="np-setting-text">
+                                <strong>📸 가족 앨범 알림</strong>
+                                <p>새 사진 등록, 댓글, 멘션(@호출) 시 실시간 웹 푸시를 받습니다.</p>
+                            </div>
+                            <input type="checkbox" id="notifAlbumPushEnabled" class="np-switch" switch role="switch" checked onchange="toggleAlbumSubOptions(this.checked)" aria-label="가족 앨범 알림">
+                        </div>
+                        <div class="np-sub-options">
+                            <label class="np-sub-chip">
+                                <input type="checkbox" id="notifAlbumNewPhotoEnabled" checked onchange="handleAlbumSubOptionChange()">
+                                <span>📷 새 사진</span>
+                            </label>
+                            <label class="np-sub-chip">
+                                <input type="checkbox" id="notifAlbumCommentEnabled" checked onchange="handleAlbumSubOptionChange()">
+                                <span>💬 새 댓글</span>
+                            </label>
+                            <label class="np-sub-chip">
+                                <input type="checkbox" id="notifAlbumMentionEnabled" checked onchange="handleAlbumSubOptionChange()">
+                                <span>📢 멘션(@호출)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 실시간 속보 알림 -->
+                    <div class="np-card">
+                        <div class="np-setting-row">
+                            <div class="np-setting-text">
+                                <strong>🚨 실시간 속보 알림</strong>
+                                <p>주요 언론사의 긴급 속보를 10분 주기로 수집하여 웹 푸시로 알립니다.</p>
+                            </div>
+                            <input type="checkbox" id="notifBreakingNewsEnabled" class="np-switch" switch role="switch" checked aria-label="실시간 속보 알림">
+                        </div>
+                    </div>
+
+                    <!-- 뉴스 텔레그램 브리핑 (관리자 전용) -->
+                    <div class="np-card admin-only-section" data-role="admin">
+                        <div class="np-setting-text" style="margin-bottom: 0.65rem;">
+                            <div class="np-title-badge-row">
+                                <strong>📰 텔레그램 뉴스 브리핑 전송 시간</strong>
+                                <span class="np-badge-admin">관리자</span>
+                            </div>
+                            <p>지정한 시각마다 최신 뉴스를 수집해 모닝 브리핑을 텔레그램으로 자동 발송합니다.</p>
+                        </div>
+                        <div class="np-time-box">
+                            <div class="np-time-box-header">
+                                <span class="np-time-label np-time-sky">⏰ 브리핑 발송 시각</span>
+                                <div class="np-time-add-group">
+                                    <input type="time" id="inputTelegramBriefingTime" aria-label="브리핑 발송 시각 추가">
+                                    <button type="button" id="btnAddTelegramBriefingTime" class="np-btn-add np-btn-sky" onclick="window.addTelegramBriefingTime()">추가 +</button>
+                                </div>
+                            </div>
+                            <div id="containerTelegramBriefingTimes" class="np-chips-wrap"></div>
+                        </div>
+                    </div>
+
+                    <!-- 아침 날씨 -->
+                    <div class="np-card">
+                        <div class="np-setting-row">
+                            <div class="np-setting-text">
+                                <strong>🌤️ 아침 날씨</strong>
+                                <p>출근 전 당일 날씨·기온 요약과 비/눈 예보 시 우산 챙기기 알림을 보냅니다.</p>
+                            </div>
+                            <input type="checkbox" id="notifWeatherMorningEnabled" class="np-switch" switch role="switch" checked aria-label="아침 날씨 알림">
+                        </div>
+                        <div class="np-inline-time-row">
+                            <label for="inputWeatherTime">발송 시각</label>
+                            <input type="time" id="inputWeatherTime" value="07:00">
+                        </div>
+                    </div>
+
+                    <!-- 증시/환율 브리핑 -->
+                    <div class="np-card">
+                        <div class="np-setting-row">
+                            <div class="np-setting-text">
+                                <strong>💰 증시/환율 브리핑 (평일)</strong>
+                                <p>평일 코스피 지수 변동과 원/달러 환율 브리핑을 전송합니다. (휴장일 제외)</p>
+                            </div>
+                            <input type="checkbox" id="notifAssetReportEnabled" class="np-switch" switch role="switch" checked onchange="toggleAssetSubOptions(this.checked)" aria-label="증시/환율 브리핑">
+                        </div>
+                        <div class="np-sub-options">
+                            <label class="np-sub-chip">
+                                <input type="checkbox" id="notifAssetOpenEnabled" checked onchange="handleAssetSubOptionChange()">
+                                <span>🔔 개장 브리핑 (09:00)</span>
+                            </label>
+                            <label class="np-sub-chip">
+                                <input type="checkbox" id="notifAssetCloseEnabled" checked onchange="handleAssetSubOptionChange()">
+                                <span>🔔 마감 브리핑 (15:30)</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 섹션 3: 💊 건강·복약 (blood 권한) -->
+            <div class="np-section admin-only-section" data-service="blood" data-dirty-scope="settings">
+                <div class="np-section-head">
+                    <h2 class="np-section-title">💊 건강·약 챙겨먹기</h2>
+                </div>
+
+                <div class="np-card-stack">
+                    <!-- 혈압 리마인드 -->
+                    <div class="np-card">
+                        <div class="np-setting-row">
+                            <div class="np-setting-text">
+                                <strong>🎯 혈압 측정 리마인드</strong>
+                                <p>오늘 혈압 측정 기록이 없으면 취침 전 측정하도록 알림을 보냅니다.</p>
+                            </div>
+                            <input type="checkbox" id="notifBpReminderEnabled" class="np-switch" switch role="switch" checked aria-label="혈압 측정 리마인드">
+                        </div>
+                        <div class="np-inline-time-row">
+                            <label for="inputBpReminderTime">리마인드 시각</label>
+                            <input type="time" id="inputBpReminderTime" value="21:00">
+                        </div>
+                    </div>
+
+                    <!-- 병원 진료 예약 오픈 알림 -->
+                    <div class="np-card">
+                        <div class="np-setting-row">
+                            <div class="np-setting-text">
+                                <strong>🏥 병원 예약 오픈 알림</strong>
+                                <p>약 잔여량 기준 예약 오픈 시각에 이메일과 웹 푸시를 함께 보냅니다.</p>
+                            </div>
+                            <input type="checkbox" id="notifHospitalPushEnabled" class="np-switch" switch role="switch" checked aria-label="병원 예약 오픈 알림">
+                        </div>
+                    </div>
+
+                    <!-- 정기 약 복용 & 혈압 측정 시간표 -->
+                    <div class="np-card">
+                        <div class="np-schedule-header">
+                            <strong>⏰ 정기 약 복용 & 혈압 측정 시간표</strong>
+                            <div class="np-sub-tabs">
+                                <button type="button" id="notifTabWeekday" class="active" onclick="switchNotifSubTab('weekday')">평일 (월~금)</button>
+                                <button type="button" id="notifTabWeekend" onclick="switchNotifSubTab('weekend')">주말 / 공휴일</button>
+                            </div>
+                        </div>
+
+                        <div id="notifSubTabWeekday">
+                            <div class="np-time-box">
+                                <div class="np-time-box-header">
+                                    <span class="np-time-label np-time-blue">💊 약 복용 시각 (평일)</span>
+                                    <div class="np-time-add-group">
+                                        <input type="time" id="inputWeekdayMedTime" aria-label="평일 약 복용 시각 추가">
+                                        <button type="button" class="np-btn-add" onclick="addNotifTime('weekday', 'med')">추가 +</button>
+                                    </div>
+                                </div>
+                                <div id="containerWeekdayMedTimes" class="np-chips-wrap"></div>
+                            </div>
+                            <div class="np-time-box" style="margin-top: 0.6rem;">
+                                <div class="np-time-box-header">
+                                    <span class="np-time-label np-time-red">🩸 혈압 측정 시각 (평일)</span>
+                                    <div class="np-time-add-group">
+                                        <input type="time" id="inputWeekdayBpTime" aria-label="평일 혈압 측정 시각 추가">
+                                        <button type="button" class="np-btn-add np-btn-red" onclick="addNotifTime('weekday', 'bp')">추가 +</button>
+                                    </div>
+                                </div>
+                                <div id="containerWeekdayBpTimes" class="np-chips-wrap"></div>
+                            </div>
+                        </div>
+
+                        <div id="notifSubTabWeekend" style="display: none;">
+                            <div class="np-time-box">
+                                <div class="np-time-box-header">
+                                    <span class="np-time-label np-time-blue">💊 약 복용 시각 (주말/휴일)</span>
+                                    <div class="np-time-add-group">
+                                        <input type="time" id="inputWeekendMedTime" aria-label="주말 약 복용 시각 추가">
+                                        <button type="button" class="np-btn-add" onclick="addNotifTime('weekend', 'med')">추가 +</button>
+                                    </div>
+                                </div>
+                                <div id="containerWeekendMedTimes" class="np-chips-wrap"></div>
+                            </div>
+                            <div class="np-time-box" style="margin-top: 0.6rem;">
+                                <div class="np-time-box-header">
+                                    <span class="np-time-label np-time-red">🩸 혈압 측정 시각 (주말/휴일)</span>
+                                    <div class="np-time-add-group">
+                                        <input type="time" id="inputWeekendBpTime" aria-label="주말 혈압 측정 시각 추가">
+                                        <button type="button" class="np-btn-add np-btn-red" onclick="addNotifTime('weekend', 'bp')">추가 +</button>
+                                    </div>
+                                </div>
+                                <div id="containerWeekendBpTimes" class="np-chips-wrap"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 섹션 4: 🔧 시스템·기기 -->
+            <div class="np-section" data-dirty-scope="settings">
+                <div class="np-section-head">
+                    <h2 class="np-section-title">🔧 시스템·기기 연결</h2>
+                </div>
+
+                <div class="np-card-stack">
+                    <!-- 서버 경보 (관리자 전용) -->
+                    <div class="np-card admin-only-section" data-role="admin">
+                        <div class="np-setting-row">
+                            <div class="np-setting-text">
+                                <div class="np-title-badge-row">
+                                    <strong>🖥️ 서버 경보</strong>
+                                    <span class="np-badge-admin">관리자</span>
+                                </div>
+                                <p>핵심 프로세스(포털, 혈압, 자산, 뉴스) 장애 감지 시 관리자 계정에 즉시 긴급 푸시를 발송합니다.</p>
+                            </div>
+                            <input type="checkbox" id="notifSystemAlertEnabled" class="np-switch" switch role="switch" checked aria-label="서버 경보 알림">
+                        </div>
+                    </div>
+
+                    <!-- 저장 & 테스트 & 기기 초기화 -->
+                    <div class="np-card np-actions-card">
+                        <div class="np-actions-title">⚙️ 맞춤 설정 저장 & 내 기기 점검</div>
+                        <button type="button" onclick="saveNotificationSettings()" class="np-btn-save">💾 알림 설정 저장</button>
+                        <div class="np-actions-row">
+                            <button type="button" onclick="sendTestNotification()" class="np-btn-secondary">🔔 테스트 발송</button>
+                            <button type="button" onclick="window.resetMyPushDevices && window.resetMyPushDevices()" class="np-btn-secondary">🔄 기기 연결 초기화</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 하단 플로팅 저장 바 (변경 감지 시 노출) -->
+    <div id="notifFloatingSaveBar" class="np-floating-save-bar" role="status" aria-live="polite" style="display: none;">
+        <div class="np-floating-inner">
+            <span class="np-floating-text">변경된 설정이 있습니다</span>
+            <div class="np-floating-btns">
+                <button type="button" class="np-floating-cancel" onclick="window.discardNotifSettingsChanges && window.discardNotifSettingsChanges()">취소</button>
+                <button type="button" class="np-floating-save" onclick="saveNotificationSettings()">💾 저장</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/api/jg-ui" data-ticker="false" defer></script>
+    <script src="/js/notifications-page.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,478 @@
+/* ⚙️ JG 알림 센터 설정 탭 스타일 (notifications-settings.css) */
+/* ==========================================
+   ⚙️ 알림 맞춤 설정 섹션 & 토글 스위치
+   ========================================== */
+.np-section {
+    margin-top: 1.35rem;
+}
+.np-section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.55rem;
+    padding: 0 0.2rem;
+}
+.np-section-title {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: var(--np-text);
+}
+.np-section-hint {
+    font-size: 0.76rem;
+    color: var(--np-text-muted);
+}
+.np-card-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+.np-card {
+    background: var(--np-surface);
+    border: 1px solid var(--np-border);
+    border-radius: 12px;
+    padding: 0.95rem 1rem;
+    box-shadow: var(--np-shadow);
+}
+.np-master-card {
+    margin-bottom: 0.25rem;
+}
+.np-setting-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.85rem;
+}
+.np-setting-text {
+    flex: 1;
+    min-width: 0;
+}
+.np-setting-text strong {
+    display: block;
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--np-text);
+}
+.np-setting-text p {
+    margin: 0.25rem 0 0;
+    font-size: 0.81rem;
+    line-height: 1.48;
+    color: var(--np-text-muted);
+}
+.np-title-badge-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+.np-badge-admin {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    background: var(--np-subtle);
+    color: var(--np-text-sub);
+    border: 1px solid var(--np-border);
+}
+/* 모던 토글 스위치 (Safari switch + 크로스 브라우저 appearance: none 폴백) */
+input[type="checkbox"].np-switch,
+.np-unread-filter-toggle input[type="checkbox"] {
+    -webkit-appearance: none;
+    appearance: none;
+    position: relative;
+    width: 44px;
+    height: 24px;
+    min-width: 44px;
+    border-radius: 999px;
+    background: var(--np-switch-off);
+    border: none;
+    margin: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.18s ease;
+    accent-color: var(--np-accent);
+}
+input[type="checkbox"].np-switch::after,
+.np-unread-filter-toggle input[type="checkbox"]::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    transition: transform 0.18s ease;
+}
+input[type="checkbox"].np-switch:checked,
+.np-unread-filter-toggle input[type="checkbox"]:checked {
+    background: var(--np-accent);
+}
+input[type="checkbox"].np-switch:checked::after,
+.np-unread-filter-toggle input[type="checkbox"]:checked::after {
+    transform: translateX(20px);
+}
+input[type="checkbox"].np-switch:focus-visible,
+.np-unread-filter-toggle input[type="checkbox"]:focus-visible {
+    outline: 3px solid var(--np-accent);
+    outline-offset: 2px;
+}
+input[type="checkbox"].np-switch-sm,
+.np-unread-filter-toggle input[type="checkbox"] {
+    width: 36px;
+    height: 20px;
+    min-width: 36px;
+}
+input[type="checkbox"].np-switch-sm::after,
+.np-unread-filter-toggle input[type="checkbox"]::after {
+    width: 14px;
+    height: 14px;
+}
+input[type="checkbox"].np-switch-sm:checked::after,
+.np-unread-filter-toggle input[type="checkbox"]:checked::after {
+    transform: translateX(16px);
+}
+/* 세부 옵션 칩 */
+.np-sub-options {
+    margin-top: 0.7rem;
+    padding: 0.55rem 0.7rem;
+    background: var(--np-subtle);
+    border: 1px solid var(--np-border);
+    border-radius: 9px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+.np-sub-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--np-text-sub);
+    cursor: pointer;
+}
+.np-sub-chip input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--np-accent);
+    margin: 0;
+}
+/* 인라인 시각 선택 */
+.np-inline-time-row {
+    margin-top: 0.7rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--np-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--np-text-sub);
+}
+.np-shell input[type="time"] {
+    padding: 0.36rem 0.55rem;
+    border: 1px solid var(--np-border);
+    border-radius: 8px;
+    background: var(--np-subtle);
+    color: var(--np-text);
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+/* DND 카드 내부 */
+.notif-dnd-badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.14rem 0.5rem;
+    border-radius: 999px;
+    background: var(--np-accent-soft);
+    color: var(--np-accent);
+}
+.notif-dnd-quick-section {
+    margin-top: 0.75rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--np-border);
+}
+.notif-dnd-sublabel {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--np-text-muted);
+    margin-bottom: 0.45rem;
+}
+.notif-dnd-quick-btns {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.45rem;
+}
+.notif-dnd-quick-btn {
+    min-height: 36px;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--np-border);
+    border-radius: 8px;
+    background: var(--np-subtle);
+    color: var(--np-text);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.notif-dnd-quick-btn:hover { border-color: var(--np-accent); color: var(--np-accent); }
+.notif-dnd-quick-active {
+    margin-top: 0.55rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: 8px;
+    background: var(--np-accent-soft);
+    color: var(--np-accent);
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+.notif-dnd-clear-btn {
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--np-accent);
+    border-radius: 6px;
+    background: var(--np-surface);
+    color: var(--np-accent);
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.notif-dnd-schedule-box {
+    margin-top: 0.75rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--np-border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+.notif-dnd-split-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--np-text-sub);
+    cursor: pointer;
+}
+.notif-dnd-time-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+.notif-dnd-day-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--np-text-sub);
+}
+.notif-dnd-time-inputs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.notif-dnd-feedback {
+    margin-top: 0.55rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--np-accent);
+}
+/* 정기 시간표 & 칩 */
+.np-schedule-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+.np-sub-tabs {
+    display: inline-flex;
+    gap: 0.25rem;
+    background: var(--np-subtle);
+    padding: 0.2rem;
+    border-radius: 8px;
+}
+.np-sub-tabs button {
+    padding: 0.32rem 0.65rem;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--np-text-sub);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.np-sub-tabs button.active {
+    background: var(--np-surface);
+    color: var(--np-text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.np-time-box {
+    background: var(--np-subtle);
+    border: 1px solid var(--np-border);
+    border-radius: 10px;
+    padding: 0.7rem 0.8rem;
+}
+.np-time-box-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 0.5rem;
+}
+.np-time-label { font-size: 0.82rem; font-weight: 700; }
+.np-time-blue { color: #2563eb; }
+.np-time-sky { color: #0284c7; }
+.np-time-red { color: #dc2626; }
+.np-time-add-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.np-btn-add {
+    padding: 0.38rem 0.68rem;
+    border: none;
+    border-radius: 8px;
+    background: var(--np-accent);
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.np-btn-sky { background: #0284c7; }
+.np-btn-red { background: #dc2626; }
+.np-chips-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+.np-chips-wrap .time-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.28rem 0.6rem;
+    border-radius: 999px;
+    background: var(--np-surface);
+    border: 1px solid var(--np-border);
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--np-text);
+}
+.np-chips-wrap .time-chip button {
+    border: none;
+    background: transparent;
+    color: var(--np-text-muted);
+    cursor: pointer;
+    padding: 0;
+    font-size: 0.85rem;
+}
+/* 하단 액션 카드 */
+.np-actions-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+.np-actions-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--np-text-muted);
+}
+.np-btn-save {
+    width: 100%;
+    min-height: 44px;
+    border: none;
+    border-radius: 10px;
+    background: var(--np-accent);
+    color: #fff;
+    font-size: 0.92rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.np-actions-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+.np-btn-secondary {
+    flex: 1;
+    min-width: 130px;
+    min-height: 40px;
+    border: 1px solid var(--np-border);
+    border-radius: 10px;
+    background: var(--np-subtle);
+    color: var(--np-text);
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+/* 하단 플로팅 저장 바 */
+.np-floating-save-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 900;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-top: 1px solid var(--np-border);
+    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.08);
+}
+html.dark .np-floating-save-bar,
+body.dark .np-floating-save-bar {
+    background: rgba(24, 24, 27, 0.94);
+}
+.np-floating-inner {
+    max-width: 820px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+.np-floating-text {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--np-text);
+}
+.np-floating-btns {
+    display: inline-flex;
+    gap: 0.45rem;
+}
+.np-floating-cancel {
+    padding: 0.5rem 0.85rem;
+    border: 1px solid var(--np-border);
+    border-radius: 9px;
+    background: var(--np-surface);
+    color: var(--np-text-sub);
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.np-floating-save {
+    padding: 0.5rem 1.05rem;
+    border: none;
+    border-radius: 9px;
+    background: var(--np-accent);
+    color: #fff;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+@media (max-width: 480px) {
+    .np-shell { padding: 0.9rem 0.75rem 6rem; }
+    .np-title { font-size: 1.2rem; }
+    .notif-dnd-quick-btns { grid-template-columns: 1fr; }
+    .np-floating-inner { flex-direction: column; align-items: stretch; gap: 0.5rem; }
+    .np-floating-btns { display: grid; grid-template-columns: 1fr 2fr; }
+}
