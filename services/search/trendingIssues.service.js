@@ -10,13 +10,16 @@ const { OLLAMA_HOST, getChatModel, getBalancedModel } = require('../aiModelRoute
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 const {
     decodeHtmlEntities,
-    classifyCategory,
     fetchExternalTrends,
     fetchNewsRoomPool,
     matchArticlesForKeyword,
-    buildInternalFallbackIssues,
     buildInstantSummary
 } = require('./trendingCollector.service');
+const {
+    CATEGORY_TABS,
+    fetchGoogleNewsTopStories,
+    buildRankedTrendingPool
+} = require('./trendingRanker.service');
 
 const AI_SUMMARY_TIMEOUT_MS = 6500;
 const AI_CACHE_TTL_MS = 20 * 60 * 1000;
@@ -34,6 +37,8 @@ let settings = {
 
 let cacheState = {
     items: [],
+    categoryItems: {},
+    sourceStats: null,
     prevRankMap: new Map(),
     updatedAt: '',
     expiresAt: 0,
@@ -169,62 +174,30 @@ async function refreshTrendingIssues(force = false) {
 
     inflightRefresh = (async () => {
         try {
-            const [extRes, newsPool] = await Promise.all([
+            const [extRes, gNewsRes, newsPool] = await Promise.all([
                 fetchExternalTrends(settings.externalEnabled),
+                fetchGoogleNewsTopStories(settings.externalEnabled),
                 fetchNewsRoomPool()
             ]);
 
-            const combined = [];
-            const seenNorm = new Set();
-            let extCount = 0;
-            let intCount = 0;
-
-            const tryPush = (entry) => {
-                const kw = String(entry.keyword || '').trim();
-                if (!kw || kw.length < 2) return false;
-                const norm = kw.toLowerCase().replace(/\s+/g, '');
-                if (seenNorm.has(norm)) return false;
-                if (isExcludedText(kw)) return false;
-                const firstArtTitle = entry.articles?.[0]?.title || '';
-                if (firstArtTitle && isExcludedText(firstArtTitle)) return false;
-                seenNorm.add(norm);
-                combined.push(entry);
-                return true;
-            };
-
-            if (extRes.ok) {
-                for (const item of extRes.items) {
-                    if (combined.length >= TOP_LIMIT) break;
-                    const matchedArts = matchArticlesForKeyword(item.keyword, newsPool.articles, item.articles);
-                    const catText = `${item.keyword} ${matchedArts.map((a) => a.title).join(' ')}`;
-                    const pushed = tryPush({
-                        keyword: item.keyword,
-                        source: 'trends',
-                        traffic: item.traffic || '',
-                        category: classifyCategory(catText),
-                        articles: matchedArts
-                    });
-                    if (pushed) extCount += 1;
-                }
-            }
-
-            if (combined.length < TOP_LIMIT) {
-                const fallbackList = buildInternalFallbackIssues(newsPool.rankings, newsPool.articles, isExcludedText);
-                for (const item of fallbackList) {
-                    if (combined.length >= TOP_LIMIT) break;
-                    if (tryPush(item)) intCount += 1;
-                }
-            }
+            const ranked = buildRankedTrendingPool({
+                extTrends: extRes.ok ? extRes.items : [],
+                googleNewsItems: gNewsRes.ok ? gNewsRes.items : [],
+                newsPool,
+                isExcludedFn: isExcludedText,
+                topLimit: TOP_LIMIT,
+                perCategoryLimit: TOP_LIMIT
+            });
 
             const prevMap = cacheState.prevRankMap;
             const nextRankMap = new Map();
-            const finalItems = combined.slice(0, TOP_LIMIT).map((item, idx) => {
+            const formatItem = (item, idx, trackRank = false) => {
                 const rank = idx + 1;
                 const normKey = item.keyword.toLowerCase().replace(/\s+/g, '');
-                nextRankMap.set(normKey, rank);
+                if (trackRank) nextRankMap.set(normKey, rank);
                 let rankChange = 'SAME';
                 let rankDiff = 0;
-                if (prevMap.size > 0) {
+                if (trackRank && prevMap.size > 0) {
                     if (!prevMap.has(normKey)) {
                         rankChange = 'NEW';
                     } else {
@@ -246,23 +219,38 @@ async function refreshTrendingIssues(force = false) {
                     instantSummary: buildInstantSummary(item.keyword, item.articles),
                     articles: (item.articles || []).slice(0, 3)
                 };
-            });
+            };
+
+            const finalItems = ranked.topItems.map((item, idx) => formatItem(item, idx, true));
+            const formattedCategories = {};
+            for (const [cat, list] of Object.entries(ranked.categoryItems || {})) {
+                formattedCategories[cat] = list.map((item, idx) => formatItem(item, idx, false));
+            }
+
+            const extOk = Boolean(extRes.ok || gNewsRes.ok);
+            const extCount = (ranked.stats?.googleNewsCount || 0) + (ranked.stats?.trendsCount || 0);
+            const intCount = ranked.stats?.newsroomCount || 0;
+            const errNotes = [];
+            if (settings.externalEnabled && !gNewsRes.ok && gNewsRes.error) errNotes.push(`구글뉴스:${gNewsRes.error}`);
+            if (settings.externalEnabled && !extRes.ok && extRes.error) errNotes.push(`트렌드:${extRes.error}`);
 
             const updatedAt = getNowKstStr();
             const ttlMs = Math.max(5, settings.refreshMinutes) * 60 * 1000;
             cacheState = {
                 items: finalItems,
+                categoryItems: formattedCategories,
+                sourceStats: ranked.stats,
                 prevRankMap: nextRankMap,
                 updatedAt,
                 expiresAt: Date.now() + ttlMs,
                 sourceMode: extCount > 0 && intCount > 0
                     ? 'hybrid'
-                    : (extCount > 0 ? 'trends' : 'newsroom_fallback'),
-                lastExternalOk: extRes.ok,
-                lastExternalAt: extRes.ok ? updatedAt : cacheState.lastExternalAt,
+                    : (extCount > 0 ? 'google_news' : 'newsroom_fallback'),
+                lastExternalOk: extOk,
+                lastExternalAt: extOk ? updatedAt : cacheState.lastExternalAt,
                 lastExternalCount: extCount,
                 lastInternalCount: intCount,
-                lastError: extRes.ok ? '' : (extRes.error || '')
+                lastError: errNotes.join(' / ')
             };
         } finally {
             inflightRefresh = null;
@@ -276,12 +264,21 @@ async function refreshTrendingIssues(force = false) {
 async function getTrendingIssues({ force = false } = {}) {
     await ensureSchema();
     if (!settings.enabled) {
-        return { enabled: false, items: [], updatedAt: cacheState.updatedAt, sourceMode: 'disabled' };
+        return {
+            enabled: false,
+            items: [],
+            categoryTabs: CATEGORY_TABS,
+            categoryItems: {},
+            updatedAt: cacheState.updatedAt,
+            sourceMode: 'disabled'
+        };
     }
     const state = await refreshTrendingIssues(force);
     return {
         enabled: true,
         items: state.items,
+        categoryTabs: CATEGORY_TABS,
+        categoryItems: state.categoryItems || {},
         updatedAt: state.updatedAt,
         sourceMode: state.sourceMode
     };
@@ -347,7 +344,11 @@ async function getIssueBriefing(rawKeyword) {
     if (hit && Date.now() < hit.expiresAt) return { ...hit.payload, cached: true };
 
     const trending = await getTrendingIssues();
-    const matchedItem = (trending.items || []).find((it) => it.keyword.toLowerCase() === cacheKey);
+    const allPoolItems = [
+        ...(trending.items || []),
+        ...Object.values(trending.categoryItems || {}).flat()
+    ];
+    const matchedItem = allPoolItems.find((it) => it && it.keyword && it.keyword.toLowerCase() === cacheKey);
     let articles = matchedItem?.articles || [];
     if (!articles.length) {
         const pool = await fetchNewsRoomPool();
@@ -395,6 +396,7 @@ async function getTrendingAdminStatus() {
         lastExternalAt: cacheState.lastExternalAt,
         lastExternalCount: cacheState.lastExternalCount,
         lastInternalCount: cacheState.lastInternalCount,
+        sourceStats: cacheState.sourceStats || null,
         lastError: cacheState.lastError,
         aiCacheCount: aiBriefingCache.size,
         preview: cacheState.items.map((it) => ({

@@ -183,16 +183,23 @@
                 badge.style.background = '#fef3c7';
                 badge.style.color = '#b45309';
             } else {
-                badge.textContent = `정상 (${tr.sourceMode === 'hybrid' ? '하이브리드' : '트렌드'})`;
+                const modeLabel = tr.sourceMode === 'hybrid'
+                    ? '뉴스 하이브리드'
+                    : (tr.sourceMode === 'google_news' ? '구글뉴스 중심' : '트렌드');
+                badge.textContent = `정상 (${modeLabel})`;
                 badge.style.background = '#dcfce7';
                 badge.style.color = '#15803d';
             }
         }
 
         if (meta) {
+            const st = tr.sourceStats;
+            const sourceText = st
+                ? `구글뉴스 ${st.googleNewsCount || 0} · 뉴스룸 ${st.newsroomCount || 0} · 트렌드 ${st.trendsCount || 0} (풀 ${st.totalPool || 0}건)`
+                : `외부 ${tr.lastExternalCount || 0}건 / 뉴스룸 ${tr.lastInternalCount || 0}건`;
             const parts = [
                 `갱신: ${tr.updatedAt || '-'}`,
-                `외부 ${tr.lastExternalCount || 0}건 / 뉴스룸 ${tr.lastInternalCount || 0}건`,
+                sourceText,
                 `AI 요약 캐시 ${tr.aiCacheCount || 0}건`
             ];
             if (tr.lastError) parts.push(`참고: 외부(${tr.lastError})`);

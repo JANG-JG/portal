@@ -8,9 +8,13 @@
     'use strict';
 
     const ROLL_INTERVAL_MS = 3800;
+    const DEFAULT_CATEGORY_TABS = ['전체', '정치·사회', '경제', 'IT·과학', '국제', '스포츠·연예'];
 
     const state = {
         items: [],
+        categoryTabs: DEFAULT_CATEGORY_TABS.slice(),
+        categoryItems: {},
+        activeCategory: '전체',
         updatedAt: '',
         sourceMode: '',
         enabled: true,
@@ -73,6 +77,54 @@
         btn.append(rankBadge, main, deltaEl);
         btn.addEventListener('click', () => openIssuePreviewModal(item));
         return btn;
+    }
+
+    function getItemsForCategory(cat) {
+        if (!cat || cat === '전체') return state.items;
+        const list = state.categoryItems && state.categoryItems[cat];
+        return Array.isArray(list) ? list : [];
+    }
+
+    function renderGridItems(grid, cat) {
+        grid.replaceChildren();
+        const list = getItemsForCategory(cat);
+        if (!list.length) {
+            grid.appendChild(makeEl('div', 'jg-trending-empty', '해당 분야의 주요 이슈가 아직 없습니다.'));
+            return;
+        }
+        list.forEach((item) => grid.appendChild(buildRankItemButton(item)));
+    }
+
+    function buildCategoryChipsBar(grid) {
+        const bar = makeEl('div', 'jg-trending-cats');
+        bar.setAttribute('role', 'tablist');
+        bar.setAttribute('aria-label', '실시간 이슈 분야 필터');
+        const tabs = state.categoryTabs.length ? state.categoryTabs : DEFAULT_CATEGORY_TABS;
+        if (!tabs.includes(state.activeCategory)) state.activeCategory = '전체';
+
+        const buttons = [];
+        tabs.forEach((cat) => {
+            const btn = makeEl('button', 'jg-trending-cat-chip', cat);
+            btn.type = 'button';
+            btn.setAttribute('role', 'tab');
+            const active = state.activeCategory === cat;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', String(active));
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                state.activeCategory = cat;
+                buttons.forEach((b) => {
+                    const isMatch = b.dataset.cat === cat;
+                    b.classList.toggle('is-active', isMatch);
+                    b.setAttribute('aria-selected', String(isMatch));
+                });
+                renderGridItems(grid, cat);
+            });
+            btn.dataset.cat = cat;
+            buttons.push(btn);
+            bar.appendChild(btn);
+        });
+        return bar;
     }
 
     /* ======================================================================
@@ -326,9 +378,10 @@
         panelHead.appendChild(meta);
 
         const grid = makeEl('div', 'jg-trending-grid');
-        state.items.forEach((item) => grid.appendChild(buildRankItemButton(item)));
+        const catBar = buildCategoryChipsBar(grid);
+        renderGridItems(grid, state.activeCategory);
 
-        panel.append(panelHead, grid);
+        panel.append(panelHead, catBar, grid);
         wrap.append(strip, panel);
         mount.appendChild(wrap);
 
@@ -362,9 +415,10 @@
         head.appendChild(meta);
 
         const grid = makeEl('div', 'jg-trending-grid');
-        state.items.forEach((item) => grid.appendChild(buildRankItemButton(item)));
+        const catBar = buildCategoryChipsBar(grid);
+        renderGridItems(grid, state.activeCategory);
 
-        card.append(head, grid);
+        card.append(head, catBar, grid);
         mount.appendChild(card);
     }
 
@@ -380,6 +434,12 @@
 
             state.enabled = data.enabled !== false;
             state.items = Array.isArray(data.items) ? data.items : [];
+            state.categoryTabs = Array.isArray(data.categoryTabs) && data.categoryTabs.length
+                ? data.categoryTabs
+                : DEFAULT_CATEGORY_TABS.slice();
+            state.categoryItems = data.categoryItems && typeof data.categoryItems === 'object'
+                ? data.categoryItems
+                : {};
             state.updatedAt = data.updatedAt || '';
             state.sourceMode = data.sourceMode || '';
 
