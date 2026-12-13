@@ -32,7 +32,7 @@ function stripThinkTags(raw) {
 function cleanReportMarkdown(raw) {
     const base = stripThinkTags(raw);
     if (!base) return '';
-    const metaLineRe = /^\s*[-*•]?\s*\(?.*(데이터가?\s*(없|제공되지)|생략합니다|정보가?\s*없습니다|기록이?\s*없습니다|알림\s*없음|일정\s*없음|내용\s*없음).*\)?\s*$/;
+    const metaLineRe = /^\s*[-*•]?\s*\(?.*(데이터가?\s*(없|제공되지)|데이터에\s*(없|포함되어\s*있지)|생략합니다|정보가?\s*없|기록[은이가]?\s*없|알림\s*없음|일정\s*없음|내용\s*없음).*\)?\s*$/;
     const fillerGreetingRe = /^\s*(좋은\s*하루\s*보내세요|행복한\s*하루\s*되세요|건강한\s*한\s*주\s*보내세요|오늘도\s*파이팅).*$/;
 
     const filtered = base
@@ -230,7 +230,12 @@ function getPersonalSectionsSpec(agg) {
     const sections = [];
     if (isWeekly) {
         if (agg.bloodWeekly && (agg.bloodWeekly.measureCount > 0 || agg.bloodWeekly.medDays > 0 || agg.bloodWeekly.upcomingHospitals?.length || agg.bloodWeekly.childFevers?.length)) {
-            sections.push('### 💚 주간 건강 · 복약 · 병원\n- 혈압 평균·약 복용 일수·아이 체온·예정 병원 일정만 사실대로 정리');
+            const parts = [];
+            if (agg.bloodWeekly.measureCount > 0) parts.push('혈압 평균');
+            if (agg.bloodWeekly.medDays > 0) parts.push('약 복용 일수');
+            if (agg.bloodWeekly.childFevers?.length) parts.push('아이 체온');
+            if (agg.bloodWeekly.upcomingHospitals?.length) parts.push('예정 병원 일정');
+            sections.push(`### 💚 주간 건강 · 복약\n- ${parts.join('·')}만 사실대로 간결 정리 (없는 항목은 언급 금지)`);
         }
         if (agg.assetSummary?.available && Number(agg.assetSummary.totalValuationKrw || 0) > 0) {
             sections.push('### 💰 자산 현황\n- 총 평가액과 상위 주요 종목을 숫자와 함께 1~2줄로 정리');
