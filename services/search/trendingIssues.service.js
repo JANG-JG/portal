@@ -21,11 +21,14 @@ const {
     buildRankedTrendingPool
 } = require('./trendingRanker.service');
 
-const AI_SUMMARY_TIMEOUT_MS = 6500;
+const AI_SUMMARY_TIMEOUT_MS = 18000;
 const AI_CACHE_TTL_MS = 20 * 60 * 1000;
-const AI_FALLBACK_TTL_MS = 2 * 60 * 1000;
+const AI_FALLBACK_TTL_MS = 60 * 1000;
 const MAX_AI_CACHE = 60;
+const OLLAMA_TAGS_TTL_MS = 5 * 60 * 1000;
 const TOP_LIMIT = 10;
+
+let installedModelsCache = { names: [], expiresAt: 0 };
 
 let schemaReady = false;
 let settings = {
@@ -292,10 +295,42 @@ function setAiCache(key, entry) {
     aiBriefingCache.set(key, entry);
 }
 
+async function resolveInstalledOllamaModel() {
+    const preferred = [
+        typeof getBalancedModel === 'function' ? getBalancedModel() : '',
+        typeof getChatModel === 'function' ? getChatModel() : '',
+        'gemma4:e2b-it-qat',
+        'gemma4:e4b-it-qat',
+        'qwen3-vl:2b-instruct'
+    ].map((m) => String(m || '').trim()).filter((m, i, arr) => m && arr.indexOf(m) === i);
+
+    const now = Date.now();
+    if (installedModelsCache.expiresAt <= now) {
+        try {
+            const tagsRes = await axios.get(`${OLLAMA_HOST}/api/tags`, { timeout: 2500 });
+            const names = (tagsRes?.data?.models || [])
+                .map((m) => String(m?.name || m?.model || '').trim())
+                .filter((n) => n && !/embed|bge-m3|paraphrase-multilingual/i.test(n));
+            if (names.length > 0) {
+                installedModelsCache = { names, expiresAt: now + OLLAMA_TAGS_TTL_MS };
+            }
+        } catch (_) {}
+    }
+
+    const installed = installedModelsCache.names;
+    if (installed.length > 0) {
+        const norm = (s) => s.replace(/:latest$/i, '');
+        for (const cand of preferred) {
+            const hit = installed.find((n) => n === cand || norm(n) === norm(cand));
+            if (hit) return hit;
+        }
+        return installed[0];
+    }
+    return preferred[0] || 'gemma4:e2b-it-qat';
+}
+
 async function callLocalOllamaOneLine(keyword, articles) {
-    const model = (typeof getChatModel === 'function' && getChatModel())
-        || (typeof getBalancedModel === 'function' && getBalancedModel())
-        || 'gemma3:4b';
+    const model = await resolveInstalledOllamaModel();
     const contextLines = (articles || []).slice(0, 3).map((a, i) => {
         const sum = a.summary ? ` — ${a.summary.slice(0, 120)}` : '';
         return `${i + 1}. [${a.media || '뉴스'}] ${a.title}${sum}`;
@@ -308,30 +343,47 @@ async function callLocalOllamaOneLine(keyword, articles) {
     );
 
     const startedAt = Date.now();
-    const res = await axios.post(
-        `${OLLAMA_HOST}/api/chat`,
-        {
-            model,
-            stream: false,
-            keep_alive: '5m',
-            messages: [
-                { role: 'system', content: '당신은 한국어 뉴스 핵심 요약기입니다. 사실에 근거해 1~2문장으로 간결하게 답합니다.' },
-                { role: 'user', content: prompt }
-            ],
-            options: { temperature: 0.2, num_predict: 140 }
-        },
-        { timeout: AI_SUMMARY_TIMEOUT_MS }
-    );
-
-    const raw = res?.data?.message?.content || '';
-    const cleaned = decodeHtmlEntities(raw).replace(/^["'“”\-•*#\s]+|["'“”\s]+$/g, '').trim();
-    if (cleaned.length < 12) throw new Error('empty_ai_summary');
-
     try {
-        recordAiAuditLog({ feature: 'trending_briefing', model, latencyMs: Date.now() - startedAt, status: 'ok' });
-    } catch (_) {}
+        const res = await axios.post(
+            `${OLLAMA_HOST}/api/chat`,
+            {
+                model,
+                stream: false,
+                think: false,
+                keep_alive: '10m',
+                messages: [
+                    { role: 'system', content: '당신은 한국어 뉴스 핵심 요약기입니다. 사실에 근거해 1~2문장으로 간결하게 답합니다.' },
+                    { role: 'user', content: prompt }
+                ],
+                options: { temperature: 0.2, num_predict: 140 }
+            },
+            { timeout: AI_SUMMARY_TIMEOUT_MS }
+        );
 
-    return { summary: cleaned.slice(0, 180), model };
+        const raw = String(res?.data?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/gi, '');
+        const cleaned = decodeHtmlEntities(raw).replace(/^["'“”\-•*#\s]+|["'“”\s]+$/g, '').trim();
+        if (cleaned.length < 12) throw new Error('empty_ai_summary');
+
+        try {
+            recordAiAuditLog({ feature: 'trending_briefing', model, latencyMs: Date.now() - startedAt, status: 'ok' });
+        } catch (_) {}
+
+        return { summary: cleaned.slice(0, 180), model };
+    } catch (err) {
+        if (err?.response?.status === 404) {
+            installedModelsCache = { names: [], expiresAt: 0 };
+        }
+        try {
+            recordAiAuditLog({
+                feature: 'trending_briefing',
+                model,
+                latencyMs: Date.now() - startedAt,
+                status: 'error',
+                error: String(err?.code || err?.response?.status || err?.message || 'ollama_error').slice(0, 80)
+            });
+        } catch (_) {}
+        throw err;
+    }
 }
 
 async function getIssueBriefing(rawKeyword) {

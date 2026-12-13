@@ -1,7 +1,13 @@
 /**
  * 스마트 지식 카드 미디어(이미지) 및 신뢰 사이트 연결(공식 사이트·위키·지식백과) 추출 유틸
  */
-const { promoteOfficialSite } = require('./officialSiteRanker.service');
+const {
+    promoteOfficialSite,
+    extractCoreQuery,
+    normalizeCompact,
+    isBlockedNonOfficialHost,
+    parseUrlSafe
+} = require('./officialSiteRanker.service');
 
 function isSafeHttpUrl(url) {
     return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
@@ -70,8 +76,37 @@ function findOfficialCandidate(rawQuery, external) {
 }
 
 /**
+ * 엄격 공식 사이트 기준은 미달하지만 검색어와 실제 관련성이 확인되는 상위 웹문서 1건 추출
+ */
+function findRelatedCandidate(rawQuery, external) {
+    if (!rawQuery) return null;
+    const core = extractCoreQuery(rawQuery);
+    if (!core.compact || core.compact.length < 2) return null;
+
+    const webItems = Array.isArray(external?.naver?.web) ? external.naver.web : [];
+    const googleItems = Array.isArray(external?.google?.items) ? external.google.items : [];
+    const combined = [...webItems, ...googleItems].filter((it) => it && isSafeHttpUrl(it.link));
+
+    for (const it of combined.slice(0, 8)) {
+        const u = parseUrlSafe(it.link);
+        if (!u) continue;
+        const cleanHost = u.hostname.toLowerCase().replace(/^www\./, '');
+        // 위키·지식백과는 별도 슬롯으로 제공하므로 제외, 커뮤니티·블로그·쇼핑·언론도 차단 목록으로 필터
+        if (isBlockedNonOfficialHost(cleanHost, core.compact)) continue;
+        const titleCompact = normalizeCompact(it.title || '');
+        const hostCompact = normalizeCompact(cleanHost);
+        const matchesQuery =
+            titleCompact.includes(core.compact) ||
+            (core.tokens.length > 0 && core.tokens.every((t) => titleCompact.includes(t) || hostCompact.includes(t)));
+        if (matchesQuery) return it;
+    }
+    return null;
+}
+
+/**
  * 스마트 카드에 연결할 신뢰 사이트 목록 추출 (최대 3개)
- * - 1순위: 공식 사이트 (officialSiteRanker 검증 통과 항목)
+ * - 1순위: 공식 사이트 (officialSiteRanker 엄격 검증 통과 항목)
+ * - 1순위 대체: 관련 사이트 (공식 미검증 시 검색어 관련성이 확인된 상위 웹문서 1건)
  * - 2순위: 위키백과 문서
  * - 3순위: 네이버 지식백과 문서
  */
@@ -98,6 +133,11 @@ function collectCardLinks(rawQuery, external) {
     const official = findOfficialCandidate(rawQuery, external);
     if (official) {
         pushLink('official', '공식 사이트', official.link, official.title || official.siteName || '');
+    } else {
+        const related = findRelatedCandidate(rawQuery, external);
+        if (related) {
+            pushLink('related', '관련 사이트', related.link, related.title || related.siteName || '');
+        }
     }
 
     if (external.wikipedia?.url) {

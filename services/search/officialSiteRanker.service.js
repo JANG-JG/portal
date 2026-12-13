@@ -4,9 +4,12 @@
  * - 블로그·카페·위키·커뮤니티·뉴스·쇼핑몰 등 비공식 UGC 플랫폼 오탐 차단 (단, 해당 플랫폼 자체 검색 시 예외 허용)
  */
 
-const MIN_OFFICIAL_SCORE = 70;
+const MIN_OFFICIAL_SCORE = 88;
 
 const QUERY_SUFFIX_NOISE = /(공식\s*홈페이지|공식\s*사이트|홈페이지|공식|사이트|바로가기|웹사이트|official\s*site|official|homepage|website)$/gi;
+const EXPLICIT_OFFICIAL_INTENT = /(공식\s*홈페이지|공식\s*사이트|홈페이지|official\s*(site|website|homepage))/i;
+// 뉴스 사건·이슈·정보 질문형 검색어는 공식 사이트 승격 대상에서 제외
+const NON_OFFICIAL_QUERY_PATTERN = /(탄핵|논란|사건|사고|체포|구속|속보|발언|사망|이혼|열애|결혼|실종|화재|지진|태풍|전망|가격|시세|주가|날씨|레시피|만드는\s*법|끓이는\s*법|후기|리뷰|추천|순위|비교|뜻|의미|원인|증상|효능|부작용)/i;
 
 // 플랫폼 자체를 검색했을 때만 공식 사이트로 허용할 대표 호스트 별칭 맵
 const PLATFORM_SELF_ALIASES = [
@@ -92,8 +95,12 @@ const NON_OFFICIAL_HOSTS = [
     /(^|\.)incruit\.com$/i,
     /(^|\.)catch\.co\.kr$/i,
     /(^|\.)blind\.com$/i,
-    /(^|\.)teamblind\.com$/i
+    /(^|\.)teamblind\.com$/i,
+    /(^|\.)(chosun|joongang|donga|hani|khan|yna|yonhapnewstv|kbs|imbc|sbs|jtbc|ytn|mbn|mk|hankyung|sedaily|edaily|fnnews|newsis|news1|nocutnews|ohmynews|kmib|seoul|munhwa|segye|hankookilbo|heraldcorp|asiae|etnews|zdnet|bloter|ddaily|inews24|mt|osen|dispatch|koreaherald|koreatimes)\.(co\.kr|com|or\.kr|kr|net)$/i
 ];
+
+// 일반 언론/미디어/뉴스 도메인 패턴 (해당 언론사 자체 검색이 아닐 때 차단)
+const GENERIC_MEDIA_HOST_PATTERN = /(^|\.)[a-z0-9-]*(news|press|times|daily|ilbo|shinmun|herald|journal|media|post|tv|sports|entertain)[a-z0-9-]*\./i;
 
 // 공식 홈페이지가 아닌 하위 기사/게시글/문서 경로 패턴
 const ARTICLE_PATH_PATTERN = /(\/news\/|\/article\/|\/articles\/|\/board\/|\/bbs\/|\/view\/|\/post\/|\/posts\/|\/entry\/|\/watch|\/w\/|\/wiki\/|\/product\/|\/products\/|\/item\/|\/goods\/|\/dp\/|\/\d{5,})/i;
@@ -186,13 +193,16 @@ function splitTitleSegments(title) {
 }
 
 /**
- * 단일 웹문서 후보의 공식 사이트 점수 계산
+ * 단일 웹문서 후보의 공식 사이트 점수 계산 (엄격 검증)
  */
 function scoreOfficialSiteCandidate(item, core, crossHostSet, originalIndex) {
     if (!item || !item.link || !core.compact || core.compact.length < 2) return 0;
 
     // 4어절 이상 문장형 질문(예: "김치찌개 맛있게 끓이는 법")은 공식 사이트 승격 대상 아님
     if (core.wordCount >= 4) return 0;
+
+    // 뉴스 사건·이슈·정보 질문형 검색어는 명시적 공식 의도가 없으면 승격 차단
+    if (!core.hasExplicitOfficialIntent && NON_OFFICIAL_QUERY_PATTERN.test(core.raw)) return 0;
 
     const u = parseUrlSafe(item.link);
     if (!u) return 0;
@@ -215,81 +225,114 @@ function scoreOfficialSiteCandidate(item, core, crossHostSet, originalIndex) {
     const segments = splitTitleSegments(title);
     const firstSegCompact = normalizeCompact(segments[0] || '');
 
-    // 1. 검색어 관련성 검사 (도메인 또는 제목과 직접 일치 필수)
-    let relevanceScore = 0;
-
-    // (a) 도메인 일치
-    if (sld && core.compact === sld) {
-        relevanceScore += 55;
-    } else if (sld && sld.length >= 3 && (sld.includes(core.compact) || core.compact.includes(sld))) {
-        relevanceScore += 32;
-    } else if (core.tokens.some((t) => t.length >= 3 && sld === t)) {
-        relevanceScore += 38;
-    }
-
-    // (b) 제목/사이트명 일치
-    if (firstSegCompact && (firstSegCompact === core.compact || firstSegCompact.startsWith(core.compact))) {
-        relevanceScore += 36;
-    } else if (siteNameCompact && (siteNameCompact === core.compact || siteNameCompact.startsWith(core.compact))) {
-        relevanceScore += 32;
-    } else if (titleCompact.includes(core.compact)) {
-        relevanceScore += 24;
-    } else if (core.tokens.length > 0 && core.tokens.every((t) => titleCompact.includes(t) || cleanHost.includes(t))) {
-        relevanceScore += 18;
-    }
-
-    // (c) 플랫폼 자체 별칭 일치 (예: "네이버" -> naver.com, "유튜브" -> youtube.com)
-    if (isPlatformSelfQuery(cleanHost, core.compact)) {
-        relevanceScore = Math.max(relevanceScore, 50);
-    }
-
-    // 관련성이 전혀 없으면 즉시 탈락
-    if (relevanceScore < 18) return 0;
-
-    let score = relevanceScore;
-
-    // 2. URL 경로 깊이 (루트/랜딩 페이지 가산)
-    const pathSegments = pathname.split('/').filter(Boolean);
-    if (ROOT_LANDING_PATH_PATTERN.test(pathname) && !search) {
-        score += 42;
-    } else if (pathSegments.length <= 1 && !search) {
-        score += 22;
-    } else if (pathSegments.length === 2 && !search) {
-        score += 8;
-    } else {
-        score -= 22;
-    }
-
-    // 3. 루트(Apex/www) 호스트 우선 vs 비메인 서브도메인(partners/careers/help 등) 감점
     const hostParts = cleanHost.split('.').filter(Boolean);
     const isMultiPartTld = /\.(co|or|go|ac|ne|re|pe)\.(kr|jp|uk)$/i.test(cleanHost);
     const isApexHost = isMultiPartTld ? hostParts.length === 3 : hostParts.length === 2;
+    const isRootLanding = ROOT_LANDING_PATH_PATTERN.test(pathname) && !search;
+    const isPublicTld = PUBLIC_OFFICIAL_TLD.test(cleanHost);
+
+    // 1. 강력한 브랜드/도메인 직접 일치 여부 판별
+    const isPlatformSelf = isPlatformSelfQuery(cleanHost, core.compact);
+    const isExactDomainMatch = Boolean(
+        sld && (
+            core.compact === sld ||
+            (sld.length >= 4 && core.tokens.some((t) => /^[a-z0-9]{3,}$/i.test(t) && sld === t))
+        )
+    );
+    const isPartialDomainMatch = Boolean(
+        !isExactDomainMatch && sld && sld.length >= 4 && core.compact.length >= 4 &&
+        (sld.includes(core.compact) || core.compact.includes(sld))
+    );
+    // 긴 기사 제목("지예은 최신 근황 모음")을 브랜드명으로 오인하지 않도록 정확 일치 또는 공식 접미사만 허용
+    const BRAND_SUFFIX_RE = /^(공식|홈페이지|공식홈페이지|공식사이트|코리아|korea|kr|official|대표|센터|그룹|본점|메인|main|home)?$/i;
+    const isBrandTitleMatch = (seg) => {
+        if (!seg) return false;
+        if (seg === core.compact) return true;
+        if (seg.startsWith(core.compact)) {
+            const rest = seg.slice(core.compact.length);
+            return BRAND_SUFFIX_RE.test(rest);
+        }
+        return false;
+    };
+    const isExactBrandTitle = isBrandTitleMatch(firstSegCompact) || isBrandTitleMatch(siteNameCompact);
+
+    // 일반 언론/미디어 도메인은 해당 언론사 자체 검색(도메인 일치 또는 루트 메인+정확 브랜드명)이 아니면 차단
+    if (GENERIC_MEDIA_HOST_PATTERN.test(cleanHost)) {
+        const isSelfMedia = isPlatformSelf || isExactDomainMatch ||
+            (isApexHost && isRootLanding && (firstSegCompact === core.compact || siteNameCompact === core.compact));
+        if (!isSelfMedia) return 0;
+    }
+
+    // 3가지 엄격 앵커 중 하나도 만족하지 못하면 공식 사이트가 아님 (단순 제목 부분일치 오탐 원천 차단)
+    const hasKoreanChar = /[가-힣]/.test(core.raw);
+    const hasStrongAnchor =
+        isPlatformSelf ||
+        isExactDomainMatch ||
+        (isPartialDomainMatch && isRootLanding && isApexHost) ||
+        (isPublicTld && isExactBrandTitle) ||
+        (hasKoreanChar && isExactBrandTitle && isApexHost && isRootLanding &&
+            (OFFICIAL_TITLE_HINT.test(title) || Boolean(crossHostSet && crossHostSet.has(cleanHost)) || originalIndex === 0));
+
+    if (!hasStrongAnchor) return 0;
+
+    // 2. 관련성 점수 계산
+    let relevanceScore = 0;
+    if (isExactDomainMatch) relevanceScore += 55;
+    else if (isPartialDomainMatch) relevanceScore += 34;
+
+    if (isExactBrandTitle) {
+        relevanceScore += 36;
+    } else if (titleCompact.includes(core.compact)) {
+        relevanceScore += 18;
+    }
+
+    if (isPlatformSelf) {
+        relevanceScore = Math.max(relevanceScore, 55);
+    }
+
+    if (relevanceScore < 32) return 0;
+
+    let score = relevanceScore;
+
+    // 3. URL 경로 깊이 (루트/랜딩 페이지 가산)
+    const pathSegments = pathname.split('/').filter(Boolean);
+    if (isRootLanding) {
+        score += 42;
+    } else if (pathSegments.length <= 1 && !search) {
+        score += 18;
+    } else if (pathSegments.length === 2 && !search) {
+        score += 4;
+    } else {
+        score -= 26;
+    }
+
+    // 4. 루트(Apex/www) 호스트 우선 vs 비메인 서브도메인 감점
     if (isApexHost) {
         score += 20;
     } else if (/^(partners|partner|careers|career|recruit|help|support|cs|docs|dev|developer|developers|ir|newsroom|about|shop|mall|m)\./i.test(cleanHost)) {
         score -= 25;
     } else {
-        score -= 8;
+        score -= 10;
     }
 
-    // 4. 공공기관/정부/대학 공식 도메인 가산
-    if (PUBLIC_OFFICIAL_TLD.test(cleanHost)) {
+    // 5. 공공기관/정부/대학 공식 도메인 가산
+    if (isPublicTld) {
         score += 22;
     }
 
-    // 5. 제목에 명시적 "공식 홈페이지/사이트" 표현 포함
+    // 6. 제목에 명시적 "공식 홈페이지/사이트" 표현 포함
     if (OFFICIAL_TITLE_HINT.test(title)) {
         score += 18;
     }
 
-    // 6. 네이버 + 다음 양쪽 검색엔진 교차 등장 보너스
+    // 7. 네이버 + 다음 양쪽 검색엔진 교차 등장 보너스
     if (crossHostSet && crossHostSet.has(cleanHost)) {
         score += 18;
     }
 
-    // 7. 원본 검색엔진 상위 순위 소폭 보너스
-    if (originalIndex === 0) score += 10;
-    else if (originalIndex <= 2) score += 5;
+    // 8. 원본 검색엔진 상위 순위 소폭 보너스
+    if (originalIndex === 0) score += 8;
+    else if (originalIndex <= 2) score += 4;
 
     return score;
 }
@@ -320,6 +363,7 @@ function buildCrossHostSet(primaryItems = [], secondaryItems = []) {
 function promoteOfficialSite(rawQuery, items = [], opts = {}) {
     if (!Array.isArray(items) || items.length === 0) return items || [];
     const core = extractCoreQuery(rawQuery);
+    core.hasExplicitOfficialIntent = EXPLICIT_OFFICIAL_INTENT.test(String(rawQuery || ''));
     if (!core.compact || core.compact.length < 2) return items;
 
     const crossHostSet = buildCrossHostSet(opts.primaryItems, opts.secondaryItems);
@@ -344,5 +388,9 @@ function promoteOfficialSite(rawQuery, items = [], opts = {}) {
 
 module.exports = {
     promoteOfficialSite,
-    scoreOfficialSiteCandidate
+    scoreOfficialSiteCandidate,
+    extractCoreQuery,
+    normalizeCompact,
+    isBlockedNonOfficialHost,
+    parseUrlSafe
 };

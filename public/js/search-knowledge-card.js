@@ -292,7 +292,7 @@
                 const icon = isOfficial ? '🌐' : (lk.kind === 'wiki' ? '📖' : (lk.kind === 'encyc' ? '📘' : '🔗'));
                 const labelText = isOfficial ? '공식 사이트 바로가기' : (lk.label || '관련 사이트');
                 a.appendChild(makeEl('span', 'jg-sc-know-link-label', `${icon} ${labelText}`));
-                if (isOfficial && lk.domain) a.appendChild(makeEl('span', 'jg-sc-know-link-domain', lk.domain));
+                if ((isOfficial || lk.kind === 'related') && lk.domain) a.appendChild(makeEl('span', 'jg-sc-know-link-domain', lk.domain));
                 a.appendChild(makeEl('span', 'jg-sc-know-link-arrow', '↗'));
                 if (lk.title) a.title = lk.title;
                 linkBar.appendChild(a);
