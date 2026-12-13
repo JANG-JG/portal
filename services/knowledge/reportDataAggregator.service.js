@@ -23,6 +23,7 @@ const {
 const { getWikiSummary } = require('../wikiSummary.service');
 const { listRecentUserClips, ensureUserClipSchema } = require('../search/userClipStore.service');
 const { outingDb } = require('../outing/outingDb.service');
+const { decryptMemoText } = require('../crypto.service');
 
 function isAdmin(user) {
     if (!user) return false;
@@ -149,15 +150,26 @@ async function fetchWeeklyBloodStats(user, todayKst, endDateKst) {
     };
 }
 
+function safeDecryptMemo(text, ownerId) {
+    if (!text) return '';
+    try {
+        const dec = decryptMemoText(text, ownerId);
+        if (!dec || dec === '🔒 [암호화된 메모]') return '';
+        return String(dec);
+    } catch (_) {
+        return '';
+    }
+}
+
 /**
- * 최근 7일 사용자 메모 조회 (user_id 격리)
+ * 최근 7일 사용자 메모 조회 (user_id 격리 + 복호화)
  */
 async function fetchWeeklyMemos(user) {
     const userId = user?.username || 'admin';
     const scopeSql = isAdmin(user) ? `(user_id = ? OR user_id = 'admin')` : `user_id = ?`;
     const rows = await dbAllAsync(
         portalDb,
-        `SELECT title, content, category, substr(updated_at, 1, 10) AS updated_date
+        `SELECT user_id, title, content, category, substr(updated_at, 1, 10) AS updated_date
          FROM user_memos
          WHERE ${scopeSql}
            AND updated_at >= datetime('now', 'localtime', '-7 days')
@@ -165,12 +177,17 @@ async function fetchWeeklyMemos(user) {
          LIMIT 6`,
         [userId]
     );
-    return rows.map((r) => ({
-        title: String(r.title || '').trim(),
-        content: String(r.content || '').replace(/\s+/g, ' ').trim().slice(0, 90),
-        category: r.category || '메모',
-        updatedDate: r.updated_date || ''
-    }));
+    return rows.map((r) => {
+        const ownerId = r.user_id || userId;
+        const decTitle = safeDecryptMemo(r.title, ownerId).trim();
+        const decContent = safeDecryptMemo(r.content, ownerId).replace(/\s+/g, ' ').trim().slice(0, 100);
+        return {
+            title: decTitle,
+            content: decContent,
+            category: r.category || '메모',
+            updatedDate: r.updated_date || ''
+        };
+    }).filter((m) => m.title || m.content);
 }
 
 /**
