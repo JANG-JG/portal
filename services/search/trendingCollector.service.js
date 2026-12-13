@@ -214,15 +214,40 @@ function matchArticlesForKeyword(keyword, poolArticles, existingArticles = []) {
     return out.slice(0, 3);
 }
 
+const MULTI_PARTICLE_RE = /(에서는|으로는|에서도|로부터|부터|까지|에서|으로|에게|한테|처럼|보다|마다|밖에|조차|마저)$/;
+const SINGLE_PARTICLE_RE = /(은|는|이|가|을|를|에|의|도|로|와|과|엔|서|선)$/;
+const WEAK_FRAGMENT_RE = /(맞아|휘둘러|꺼내|담다|바꾸는|시름하는|울린|꺾는다|날아갔다|숨져|해야|없어|있는가|됐다|했다|한다|된다|이다|라며|라고|에서|으로)$/;
+const NUM_UNIT_RE = /^\d+(명|건|시간|분|초|일|월|년|세|대|억|만|천|원|cm|㎝|km|%|배|회|위|차|호|곳|개|뷰|만뷰)?$/i;
+
+function stripKoreanParticle(word) {
+    if (!word || word.length < 3) return word;
+    let stem = word;
+    if (MULTI_PARTICLE_RE.test(stem)) {
+        const next = stem.replace(MULTI_PARTICLE_RE, '');
+        if (next.length >= 2) stem = next;
+    } else if (SINGLE_PARTICLE_RE.test(stem)) {
+        const next = stem.replace(SINGLE_PARTICLE_RE, '');
+        if (next.length >= 2) stem = next;
+    }
+    return stem;
+}
+
 function extractCleanIssueKeyword(title) {
     const clean = decodeHtmlEntities(title)
-        .replace(/\[.*?\]|\(.*?\)|【.*?】|['"‘’“”·…!?]/g, ' ')
+        .replace(/\[.*?\]|\(.*?\)|【.*?】|['"‘’“”·…!?—–]/g, ' ')
         .trim();
-    const tokens = (clean.match(/[가-힣A-Za-z0-9]{2,}/g) || [])
-        .map((w) => (w.length >= 3 && /^[가-힣]+$/.test(w) ? w.replace(/(은|는|이|가|을|를|에|에서|의|도|로|으로)$/, '') : w))
+    const rawTokens = (clean.match(/[가-힣A-Za-z0-9]{2,}/g) || [])
+        .map((w) => stripKoreanParticle(w))
         .filter((w) => w.length >= 2 && !STOPWORDS.has(w) && !/^\d+$/.test(w));
-    if (tokens.length >= 2) return `${tokens[0]} ${tokens[1]}`.slice(0, 20);
-    if (tokens.length === 1) return tokens[0].slice(0, 20);
+
+    const strongTokens = rawTokens.filter((w) => !NUM_UNIT_RE.test(w) && !WEAK_FRAGMENT_RE.test(w));
+    const picked = strongTokens.length >= 2 ? strongTokens : rawTokens;
+
+    if (picked.length >= 3 && (picked[0].length <= 3 && picked[1].length <= 3)) {
+        return `${picked[0]} ${picked[1]} ${picked[2]}`.slice(0, 20);
+    }
+    if (picked.length >= 2) return `${picked[0]} ${picked[1]}`.slice(0, 20);
+    if (picked.length === 1) return picked[0].slice(0, 20);
     return clean.slice(0, 18);
 }
 

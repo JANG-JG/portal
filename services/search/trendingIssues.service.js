@@ -20,6 +20,11 @@ const {
     fetchGoogleNewsTopStories,
     buildRankedTrendingPool
 } = require('./trendingRanker.service');
+const {
+    polishTrendingKeywords,
+    clearKeywordPolishCache,
+    getKeywordPolishStats
+} = require('./trendingKeywordPolisher.service');
 
 const AI_SUMMARY_TIMEOUT_MS = 18000;
 const AI_CACHE_TTL_MS = 20 * 60 * 1000;
@@ -192,6 +197,13 @@ async function refreshTrendingIssues(force = false) {
                 perCategoryLimit: TOP_LIMIT
             });
 
+            await polishTrendingKeywords({
+                topItems: ranked.topItems,
+                categoryItems: ranked.categoryItems,
+                resolveModel: resolveInstalledOllamaModel,
+                isExcludedFn: isExcludedText
+            }).catch(() => {});
+
             const prevMap = cacheState.prevRankMap;
             const nextRankMap = new Map();
             const formatItem = (item, idx, trackRank = false) => {
@@ -276,7 +288,12 @@ async function getTrendingIssues({ force = false } = {}) {
             sourceMode: 'disabled'
         };
     }
-    const state = await refreshTrendingIssues(force);
+    let state = cacheState;
+    if (!force && cacheState.items.length > 0 && Date.now() >= cacheState.expiresAt) {
+        refreshTrendingIssues(false).catch(() => {});
+    } else {
+        state = await refreshTrendingIssues(force);
+    }
     return {
         enabled: true,
         items: state.items,
@@ -429,6 +446,7 @@ async function getIssueBriefing(rawKeyword) {
 function clearTrendingBriefingCache() {
     const count = aiBriefingCache.size;
     aiBriefingCache.clear();
+    clearKeywordPolishCache();
     return count;
 }
 
@@ -451,6 +469,7 @@ async function getTrendingAdminStatus() {
         sourceStats: cacheState.sourceStats || null,
         lastError: cacheState.lastError,
         aiCacheCount: aiBriefingCache.size,
+        keywordPolish: getKeywordPolishStats(),
         preview: cacheState.items.map((it) => ({
             rank: it.rank,
             keyword: it.keyword,
