@@ -306,6 +306,7 @@
                     R.renderListItems(sec, rows, query, (it) => ({
                         title: it.title,
                         desc: it.description,
+                        source: it.source || (it.provider === 'google_news_rss' ? '구글 뉴스' : ''),
                         date: it.date || '',
                         thumbnail: it.thumbnail || null,
                         images: pickImages(it.link, it.images, it.thumbnail),

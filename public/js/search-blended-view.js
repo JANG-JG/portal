@@ -275,8 +275,9 @@
             group: 'news',
             title: it.title,
             desc: it.description,
+            source: it.source || '',
             relevanceScore: typeof it.relevanceScore === 'number' ? it.relevanceScore : null,
-            categoryBadge: { label: '🗞️ 뉴스', tone: 'news' },
+            categoryBadge: { label: it.source ? `🗞️ ${it.source}` : '🗞️ 뉴스', tone: 'news' },
             date: it.date || '',
             thumbnail: it.thumbnail || null,
             images: pickImages(it.link, it.images, it.thumbnail),
@@ -325,9 +326,11 @@
     function parseDateMs(rawDate) {
         if (!rawDate) return 0;
         const s = String(rawDate).trim().replace(/\./g, '-').replace(/\/+/g, '-');
-        const m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+        const m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?/);
         if (m) {
-            const ms = Date.parse(`${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}T00:00:00Z`);
+            const hh = m[4] ? m[4].padStart(2, '0') : '00';
+            const mm = m[5] ? m[5].padStart(2, '0') : '00';
+            const ms = Date.parse(`${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}T${hh}:${mm}:00+09:00`);
             return Number.isFinite(ms) ? ms : 0;
         }
         const ms = Date.parse(s);

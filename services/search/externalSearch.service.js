@@ -43,6 +43,11 @@ const {
     attachSnsAndScore,
     detectSnsSource
 } = require('./searchRanker.service');
+const {
+    fetchGoogleNewsRss,
+    mergeAndRankNews,
+    clearGoogleNewsRssCache
+} = require('./googleNewsRss.service');
 
 const TAB_PAGE_SIZE = 15;
 const MAX_NAVER_PAGE = 67;
@@ -165,9 +170,10 @@ async function fetchNaverEndpoint(type, rawQuery, display = 5, page = 1) {
     const headers = isLegacyDev
         ? { 'X-Naver-Client-Id': clientId, 'X-Naver-Client-Secret': clientSecret }
         : { 'X-NCP-APIGW-API-KEY-ID': clientId, 'X-NCP-APIGW-API-KEY': clientSecret };
+    const sortParam = type === 'local' ? 'comment' : (type === 'news' ? 'date' : 'sim');
     const params = isLegacyDev
-        ? { query: rawQuery, display: safeDisplay, start, sort: type === 'local' ? 'comment' : 'sim' }
-        : { query: rawQuery, display: safeDisplay, start, format: 'json', sort: type === 'local' ? 'comment' : 'sim' };
+        ? { query: rawQuery, display: safeDisplay, start, sort: sortParam }
+        : { query: rawQuery, display: safeDisplay, start, format: 'json', sort: sortParam };
 
     try {
         const res = await axios.get(url, { params, headers, timeout: 3500 });
@@ -325,6 +331,7 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1, rawSort = 
     const daumPage = Math.min(50, page);
     const engineToggles = getEngineToggles();
     const snsTabEnabled = engineToggles.snsTab !== false;
+    const googleNewsRssActive = engineToggles.googleNewsRss !== false;
     const naverSubApis = getNaverSubApis();
     const naverActive = engineToggles.naver && isNaverConfigured();
     const daumActive = engineToggles.daumSearch !== false && isDaumConfigured();
@@ -362,6 +369,12 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1, rawSort = 
         naverNews: naverActive && isSubApiEnabled('news') && (mode === 'all' || mode === 'wikiNews')
             ? fetchNaverEndpoint('news', q, mode === 'wikiNews' ? TAB_PAGE_SIZE : 6, mode === 'wikiNews' ? page : 1)
             : Promise.resolve(emptyNaverBucket(mode === 'wikiNews' ? TAB_PAGE_SIZE : 6, mode === 'wikiNews' ? page : 1)),
+        googleNewsRss: googleNewsRssActive && (mode === 'all' || mode === 'wikiNews') && page === 1
+            ? fetchGoogleNewsRss(q, {
+                maxItems: mode === 'wikiNews' ? TAB_PAGE_SIZE : 8,
+                timeoutMs: mode === 'wikiNews' ? 3200 : 2500
+            })
+            : Promise.resolve({ items: [], total: 0 }),
         naverLocal: naverActive && isSubApiEnabled('local') && (mode === 'all' || mode === 'local')
             ? fetchNaverEndpoint('local', q, mode === 'local' ? TAB_PAGE_SIZE : 4, mode === 'local' ? page : 1)
             : Promise.resolve(emptyNaverBucket(mode === 'local' ? TAB_PAGE_SIZE : 4, mode === 'local' ? page : 1)),
@@ -397,6 +410,7 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1, rawSort = 
         daumImage,
         naverEncyc,
         naverNews,
+        googleNewsRss,
         naverLocal,
         google,
         sns,
@@ -411,6 +425,7 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1, rawSort = 
         tasks.daumImage,
         tasks.naverEncyc,
         tasks.naverNews,
+        tasks.googleNewsRss,
         tasks.naverLocal,
         tasks.google,
         tasks.sns,
@@ -438,7 +453,11 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1, rawSort = 
         sort
     });
     const scoredEncyc = attachSnsAndScore(q, naverEncyc.items);
-    const scoredNews = attachSnsAndScore(q, naverNews.items);
+    const scoredNews = mergeAndRankNews(q, googleNewsRss.items, naverNews.items, {
+        mode,
+        sort,
+        maxCount: mode === 'wikiNews' ? TAB_PAGE_SIZE : 8
+    });
 
     await Promise.all([
         enrichSearchItemsWithMeta(mergedWeb, { quickFetchMax: 4, quickBudgetMs: 800 }),
@@ -462,13 +481,21 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1, rawSort = 
         totalPages: Math.max(naverBlog.meta.totalPages || 0, daumBlog.meta.totalPages || 0, daumCafe.meta.totalPages || 0),
         hasMore: Boolean(naverBlog.meta.hasMore || daumBlog.meta.hasMore || daumCafe.meta.hasMore)
     };
+    const newsMeta = {
+        total: Math.max(naverNews.meta.total || 0, scoredNews.length),
+        page,
+        display: mode === 'wikiNews' ? TAB_PAGE_SIZE : 8,
+        totalPages: Math.max(naverNews.meta.totalPages || 0, scoredNews.length > 0 ? 1 : 0),
+        hasMore: Boolean(naverNews.meta.hasMore)
+    };
 
     return {
         configured: {
             wikipedia: true,
             naver: isNaverConfigured(),
             daum: isDaumConfigured(),
-            google: isGoogleConfigured()
+            google: isGoogleConfigured(),
+            googleNewsRss: true
         },
         toggles: { ...engineToggles },
         page,
@@ -487,12 +514,18 @@ async function searchExternal(rawQuery, rawMode = 'all', rawPage = 1, rawSort = 
                 web: webMeta,
                 blog: blogMeta,
                 encyc: naverEncyc.meta,
-                news: naverNews.meta,
+                news: newsMeta,
                 local: naverLocal.meta
             }
         },
         google
     };
+}
+
+function clearAllExternalCaches() {
+    const baseCleared = clearExternalCache();
+    const rssCleared = clearGoogleNewsRssCache();
+    return (Number(baseCleared) || 0) + (Number(rssCleared) || 0);
 }
 
 module.exports = {
@@ -501,7 +534,7 @@ module.exports = {
     setEngineToggle,
     setNaverSubApi,
     removeNaverSubApi,
-    clearExternalCache,
+    clearExternalCache: clearAllExternalCaches,
     isExternalSuggestEnabled,
     isEngineEnabled,
     incrementUsage

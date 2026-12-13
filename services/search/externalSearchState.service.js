@@ -29,7 +29,8 @@ let engineToggles = {
     smartTools: true,
     smartKnowledge: true,
     smartPersonal: true,
-    snsTab: true
+    snsTab: true,
+    googleNewsRss: true
 };
 
 const DEFAULT_NAVER_SUBAPIS = [
@@ -343,6 +344,15 @@ async function getSearchEngineStatus() {
                 todayCalls: usage.snsTab?.calls || 0,
                 todayErrors: usage.snsTab?.errors || 0,
                 dailyLimit: null
+            },
+            {
+                id: 'googleNewsRss',
+                name: '구글 뉴스 RSS (무키 실시간 최신 뉴스 · 네이버 뉴스 병합)',
+                configured: true,
+                enabled: engineToggles.googleNewsRss !== false,
+                todayCalls: usage.googleNewsRss?.calls || 0,
+                todayErrors: usage.googleNewsRss?.errors || 0,
+                dailyLimit: null
             }
         ]
     };
@@ -360,7 +370,7 @@ async function isEngineEnabled(engineId) {
 
 async function setEngineToggle(engineId, enabled) {
     await ensureExternalSchema();
-    if (!['wikipedia', 'naver', 'daumSearch', 'webBot', 'google', 'externalSuggest', 'kakaoMap', 'geminiSummary', 'smartStock', 'smartTools', 'smartKnowledge', 'smartPersonal', 'snsTab'].includes(engineId)) {
+    if (!['wikipedia', 'naver', 'daumSearch', 'webBot', 'google', 'externalSuggest', 'kakaoMap', 'geminiSummary', 'smartStock', 'smartTools', 'smartKnowledge', 'smartPersonal', 'snsTab', 'googleNewsRss'].includes(engineId)) {
         return { success: false, message: '지원하지 않는 검색 엔진입니다.' };
     }
     engineToggles[engineId] = Boolean(enabled);
