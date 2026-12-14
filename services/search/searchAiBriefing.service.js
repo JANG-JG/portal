@@ -555,17 +555,17 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all', opti
                     }
                 }, usingPrecisionModel ? {
                     keepAlive: '5m',
-                    firstTokenTimeoutMs: 65000,
-                    idleTimeoutMs: 35000,
-                    maxStreamTimeoutMs: 150000,
+                    firstTokenTimeoutMs: 45000,
+                    idleTimeoutMs: 30000,
+                    maxStreamTimeoutMs: 120000,
                     numPredict: 1600,
                     numCtx: 3072,
                     think: true
                 } : {
                     keepAlive: '24h',
-                    firstTokenTimeoutMs: 60000,
-                    idleTimeoutMs: 30000,
-                    maxStreamTimeoutMs: 120000,
+                    firstTokenTimeoutMs: 18000,
+                    idleTimeoutMs: 20000,
+                    maxStreamTimeoutMs: 90000,
                     numPredict: 800,
                     numCtx: 8192,
                     think: false
