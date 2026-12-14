@@ -1,0 +1,169 @@
+/* ==========================================================================
+   🖥️ JG 포털 데스크톱(PC) 와이드 레이아웃 · 정보 밀도 · 공통 슬림 스크롤바
+   - 모바일(<768px) 360px 뷰포트 무넘침 100% 보존
+   - PC(>=1024px / 1280px): 화면 폭 확장 + 다열 배치로 한눈에 가독성 극대화
+   ========================================================================== */
+
+/* 1. 공통 슬림 스크롤바 (라이트/다크 자동 대응 + WebKit 폴백) */
+:root {
+    --jg-sb-thumb: #94a3b8;
+    --jg-sb-track: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --jg-sb-thumb: #475569;
+    }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]),
+html.dark-mode,
+body.dark-mode {
+    --jg-sb-thumb: #475569;
+}
+
+html,
+body {
+    scrollbar-width: thin;
+    scrollbar-color: var(--jg-sb-thumb) var(--jg-sb-track);
+}
+
+@supports not (scrollbar-color: auto) {
+    html,
+    body {
+        scrollbar-width: auto;
+    }
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: var(--jg-sb-thumb);
+        border-radius: 999px;
+    }
+    ::-webkit-scrollbar-track {
+        background: var(--jg-sb-track);
+    }
+}
+
+/* 2. 포털 홈 (/) PC 와이드 1440px + 컴팩트 밀도 */
+@media (min-width: 1280px) {
+    .main-shell,
+    .cmd-nav-container {
+        max-width: 1440px;
+    }
+
+    .main-shell {
+        padding: calc(52px + 1rem) 1.75rem 4rem !important;
+    }
+
+    .homarr-section-gap,
+    .portal-section-block {
+        margin-bottom: 1rem;
+    }
+}
+
+/* 3. 알림 센터 (/notifications) PC 와이드 1280px + 2단 레이아웃 */
+@media (min-width: 1024px) {
+    .np-shell {
+        max-width: 1280px;
+        padding: 1.25rem 2rem 4.5rem;
+    }
+
+    .np-header {
+        align-items: center;
+        margin-bottom: 0.9rem;
+    }
+
+    .np-main-tabs {
+        max-width: 420px;
+    }
+
+    /* 알림 수신 내역: 좌측 고정 카테고리 필터 사이드바 + 우측 목록 */
+    #notifMainViewHistory:not([style*="display: none"]):not([style*="display:none"]) {
+        display: grid;
+        grid-template-columns: 230px minmax(0, 1fr);
+        gap: 1.25rem;
+        align-items: start;
+    }
+
+    #notifMainViewHistory .np-category-bar {
+        grid-column: 1;
+        grid-row: 1 / span 3;
+        position: sticky;
+        top: 68px;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.3rem;
+        overflow: visible;
+        padding: 0.65rem;
+        margin-bottom: 0;
+        background: var(--np-surface);
+        border: 1px solid var(--np-border);
+        border-radius: 14px;
+    }
+
+    #notifMainViewHistory .np-category-bar .np-cat-chip,
+    #notifMainViewHistory .np-category-bar .notif-cat-chip,
+    #notifMainViewHistory .np-category-bar button {
+        width: 100%;
+        justify-content: space-between;
+        border-radius: 9px;
+        padding: 0.5rem 0.7rem;
+        text-align: left;
+    }
+
+    #notifMainViewHistory .np-toolbar,
+    #notifMainViewHistory .np-history-list,
+    #notifMainViewHistory .np-load-more-box {
+        grid-column: 2;
+        min-width: 0;
+    }
+
+    #notifMainViewHistory .np-toolbar {
+        margin-bottom: 0.65rem;
+    }
+
+    /* 알림 맞춤 설정: 2열 카드 그리드로 한눈에 설정 확인 */
+    #notifMainViewSettings:not([style*="display: none"]):not([style*="display:none"]) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+        align-items: start;
+    }
+
+    #notifMainViewSettings .np-master-card,
+    #notifMainViewSettings .np-save-bar,
+    #notifMainViewSettings .np-settings-footer {
+        grid-column: 1 / -1;
+    }
+
+    #notifMainViewSettings .np-card {
+        margin-bottom: 0;
+    }
+}
+
+/* 4. 나들이 (/outing) PC 와이드 1440px + 4열 그리드 */
+@media (min-width: 1280px) {
+    .outing-page {
+        max-width: 1440px;
+        padding: 18px 24px 72px;
+    }
+}
+
+@media (min-width: 1360px) {
+    .outing-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+    }
+}
+
+/* 5. 메모 (/memo) PC 필터 탭 가로 스크롤 없이 전체 노출 */
+@media (min-width: 768px) {
+    .memo-filter-tabs {
+        flex-wrap: wrap;
+        overflow-x: visible;
+        white-space: normal;
+    }
+}

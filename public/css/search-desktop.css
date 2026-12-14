@@ -1,0 +1,364 @@
+/* ==========================================================================
+   🖥️ JG 통합 검색 PC 데스크톱 와이드 레이아웃 & 분야 더보기(⋯) 메뉴
+   - 모바일(<768px)은 기존 search.css 360px 퍼스트 100% 보존
+   - PC(>=1024px): 네이버/구글형 풀폭 헤더 + 1440px 와이드 2단 본문
+   - PC(>=768px): 가로 스크롤 대신 ⋯ 더보기 팝오버 메뉴로 분야 선택
+   ========================================================================== */
+
+/* 1. 분야 탭 '⋯ 더보기' 버튼 및 팝오버 메뉴 (PC >= 768px 전용) */
+.jg-tabs-more-trigger {
+    display: none;
+    align-items: center;
+    gap: 0.3rem;
+    border: 1px solid var(--jgs-border);
+    border-radius: 999px;
+    background: #f8fafc;
+    color: var(--jgs-text);
+    padding: 0.32rem 0.72rem;
+    margin: 0.25rem 0 0.25rem auto;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.jg-tabs-more-trigger:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+}
+
+.jg-tabs-more-trigger[aria-expanded="true"],
+.jg-tabs-more-trigger.has-active-tab {
+    background: var(--jgs-primary-soft);
+    border-color: #93c5fd;
+    color: var(--jgs-primary);
+}
+
+.jg-tabs-more-trigger .jg-more-dots {
+    font-size: 1rem;
+    line-height: 1;
+    letter-spacing: 0.04em;
+}
+
+.jg-tabs-more-popover {
+    margin: 0;
+    padding: 0.4rem;
+    border: 1px solid var(--jgs-border);
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+    min-width: 196px;
+    max-width: min(260px, calc(100vw - 24px));
+    max-height: min(380px, 65dvh);
+    overflow-y: auto;
+    color: var(--jgs-text);
+    --scrollbar-thumb: #94a3b8;
+    --scrollbar-track: transparent;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+    .jg-tabs-more-popover {
+        scrollbar-width: auto;
+    }
+    .jg-tabs-more-popover::-webkit-scrollbar {
+        width: 6px;
+    }
+    .jg-tabs-more-popover::-webkit-scrollbar-thumb {
+        background: var(--scrollbar-thumb);
+        border-radius: 999px;
+    }
+    .jg-tabs-more-popover::-webkit-scrollbar-track {
+        background: var(--scrollbar-track);
+    }
+}
+
+/* CSS Anchor Positioning 지원 브라우저 */
+@supports (position-area: block-end) {
+    .jg-tabs-more-popover[popover] {
+        position-area: block-end span-inline-start;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+        inset: auto;
+        margin-top: 6px;
+    }
+}
+
+/* 미지원 브라우저 JS 좌표 폴백용 고정 기준 */
+@supports not (position-area: block-end) {
+    .jg-tabs-more-popover[popover] {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+    }
+}
+
+@supports not selector(:popover-open) {
+    .jg-tabs-more-popover[popover]:not(.is-open) {
+        display: none;
+    }
+    .jg-tabs-more-popover[popover].is-open {
+        display: block;
+        z-index: 2200;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .jg-tabs-more-popover[popover] {
+        opacity: 0;
+        transition: opacity, display, overlay;
+        transition-duration: 0.14s;
+        transition-behavior: allow-discrete;
+    }
+    .jg-tabs-more-popover[popover]:popover-open {
+        opacity: 1;
+        transition-duration: 0.1s;
+    }
+    @starting-style {
+        .jg-tabs-more-popover[popover]:popover-open {
+            opacity: 0;
+        }
+    }
+}
+
+.jg-tabs-more-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* 팝오버 안으로 이동된 .jg-tab-btn 아이템 스타일 */
+.jg-tabs-more-list .jg-tab-btn {
+    width: 100%;
+    justify-content: space-between;
+    border: none;
+    border-bottom: none;
+    border-radius: 8px;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--jgs-text);
+    text-align: left;
+}
+
+.jg-tabs-more-list .jg-tab-btn:hover,
+.jg-tabs-more-list .jg-tab-btn:focus-visible {
+    background: #f1f5f9;
+    color: var(--jgs-text);
+    outline: none;
+}
+
+.jg-tabs-more-list .jg-tab-btn.active {
+    background: var(--jgs-primary-soft);
+    color: var(--jgs-primary);
+    font-weight: 700;
+}
+
+.jg-tabs-more-list .jg-tab-count {
+    font-size: 0.76rem;
+    padding: 0.08rem 0.42rem;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: var(--jgs-muted);
+    opacity: 1;
+}
+
+.jg-tabs-more-list .jg-tab-btn.active .jg-tab-count {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+/* 모바일(<1024px): 스마트 위젯·지식카드·AI 요약이 결과 목록 위에 오도록 순서 유지 */
+@media (max-width: 1023px) {
+    .jg-results-layout {
+        display: flex;
+        flex-direction: column;
+    }
+    .jg-results-aside {
+        order: -1;
+    }
+}
+
+/* 2. 태블릿/PC (>= 768px) 탭바: 가로 스크롤 비활성 + 한 줄 정돈 */
+@media (min-width: 768px) {
+    .jg-search-tabs {
+        overflow-x: visible;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 0.15rem;
+    }
+    .jg-tabs-more-trigger.is-visible {
+        display: inline-flex;
+    }
+}
+
+/* 3. PC 데스크톱 (>= 1024px): 네이버/구글형 풀폭 헤더 + 1440px 와이드 2단 본문 */
+@media (min-width: 1024px) {
+    body {
+        background: #f8fafc;
+    }
+
+    .jg-search-shell {
+        max-width: 100%;
+        padding: 0 0 3.5rem;
+    }
+
+    /* 상단 헤더: 가로 100% 풀폭 배경 + 하단 구분선 */
+    .jg-search-hero {
+        position: sticky;
+        top: 52px;
+        z-index: 60;
+        width: 100%;
+        background: #ffffff;
+        border-bottom: 1px solid var(--jgs-border);
+        padding: 0;
+        margin-bottom: 0;
+    }
+
+    .jg-search-hero-inner {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 0.8rem 2rem 0;
+        min-width: 0;
+    }
+
+    /* 로고 + 검색창을 한 줄(구글/네이버 PC 스타일)로 배치 */
+    .jg-search-top-bar {
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
+        margin-bottom: 0.35rem;
+    }
+
+    .jg-search-brand-row {
+        margin-bottom: 0;
+        flex-shrink: 0;
+        flex-wrap: nowrap;
+        gap: 0.75rem;
+    }
+
+    .jg-search-form {
+        flex: 1;
+        max-width: 740px;
+    }
+
+    .jg-search-box-wrap {
+        padding: 0.3rem 0.45rem 0.3rem 0.85rem;
+        border-radius: 999px;
+    }
+
+    .jg-search-submit-btn {
+        border-radius: 999px;
+        padding: 0.5rem 1.15rem;
+    }
+
+    .jg-search-tabs {
+        margin-top: 0.45rem;
+        padding-left: 0;
+    }
+
+    .jg-tab-btn {
+        padding: 0.6rem 0.78rem;
+        font-size: 0.88rem;
+    }
+
+    /* 검색 홈: 1440px 와이드 2단 그리드 */
+    .jg-search-home {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 1.5rem 2rem 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+        gap: 1.25rem;
+        align-items: start;
+    }
+
+    .jg-search-home > #jgSearchTrendingMount {
+        grid-column: 1;
+        min-width: 0;
+    }
+
+    .jg-home-right-col {
+        grid-column: 2;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        min-width: 0;
+    }
+
+    .jg-home-card {
+        background: #ffffff;
+        border: 1px solid var(--jgs-border);
+        border-radius: 14px;
+        padding: 1.1rem 1.25rem;
+    }
+
+    .jg-home-card:last-child {
+        border-bottom: 1px solid var(--jgs-border);
+    }
+
+    .jg-shortcuts-grid {
+        grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+        gap: 0.65rem;
+    }
+
+    /* 검색 결과: 1440px 와이드 2단 (좌측 메인 결과 + 우측 지식/스마트/연관 패널) */
+    .jg-search-results {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 1.25rem 2rem 0;
+        min-width: 0;
+    }
+
+    .jg-results-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 370px;
+        gap: 1.75rem;
+        align-items: start;
+        min-width: 0;
+    }
+
+    /* 우측 패널에 보이는 콘텐츠가 없으면 메인 영역을 넓게 사용 */
+    .jg-results-layout:not(:has(.jg-results-aside > :not(:empty):not([style*="display:none"]):not([style*="display: none"]))) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .jg-results-main {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+    }
+
+    .jg-results-aside {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        position: sticky;
+        top: 164px;
+    }
+
+    .jg-results-aside:not(:has(> :not(:empty):not([style*="display:none"]):not([style*="display: none"]))) {
+        display: none;
+    }
+
+    /* PC 검색 결과 카드: 깔끔한 화이트 서피스 + 1px 뉴트럴 테두리 */
+    .jg-results-main .jg-result-group,
+    .jg-results-main .jg-blended-section {
+        background: #ffffff;
+        border: 1px solid var(--jgs-border);
+        border-radius: 14px;
+        padding: 1rem 1.25rem;
+    }
+}
+
+@media (min-width: 1360px) {
+    .jg-results-layout {
+        grid-template-columns: minmax(0, 1fr) 400px;
+        gap: 2rem;
+    }
+}

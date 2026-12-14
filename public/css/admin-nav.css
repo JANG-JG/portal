@@ -179,12 +179,22 @@
 .admin-sidebar-parent-left {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.5rem;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.admin-sidebar-parent-left > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .admin-sidebar-parent-chevron {
     font-size: 0.72rem;
     transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
     color: #94a3b8;
+    flex-shrink: 0;
 }
 .admin-sidebar-group.expanded .admin-sidebar-parent-chevron {
     transform: rotate(180deg);
@@ -193,8 +203,8 @@
 .admin-sidebar-sublist {
     display: none;
     flex-direction: column;
-    gap: 0.2rem;
-    padding: 0.25rem 0.6rem 0.6rem 1.75rem;
+    gap: 0.18rem;
+    padding: 0.25rem 0.55rem 0.55rem 1.05rem;
     border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
 .admin-sidebar-group.expanded .admin-sidebar-sublist {
@@ -204,11 +214,11 @@
     display: flex;
     align-items: center;
     gap: 0.45rem;
-    padding: 0.42rem 0.65rem;
+    padding: 0.42rem 0.6rem;
     border-radius: 0.45rem;
     color: #94a3b8;
     text-decoration: none;
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     font-weight: 500;
     transition: all 0.15s ease;
     cursor: pointer;
@@ -217,11 +227,15 @@
     text-align: left;
     font-family: inherit;
     width: 100%;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .admin-sidebar-sublink:hover {
     background: rgba(37, 99, 235, 0.18);
     color: #ffffff;
-    padding-left: 0.8rem;
+    padding-left: 0.75rem;
 }
 .admin-sidebar-sublink.active {
     background: #2563eb;

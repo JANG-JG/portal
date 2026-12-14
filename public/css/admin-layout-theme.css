@@ -18,7 +18,7 @@
     --adm-accent: #2563eb;
     --adm-accent-soft: #eff6ff;
     --adm-accent-border: #bfdbfe;
-    --adm-sidebar-w: 268px;
+    --adm-sidebar-w: 300px;
     --adm-sidebar-collapsed-w: 70px;
 }
 
@@ -43,7 +43,7 @@ body { background: var(--adm-bg); color: var(--adm-text); }
 }
 
 .admin-main-container {
-    max-width: 1320px;
+    max-width: 1600px;
     margin: 0 auto;
     padding: 0.85rem 1rem 2.5rem;
     box-sizing: border-box;
@@ -104,6 +104,33 @@ body { background: var(--adm-bg); color: var(--adm-text); }
     min-height: 0;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
+    --scrollbar-thumb: #475569;
+    --scrollbar-track: #0f172a;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+    .admin-sidebar-nav {
+        scrollbar-width: auto;
+    }
+    .admin-sidebar-nav::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+    .admin-sidebar-nav::-webkit-scrollbar-thumb {
+        background: var(--scrollbar-thumb);
+        border-radius: 999px;
+    }
+    .admin-sidebar-nav::-webkit-scrollbar-track {
+        background: var(--scrollbar-track);
+    }
+}
+
+@media (min-width: 1280px) {
+    .admin-main-container {
+        padding: 1rem 1.5rem 2.5rem;
+    }
 }
 
 .admin-sidebar-parent {
