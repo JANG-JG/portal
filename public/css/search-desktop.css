@@ -400,6 +400,16 @@
         gap: 1rem;
         position: sticky;
         top: 164px;
+        margin-top: 0;
+        padding-top: 0;
+    }
+
+    .jg-results-aside > :empty {
+        display: none !important;
+    }
+
+    .jg-results-aside > * {
+        margin-top: 0 !important;
     }
 
     .jg-results-aside:not(:has(> :not(:empty):not([style*="display:none"]):not([style*="display: none"]))) {
@@ -434,7 +444,7 @@
     }
 
     .jg-results-main .jg-result-item {
-        padding: 0.8rem 0.15rem;
+        padding: 0.85rem 0.15rem;
     }
 
     .jg-mobile-results-trending {
@@ -466,11 +476,74 @@
 
     .jg-results-aside .jg-trending-grid {
         grid-template-columns: 1fr;
-        gap: 0.25rem;
+        gap: 0.3rem;
     }
 
     .jg-results-aside .jg-trending-item-btn {
-        padding: 0.42rem 0.45rem;
+        padding: 0.45rem 0.48rem;
+        font-size: 0.94rem;
+    }
+
+    /* PC 검색 결과 & 스마트 카드 타이포그래피 가독성 상향 */
+    .jg-search-results .jg-section-title {
+        font-size: 1.14rem;
+    }
+
+    .jg-search-results .jg-result-title {
+        font-size: 1.12rem;
+        line-height: 1.44;
+    }
+
+    .jg-search-results .jg-result-desc {
+        font-size: 0.95rem;
+        line-height: 1.6;
+    }
+
+    .jg-search-results .jg-result-source,
+    .jg-search-results .jg-result-meta {
+        font-size: 0.84rem;
+    }
+
+    .jg-search-results .jg-to-summary {
+        font-size: 1rem;
+        line-height: 1.65;
+    }
+
+    .jg-search-results .jg-to-article-title {
+        font-size: 0.92rem;
+    }
+
+    .jg-search-results .jg-to-article-meta {
+        font-size: 0.8rem;
+    }
+
+    .jg-search-results .jg-sc-title {
+        font-size: 1.22rem;
+    }
+
+    .jg-search-results .jg-sc-sub,
+    .jg-search-results .jg-sc-delta {
+        font-size: 0.94rem;
+    }
+
+    .jg-search-results .jg-sc-k {
+        font-size: 0.84rem;
+    }
+
+    .jg-search-results .jg-sc-v {
+        font-size: 0.96rem;
+    }
+
+    .jg-search-results .jg-ai-summary-body,
+    .jg-search-results .jg-kv2-summary,
+    .jg-search-results .jg-kv2-desc,
+    .jg-search-results .jg-kv2-fact-v {
+        font-size: 0.95rem;
+        line-height: 1.62;
+    }
+
+    .jg-search-results .jg-related-chip {
+        font-size: 0.88rem;
     }
 }
 
