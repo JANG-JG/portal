@@ -171,14 +171,32 @@
     color: #1d4ed8;
 }
 
-/* 모바일(<1024px): 스마트 위젯·지식카드·AI 요약이 결과 목록 위에 오도록 순서 유지 */
+/* 모바일(<1024px): 스마트·지식·AI는 결과 위, 연관검색어는 결과 맨 아래, 실시간 이슈는 상단 1줄 롤링 바 */
 @media (max-width: 1023px) {
+    .jg-mobile-results-trending {
+        display: block;
+        margin-bottom: 0.55rem;
+    }
     .jg-results-layout {
         display: flex;
         flex-direction: column;
     }
     .jg-results-aside {
+        display: contents;
+    }
+    #jgAiSummaryMount,
+    #jgSmartWidgetMount,
+    #jgKnowledgeCardMount {
         order: -1;
+    }
+    .jg-results-main {
+        order: 0;
+    }
+    #jgRelatedBottomMount {
+        order: 2;
+    }
+    #jgResultsTrendingMount {
+        display: none !important;
     }
 }
 
@@ -375,17 +393,32 @@
         padding: 0.95rem 0.25rem;
     }
 
+    .jg-mobile-results-trending {
+        display: none !important;
+    }
+
     .jg-results-aside .jg-section-card,
     .jg-results-aside .jg-sc-card,
     .jg-results-aside .jg-ai-summary-card,
     .jg-results-aside .jg-smart-widget,
     .jg-results-aside .jg-region-card,
     .jg-results-aside .jg-map-widget-card,
-    .jg-results-aside .jg-related-bottom-mount {
+    .jg-results-aside .jg-related-bottom-mount,
+    .jg-results-aside .jg-trending-home-card {
         background: #ffffff;
         border: 1px solid var(--jgs-border);
         border-radius: 14px;
         padding: 1.2rem 1.35rem;
+        margin: 0;
+    }
+
+    .jg-results-aside .jg-trending-grid {
+        grid-template-columns: 1fr;
+        gap: 0.25rem;
+    }
+
+    .jg-results-aside .jg-trending-item-btn {
+        padding: 0.45rem 0.5rem;
     }
 
     .jg-results-aside .jg-related-bottom-mount {

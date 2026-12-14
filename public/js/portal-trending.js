@@ -458,7 +458,7 @@
         } catch (_) {}
     }
 
-    function applyTrendingData(data, portalMount, searchMount) {
+    function applyTrendingData(data, portalMount, searchMount, asideMount, mobileResMount) {
         state.enabled = data.enabled !== false;
         state.items = Array.isArray(data.items) ? data.items : [];
         state.categoryTabs = Array.isArray(data.categoryTabs) && data.categoryTabs.length
@@ -468,19 +468,23 @@
         state.updatedAt = data.updatedAt || '';
         state.sourceMode = data.sourceMode || '';
         if (portalMount) renderPortalWidget(portalMount);
+        else if (mobileResMount) renderPortalWidget(mobileResMount);
         if (searchMount) renderSearchHomeWidget(searchMount);
+        if (asideMount) renderSearchHomeWidget(asideMount);
     }
 
     async function loadTrendingData(forceRefresh) {
         const portalMount = document.getElementById('jgPortalTrendingMount');
         const searchMount = document.getElementById('jgSearchTrendingMount');
-        if (!portalMount && !searchMount) return;
+        const asideMount = document.getElementById('jgResultsTrendingMount');
+        const mobileResMount = document.getElementById('jgMobileResultsTrendingMount');
+        if (!portalMount && !searchMount && !asideMount && !mobileResMount) return;
 
         let renderedSig = '';
         if (!forceRefresh && !state.items.length) {
             const cached = readTrendingCache();
             if (cached) {
-                applyTrendingData(cached, portalMount, searchMount);
+                applyTrendingData(cached, portalMount, searchMount, asideMount, mobileResMount);
                 renderedSig = `${cached.updatedAt || ''}|${cached.items.map((x) => x.keyword).join(',')}`;
             }
         }
@@ -492,7 +496,7 @@
             writeTrendingCache(data);
             const nextSig = `${data.updatedAt || ''}|${(data.items || []).map((x) => x.keyword).join(',')}`;
             if (!forceRefresh && renderedSig && renderedSig === nextSig) return;
-            applyTrendingData(data, portalMount, searchMount);
+            applyTrendingData(data, portalMount, searchMount, asideMount, mobileResMount);
         } catch (_) {}
     }
 
