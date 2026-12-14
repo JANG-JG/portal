@@ -225,7 +225,7 @@
     }
     .jg-results-layout .jg-sc-card,
     .jg-results-layout .jg-region-card,
-    .jg-results-layout .jg-map-widget-card {
+    .jg-results-layout .jg-map-card {
         border-left: none;
         border-right: none;
         border-radius: 0;
@@ -460,11 +460,11 @@
     }
 
     .jg-results-aside .jg-section-card,
+    .jg-results-aside .jg-smart-card,
     .jg-results-aside .jg-sc-card,
     .jg-results-aside .jg-ai-summary-card,
-    .jg-results-aside .jg-smart-widget,
     .jg-results-aside .jg-region-card,
-    .jg-results-aside .jg-map-widget-card,
+    .jg-results-aside .jg-map-card,
     .jg-results-aside .jg-related-bottom-card,
     .jg-results-aside .jg-trending-home-card {
         background: #ffffff;
@@ -532,6 +532,40 @@
 
     .jg-search-results .jg-sc-v {
         font-size: 0.96rem;
+    }
+
+    .jg-search-results .jg-smart-badge {
+        font-size: 0.78rem;
+        padding: 0.2rem 0.62rem;
+    }
+
+    .jg-search-results .jg-weather-city {
+        font-size: 1.08rem;
+    }
+
+    .jg-search-results .jg-weather-temp {
+        font-size: 2rem;
+    }
+
+    .jg-search-results .jg-weather-meta {
+        font-size: 0.88rem;
+    }
+
+    .jg-search-results .jg-smart-card .jg-muted-text {
+        font-size: 0.92rem;
+    }
+
+    .jg-search-results .jg-calc-value {
+        font-size: 1.85rem;
+    }
+
+    .jg-search-results .jg-market-tile {
+        font-size: 0.9rem;
+    }
+
+    .jg-results-aside .jg-forecast7-strip {
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 transparent;
     }
 
     .jg-search-results .jg-ai-summary-body,
