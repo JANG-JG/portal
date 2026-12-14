@@ -6,6 +6,7 @@
     <title>유치원 사진 수집 관리 - JG 포털</title>
     <link rel="icon" type="image/png" href="/favicon.png">
     <link rel="stylesheet" href="/css/portal.css">
+    <link rel="stylesheet" href="/css/portal-desktop.css">
     <style>
         :root {
             --primary: #3b82f6;
@@ -37,12 +38,6 @@
             color: var(--text-main);
             min-height: 100vh;
             padding-bottom: 60px;
-        }
-        /* 🖥️ 데스크톱(768px 이상) 화면 120% 확대 적용 */
-        @media (min-width: 768px) {
-            body {
-                zoom: 1.2;
-            }
         }
         @media (prefers-color-scheme: dark) {
             body { background: #0f172a; }
@@ -288,7 +283,7 @@
         }
     </style>
 </head>
-<body>
+<body class="kg-page">
     <div class="container">
         <!-- 상단 헤더 -->
         <header class="header">
