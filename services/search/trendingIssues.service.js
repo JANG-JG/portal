@@ -23,6 +23,7 @@ const {
 const {
     resolveInstalledOllamaModel,
     resetInstalledModelsCache,
+    applyFallbackDisplayTitles,
     polishTrendingKeywords,
     clearKeywordPolishCache,
     getKeywordPolishStats
@@ -215,6 +216,8 @@ async function refreshTrendingIssues(force = false) {
             };
             if (!shouldDeferPolish) {
                 await polishTrendingKeywords(polishArgs).catch(() => {});
+            } else {
+                applyFallbackDisplayTitles(polishArgs);
             }
 
             const prevMap = cacheState.prevRankMap;
@@ -239,6 +242,7 @@ async function refreshTrendingIssues(force = false) {
                     return {
                         rank,
                         keyword: item.keyword,
+                        searchQuery: item.searchQuery || item.keyword,
                         category: item.category || '이슈',
                         source: item.source,
                         traffic: item.traffic || '',
@@ -404,7 +408,10 @@ async function getIssueBriefing(rawKeyword) {
         ...(trending.items || []),
         ...Object.values(trending.categoryItems || {}).flat()
     ];
-    const matchedItem = allPoolItems.find((it) => it && it.keyword && it.keyword.toLowerCase() === cacheKey);
+    const matchedItem = allPoolItems.find((it) => it && (
+        (it.keyword && it.keyword.toLowerCase() === cacheKey) ||
+        (it.searchQuery && it.searchQuery.toLowerCase() === cacheKey)
+    ));
     let articles = matchedItem?.articles || [];
     if (!articles.length) {
         const pool = await fetchNewsRoomPool();

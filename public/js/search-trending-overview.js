@@ -36,7 +36,8 @@
                 sessionStorage.removeItem(STORAGE_KEY);
                 return null;
             }
-            if (String(parsed.keyword).trim() === String(query || '').trim()) {
+            const q = String(query || '').trim();
+            if (String(parsed.searchQuery || '').trim() === q || String(parsed.keyword || '').trim() === q) {
                 return parsed;
             }
         } catch (_) {}

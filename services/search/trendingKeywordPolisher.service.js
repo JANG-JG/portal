@@ -8,7 +8,7 @@
 const axios = require('axios');
 const { OLLAMA_HOST, getChatModel, getBalancedModel } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
-const { decodeHtmlEntities } = require('./trendingCollector.service');
+const { decodeHtmlEntities, extractCleanDisplayTitle } = require('./trendingCollector.service');
 
 const POLISH_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
 const POLISH_FAIL_TTL_MS = 10 * 60 * 1000;
@@ -96,12 +96,16 @@ function getCachedPolish(key) {
     return hit;
 }
 
-function setCachedPolish(key, keyword, ttlMs = POLISH_CACHE_TTL_MS) {
+function setCachedPolish(key, entry, ttlMs = POLISH_CACHE_TTL_MS) {
     if (polishCache.size >= MAX_POLISH_CACHE) {
         const oldest = polishCache.keys().next().value;
         if (oldest !== undefined) polishCache.delete(oldest);
     }
-    polishCache.set(key, { keyword, expiresAt: Date.now() + ttlMs });
+    polishCache.set(key, {
+        displayTitle: entry?.displayTitle || '',
+        searchQuery: entry?.searchQuery || '',
+        expiresAt: Date.now() + ttlMs
+    });
 }
 
 function needsKeywordPolish(item) {
@@ -109,11 +113,36 @@ function needsKeywordPolish(item) {
     const headline = String(item.articles?.[0]?.title || item.headline || '').trim();
     if (headline.length < 8) return false;
 
-    const kw = String(item.keyword).trim();
+    const kw = String(item.searchQuery || item.keyword).trim();
     if (item.source === 'trends') {
         return kw.length > 14 || LONG_TREND_MATCH_RE.test(kw);
     }
     return true;
+}
+
+function sanitizeDisplayTitle(raw, isExcludedFn) {
+    let text = decodeHtmlEntities(String(raw || ''))
+        .replace(/\[.*?\]|\(.*?\)|【.*?】/g, ' ')
+        .replace(/["'‘’“”`·…!?—–•*#:;~]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    if (!text) return '';
+    if (text.length > 24) {
+        const words = text.split(' ');
+        let out = '';
+        for (const w of words) {
+            const next = out ? `${out} ${w}` : w;
+            if (next.length > 24) break;
+            out = next;
+        }
+        text = out.length >= 6 ? out : text.slice(0, 24).trim();
+    }
+
+    if (text.length < 5 || text.length > 24) return '';
+    if (!/[가-힣A-Za-z]{2,}/.test(text)) return '';
+    if (typeof isExcludedFn === 'function' && isExcludedFn(text)) return '';
+    return text;
 }
 
 function sanitizePolishedKeyword(raw, isExcludedFn) {
@@ -126,19 +155,40 @@ function sanitizePolishedKeyword(raw, isExcludedFn) {
     if (!text) return '';
 
     const parts = text.split(' ').filter(Boolean);
-    if (parts.length > 4) text = parts.slice(0, 3).join(' ');
+    if (parts.length > 3) text = parts.slice(0, 3).join(' ');
 
     if (text.length >= 5 && TRAILING_PARTICLE_RE.test(text)) {
         const trimmed = text.replace(TRAILING_PARTICLE_RE, '').trim();
         if (trimmed.length >= 3) text = trimmed;
     }
 
-    if (text.length < 3 || text.length > 20) return '';
+    if (text.length < 2 || text.length > 16) return '';
     if (BAD_ENDING_RE.test(text)) return '';
     if (!/[가-힣A-Za-z]{2,}/.test(text)) return '';
     if (typeof isExcludedFn === 'function' && isExcludedFn(text)) return '';
 
     return text;
+}
+
+function applyFallbackDisplayTitles({ topItems = [], categoryItems = {} }) {
+    const allItems = [...topItems, ...Object.values(categoryItems || {}).flat()];
+    for (const item of allItems) {
+        if (!item) continue;
+        if (!item.searchQuery) item.searchQuery = item.keyword;
+        if (!needsKeywordPolish(item)) continue;
+        const headline = String(item.articles?.[0]?.title || item.headline || '').trim();
+        const key = makeHeadlineKey(headline);
+        const cached = key ? getCachedPolish(key) : null;
+        if (cached && cached.displayTitle) {
+            item.keyword = cached.displayTitle;
+            if (cached.searchQuery) item.searchQuery = cached.searchQuery;
+            continue;
+        }
+        const fallbackTitle = extractCleanDisplayTitle(headline);
+        if (fallbackTitle && fallbackTitle.length >= 6) {
+            item.keyword = fallbackTitle;
+        }
+    }
 }
 
 function parsePolishJsonResponse(rawContent) {
@@ -162,11 +212,17 @@ function parsePolishJsonResponse(rawContent) {
         }
     }
 
-    if (Array.isArray(parsed)) return parsed;
-    if (parsed && Array.isArray(parsed.items)) return parsed.items;
-    if (parsed && Array.isArray(parsed.keywords)) return parsed.keywords;
+    const toRow = (id, val) => {
+        if (val && typeof val === 'object') {
+            return { id: Number(val.id || id), t: val.t || val.title || val.k || '', q: val.q || val.query || val.k || '' };
+        }
+        return { id: Number(id), t: String(val || ''), q: '' };
+    };
+
+    if (Array.isArray(parsed)) return parsed.map((v, i) => toRow(i + 1, v));
+    if (parsed && Array.isArray(parsed.items)) return parsed.items.map((v, i) => toRow(i + 1, v));
     if (parsed && typeof parsed === 'object') {
-        return Object.entries(parsed).map(([id, k]) => ({ id: Number(id), k }));
+        return Object.entries(parsed).map(([id, val]) => toRow(id, val));
     }
     return [];
 }
@@ -176,14 +232,14 @@ async function callOllamaPolishChunk(chunk, model) {
         `${idx + 1}. ${entry.headline.slice(0, 85)}`
     )).join('\n');
 
-    const exampleObj = chunk.map((_, idx) => `"${idx + 1}":"키워드"`).join(',');
+    const exampleObj = chunk.map((_, idx) => `"${idx + 1}":{"t":"짧은 헤드라인","q":"핵심 검색어"}`).join(',');
     const prompt = maskSensitive(
-        `아래 한국어 뉴스 제목 ${chunk.length}개를 각각 포털 실시간 이슈 키워드(2~3어절 한국어 명사구, 공백 포함 6~16자)로 바꿔 JSON으로 답하세요.\n` +
-        `필수 규칙:\n` +
-        `- 제목의 핵심 고유명사(인물·지역·기관·제품·팀명)와 사건을 함께 담기\n` +
-        `- 조사(은/는/이/가/을/를/의/에/에서/부터)나 서술어(~다/~했다)로 끝내지 말기\n` +
-        `- 예시: "강원 산지에 무거운 습설 최대 30cm" -> "강원 산지 폭설", "GTA VI의 기록적인 판매 실적" -> "GTA VI 판매 실적"\n` +
-        `- 1번부터 ${chunk.length}번까지 모두 빠짐없이 출력\n\n` +
+        `아래 한국어 뉴스 제목 ${chunk.length}개에 대해 각각 두 가지를 JSON으로 만들어 주세요.\n` +
+        `- t (표시 문구): 포털 실시간 이슈에 보일 자연스러운 간결한 뉴스 헤드라인체 (공백 포함 10~20자, 핵심 인물·사건 완결, 따옴표·기호 금지)\n` +
+        `- q (검색어): 통합검색에서 관련 기사가 잘 검색되는 핵심 키워드 (2~3어절, 공백 포함 4~12자)\n` +
+        `- 예시: "[속보]이 대통령, 한준호 행안장관 임명…순방 중 재가" -> {"t":"한준호 행안장관 임명 재가","q":"한준호 행안장관"}\n` +
+        `- 예시: "‘언론사 단전·단수’ 이상민 징역 9년 확정" -> {"t":"이상민 징역 9년 확정","q":"이상민 징역 9년"}\n` +
+        `- 1번부터 ${chunk.length}번까지 빠짐없이 출력\n\n` +
         `${lines}\n\n` +
         `출력 형식: {${exampleObj}}`
     );
@@ -201,11 +257,11 @@ async function callOllamaPolishChunk(chunk, model) {
                 messages: [
                     {
                         role: 'system',
-                        content: '당신은 한국 포털 실시간 이슈 키워드 편집기입니다. 핵심 고유명사와 사건을 살린 2~3어절 명사구만 JSON으로 출력합니다.'
+                        content: '당신은 한국 포털 실시간 이슈 편집기입니다. 각 뉴스의 자연스러운 짧은 헤드라인(t)과 검색이 잘 되는 핵심 검색어(q)를 JSON으로만 출력합니다.'
                     },
                     { role: 'user', content: prompt }
                 ],
-                options: { temperature: 0.15, num_predict: 360 }
+                options: { temperature: 0.15, num_predict: 520 }
             },
             { timeout: POLISH_TIMEOUT_MS }
         );
@@ -221,6 +277,7 @@ async function callOllamaPolishChunk(chunk, model) {
 }
 
 async function polishTrendingKeywords({ topItems = [], categoryItems = {}, resolveModel, isExcludedFn }) {
+    applyFallbackDisplayTitles({ topItems, categoryItems });
     const allItems = [
         ...topItems,
         ...Object.values(categoryItems || {}).flat()
@@ -234,7 +291,8 @@ async function polishTrendingKeywords({ topItems = [], categoryItems = {}, resol
         if (!key) continue;
         const cached = getCachedPolish(key);
         if (cached) {
-            if (cached.keyword) item.keyword = cached.keyword;
+            if (cached.displayTitle) item.keyword = cached.displayTitle;
+            if (cached.searchQuery) item.searchQuery = cached.searchQuery;
             continue;
         }
         if (!pendingMap.has(key) && pendingMap.size < MAX_BATCH_SIZE) {
@@ -259,9 +317,10 @@ async function polishTrendingKeywords({ topItems = [], categoryItems = {}, resol
             for (const row of result.rows) {
                 const idx = Number(row?.id) - 1;
                 if (!Number.isInteger(idx) || idx < 0 || idx >= chunk.length) continue;
-                const clean = sanitizePolishedKeyword(row?.k || row?.keyword || '', isExcludedFn);
-                if (!clean) continue;
-                resolvedMap.set(chunk[idx].key, clean);
+                const displayTitle = sanitizeDisplayTitle(row?.t || '', isExcludedFn);
+                const searchQuery = sanitizePolishedKeyword(row?.q || '', isExcludedFn);
+                if (!displayTitle && !searchQuery) continue;
+                resolvedMap.set(chunk[idx].key, { displayTitle, searchQuery });
             }
         }
     }
@@ -277,11 +336,11 @@ async function polishTrendingKeywords({ topItems = [], categoryItems = {}, resol
     } catch (_) {}
 
     for (const entry of batch) {
-        const polished = resolvedMap.get(entry.key) || '';
-        if (polished) {
+        const polished = resolvedMap.get(entry.key);
+        if (polished && (polished.displayTitle || polished.searchQuery)) {
             setCachedPolish(entry.key, polished, POLISH_CACHE_TTL_MS);
         } else {
-            setCachedPolish(entry.key, '', POLISH_FAIL_TTL_MS);
+            setCachedPolish(entry.key, { displayTitle: '', searchQuery: '' }, POLISH_FAIL_TTL_MS);
         }
     }
 
@@ -291,7 +350,8 @@ async function polishTrendingKeywords({ topItems = [], categoryItems = {}, resol
         const key = makeHeadlineKey(item.articles?.[0]?.title || item.headline || '');
         const polished = resolvedMap.get(key);
         if (polished) {
-            item.keyword = polished;
+            if (polished.displayTitle) item.keyword = polished.displayTitle;
+            if (polished.searchQuery) item.searchQuery = polished.searchQuery;
             applied += 1;
         }
     }
@@ -325,7 +385,9 @@ module.exports = {
     resolveInstalledOllamaModel,
     resetInstalledModelsCache,
     needsKeywordPolish,
+    sanitizeDisplayTitle,
     sanitizePolishedKeyword,
+    applyFallbackDisplayTitles,
     polishTrendingKeywords,
     clearKeywordPolishCache,
     getKeywordPolishStats

@@ -80,11 +80,13 @@
     }
 
     function navigateToTrendingSearch(item) {
-        const kw = String((item && item.keyword) || '').trim();
-        if (!kw) return;
+        const displayKw = String((item && item.keyword) || '').trim();
+        const searchQ = String((item && (item.searchQuery || item.keyword)) || '').trim();
+        if (!searchQ) return;
         try {
             sessionStorage.setItem('jg_trending_preview', JSON.stringify({
-                keyword: kw,
+                keyword: displayKw || searchQ,
+                searchQuery: searchQ,
                 rank: item.rank || '',
                 category: item.category || '이슈',
                 instantSummary: item.instantSummary || '',
@@ -92,7 +94,7 @@
                 ts: Date.now()
             }));
         } catch (_) {}
-        window.location.href = `/search?q=${encodeURIComponent(kw)}&from=trending`;
+        window.location.href = `/search?q=${encodeURIComponent(searchQ)}&from=trending`;
     }
 
     function getItemsForCategory(cat) {
@@ -438,7 +440,7 @@
         mount.appendChild(card);
     }
 
-    const TRENDING_CACHE_KEY = 'jg_trending_cache_v1';
+    const TRENDING_CACHE_KEY = 'jg_trending_cache_v2';
     const TRENDING_CACHE_TTL_MS = 30 * 60 * 1000;
 
     function readTrendingCache() {

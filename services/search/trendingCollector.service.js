@@ -251,6 +251,42 @@ function extractCleanIssueKeyword(title) {
     return clean.slice(0, 18);
 }
 
+function extractCleanDisplayTitle(title) {
+    let text = decodeHtmlEntities(title || '')
+        .replace(/\[[^\]]*\]|\([^)]*\)|【[^】]*】/g, ' ')
+        .replace(/^\s*['"‘’“”][^'"‘’“”]{2,14}['"‘’“”]\s+/, '')
+        .trim();
+    if (!text) return '';
+
+    const segments = text
+        .split(/\s*(?:…|\.{2,}|‥|—|–|\s-\s|\s\|\s)\s*/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 4);
+    if (segments.length > 0) {
+        text = segments[0];
+        if (text.length < 9 && segments.length > 1) {
+            text = `${text} ${segments[1]}`;
+        }
+    }
+
+    text = text
+        .replace(/['"‘’“”`]/g, '')
+        .replace(/\s*[,·]\s*/g, ' ')
+        .replace(/\s+/g, ' ')
+        .replace(/[?!.]+$/, '')
+        .trim();
+
+    if (text.length <= 22) return text;
+    const words = text.split(' ');
+    let out = '';
+    for (const w of words) {
+        const next = out ? `${out} ${w}` : w;
+        if (next.length > 22) break;
+        out = next;
+    }
+    return out.length >= 6 ? out : text.slice(0, 22).trim();
+}
+
 function buildInternalFallbackIssues(rankings, articles, isExcludedFn) {
     const out = [];
     const seen = new Set();
@@ -331,6 +367,7 @@ module.exports = {
     sanitizeSafeUrl,
     classifyCategory,
     extractCleanIssueKeyword,
+    extractCleanDisplayTitle,
     fetchExternalTrends,
     fetchNewsRoomPool,
     matchArticlesForKeyword,
