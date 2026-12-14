@@ -276,15 +276,15 @@ function extractCleanDisplayTitle(title) {
         .replace(/[?!.]+$/, '')
         .trim();
 
-    if (text.length <= 22) return text;
+    if (text.length <= 28) return text;
     const words = text.split(' ');
     let out = '';
     for (const w of words) {
         const next = out ? `${out} ${w}` : w;
-        if (next.length > 22) break;
+        if (next.length > 28) break;
         out = next;
     }
-    return out.length >= 6 ? out : text.slice(0, 22).trim();
+    return (out.length >= 6 ? out : text.slice(0, 28).trim()).replace(/\s+(등|및|와|과|의|에)$/, '').trim();
 }
 
 function buildInternalFallbackIssues(rankings, articles, isExcludedFn) {

@@ -8,7 +8,7 @@
 const axios = require('axios');
 const { OLLAMA_HOST, getChatModel, getBalancedModel } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
-const { decodeHtmlEntities, extractCleanDisplayTitle } = require('./trendingCollector.service');
+const { decodeHtmlEntities, extractCleanDisplayTitle, extractCleanIssueKeyword } = require('./trendingCollector.service');
 
 const POLISH_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
 const POLISH_FAIL_TTL_MS = 10 * 60 * 1000;
@@ -128,18 +128,18 @@ function sanitizeDisplayTitle(raw, isExcludedFn) {
         .trim();
 
     if (!text) return '';
-    if (text.length > 24) {
+    if (text.length > 28) {
         const words = text.split(' ');
         let out = '';
         for (const w of words) {
             const next = out ? `${out} ${w}` : w;
-            if (next.length > 24) break;
+            if (next.length > 28) break;
             out = next;
         }
-        text = out.length >= 6 ? out : text.slice(0, 24).trim();
+        text = out.length >= 6 ? out : text.slice(0, 28).trim();
     }
 
-    if (text.length < 5 || text.length > 24) return '';
+    if (text.length < 5 || text.length > 28) return '';
     if (!/[가-힣A-Za-z]{2,}/.test(text)) return '';
     if (typeof isExcludedFn === 'function' && isExcludedFn(text)) return '';
     return text;
@@ -187,6 +187,10 @@ function applyFallbackDisplayTitles({ topItems = [], categoryItems = {} }) {
         const fallbackTitle = extractCleanDisplayTitle(headline);
         if (fallbackTitle && fallbackTitle.length >= 6) {
             item.keyword = fallbackTitle;
+        }
+        const hlQuery = extractCleanIssueKeyword(headline);
+        if (hlQuery && !headline.includes(String(item.searchQuery || '').split(' ')[0])) {
+            item.searchQuery = hlQuery;
         }
     }
 }
