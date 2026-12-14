@@ -144,6 +144,10 @@
                 document.querySelectorAll('#notificationModal').forEach(m => m.remove());
                 document.body.insertAdjacentHTML('afterbegin', html);
             }
+            // 전용 알림 센터 페이지(/notifications)에서는 팝업 모달의 중복 DOM ID(#notifHistoryList 등) 제거
+            if (document.getElementById('notifPageRoot')) {
+                document.querySelectorAll('#notificationModal').forEach(m => m.remove());
+            }
         };
 
         const hasValidCache = cachedHtml && cachedVer === UNAV_VERSION;

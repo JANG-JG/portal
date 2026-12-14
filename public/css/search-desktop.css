@@ -346,13 +346,40 @@
         display: none;
     }
 
-    /* PC 검색 결과 카드: 깔끔한 화이트 서피스 + 1px 뉴트럴 테두리 */
+    /* PC 검색 결과 카드: 충분한 내부 여백 + 깔끔한 화이트 서피스 + 1px 뉴트럴 테두리 */
+    .jg-results-toolbar {
+        padding: 0.15rem 0.25rem 0.85rem;
+    }
+
+    .jg-results-main .jg-section-card,
     .jg-results-main .jg-result-group,
     .jg-results-main .jg-blended-section {
         background: #ffffff;
         border: 1px solid var(--jgs-border);
         border-radius: 14px;
-        padding: 1rem 1.25rem;
+        padding: 1.25rem 1.5rem 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .jg-results-main .jg-section-card:last-child {
+        border-bottom: 1px solid var(--jgs-border);
+    }
+
+    .jg-results-main .jg-section-header {
+        padding-bottom: 0.65rem;
+        margin-bottom: 0.2rem;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .jg-results-main .jg-result-item {
+        padding: 0.95rem 0.25rem;
+    }
+
+    .jg-results-aside .jg-section-card {
+        background: #ffffff;
+        border: 1px solid var(--jgs-border);
+        border-radius: 14px;
+        padding: 1.15rem 1.25rem;
     }
 }
 

@@ -62,6 +62,7 @@
         if (typeof window.updateBrowserPermissionUI === 'function') {
             window.updateBrowserPermissionUI();
         }
+        document.querySelectorAll('#notificationModal').forEach((m) => m.remove());
         if (!isSet && typeof window.fetchNotificationHistory === 'function') {
             window.fetchNotificationHistory(false);
         }
