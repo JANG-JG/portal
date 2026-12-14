@@ -65,7 +65,8 @@
             tab: normalizeTab(sp.get('tab') || 'all'),
             page: Number.isFinite(rawPage) && rawPage > 1 ? Math.min(67, rawPage) : 1,
             sort: sp.get('sort') === 'date' ? 'date' : 'relevance',
-            cat: (sp.get('cat') || 'ALL').trim().toUpperCase()
+            cat: (sp.get('cat') || 'ALL').trim().toUpperCase(),
+            fromTrending: sp.get('from') === 'trending'
         };
     }
 
@@ -170,6 +171,7 @@
         el('jgSearchResultsSection').style.display = 'none';
         el('jgSearchHomeSection').style.display = 'block';
         if (window.JGSearchRelated) window.JGSearchRelated.clear();
+        if (window.JGSearchTrendingOverview) window.JGSearchTrendingOverview.clear();
         document.title = 'JG 통합 검색';
         loadHomeData();
     }
@@ -216,6 +218,13 @@
         if (!opts.keepAiSummary) {
             el('jgAiSummaryMount').style.display = 'none';
             el('jgAiSummaryMount').replaceChildren();
+        }
+        if (window.JGSearchTrendingOverview) {
+            if (opts.fromTrending && state.tab === 'all' && state.page === 1) {
+                window.JGSearchTrendingOverview.loadForQuery(q, true, state.tab);
+            } else if (!opts.keepAiSummary) {
+                window.JGSearchTrendingOverview.clear();
+            }
         }
         el('jgSmartWidgetMount').replaceChildren();
         el('jgInternalResultsMount').replaceChildren();
@@ -507,17 +516,17 @@
         });
 
         window.addEventListener('popstate', () => {
-            const { q, tab, page, sort, cat } = readUrlParams();
-            if (q) runSearch(q, tab, false, page, { sort, localCat: cat });
+            const { q, tab, page, sort, cat, fromTrending } = readUrlParams();
+            if (q) runSearch(q, tab, false, page, { sort, localCat: cat, fromTrending });
             else showHomeMode();
         });
     }
 
     document.addEventListener('DOMContentLoaded', () => {
         initEvents();
-        const { q, tab, page, sort, cat } = readUrlParams();
+        const { q, tab, page, sort, cat, fromTrending } = readUrlParams();
         if (q) {
-            runSearch(q, tab, false, page, { sort, localCat: cat });
+            runSearch(q, tab, false, page, { sort, localCat: cat, fromTrending });
         } else {
             showHomeMode();
         }

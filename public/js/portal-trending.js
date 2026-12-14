@@ -75,8 +75,24 @@
         const deltaEl = makeEl('span', `jg-trending-delta ${deltaInfo.cls}`, deltaInfo.text);
 
         btn.append(rankBadge, main, deltaEl);
-        btn.addEventListener('click', () => openIssuePreviewModal(item));
+        btn.addEventListener('click', () => navigateToTrendingSearch(item));
         return btn;
+    }
+
+    function navigateToTrendingSearch(item) {
+        const kw = String((item && item.keyword) || '').trim();
+        if (!kw) return;
+        try {
+            sessionStorage.setItem('jg_trending_preview', JSON.stringify({
+                keyword: kw,
+                rank: item.rank || '',
+                category: item.category || '이슈',
+                instantSummary: item.instantSummary || '',
+                articles: Array.isArray(item.articles) ? item.articles.slice(0, 3) : [],
+                ts: Date.now()
+            }));
+        } catch (_) {}
+        window.location.href = `/search?q=${encodeURIComponent(kw)}&from=trending`;
     }
 
     function getItemsForCategory(cat) {
@@ -313,7 +329,7 @@
         const deltaInfo = formatDelta(item);
         const deltaEl = makeEl('span', `jg-trending-delta ${deltaInfo.cls}`, deltaInfo.text);
         portalRefs.rollerBtn.append(rankEl, kwEl, catEl, deltaEl);
-        portalRefs.rollerBtn.onclick = () => openIssuePreviewModal(item);
+        portalRefs.rollerBtn.onclick = () => navigateToTrendingSearch(item);
     }
 
     function startRolling() {

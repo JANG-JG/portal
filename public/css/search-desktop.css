@@ -375,11 +375,21 @@
         padding: 0.95rem 0.25rem;
     }
 
-    .jg-results-aside .jg-section-card {
+    .jg-results-aside .jg-section-card,
+    .jg-results-aside .jg-sc-card,
+    .jg-results-aside .jg-ai-summary-card,
+    .jg-results-aside .jg-smart-widget,
+    .jg-results-aside .jg-region-card,
+    .jg-results-aside .jg-map-widget-card,
+    .jg-results-aside .jg-related-bottom-mount {
         background: #ffffff;
         border: 1px solid var(--jgs-border);
         border-radius: 14px;
-        padding: 1.15rem 1.25rem;
+        padding: 1.2rem 1.35rem;
+    }
+
+    .jg-results-aside .jg-related-bottom-mount {
+        margin-top: 0;
     }
 }
 
@@ -388,4 +398,140 @@
         grid-template-columns: minmax(0, 1fr) 400px;
         gap: 2rem;
     }
+}
+
+/* 4. 실시간 이슈 구글형 한눈에 요약 카드 (모바일/PC 공통, 절제된 화이트 서피스) */
+.jg-trending-overview-card {
+    background: #ffffff;
+    border: 1px solid var(--jgs-border);
+    border-radius: 14px;
+    padding: 1.15rem 1.35rem;
+    margin-bottom: 0.9rem;
+    min-width: 0;
+}
+
+.jg-to-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.65rem;
+}
+
+.jg-to-head-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.jg-to-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.22rem 0.6rem;
+    border-radius: 999px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #0f172a;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.jg-to-cat {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--jgs-muted);
+}
+
+.jg-to-status {
+    font-size: 0.75rem;
+    color: var(--jgs-muted);
+}
+
+.jg-to-summary {
+    margin: 0 0 0.85rem;
+    font-size: 0.94rem;
+    line-height: 1.62;
+    color: var(--jgs-text);
+    word-break: keep-all;
+}
+
+.jg-to-articles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0.55rem;
+    margin-bottom: 0.85rem;
+}
+
+.jg-to-article {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--jgs-border);
+    border-radius: 10px;
+    background: #f8fafc;
+    text-decoration: none;
+    color: var(--jgs-text);
+    min-width: 0;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.jg-to-article:hover {
+    border-color: #93c5fd;
+    background: var(--jgs-primary-soft);
+}
+
+.jg-to-article-title {
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.38;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.jg-to-article-meta {
+    font-size: 0.72rem;
+    color: var(--jgs-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.jg-to-footer {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.jg-to-ai-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #1e40af;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.jg-to-ai-btn:hover {
+    background: var(--jgs-primary-soft);
+    border-color: #93c5fd;
+}
+
+.jg-to-ai-mount {
+    margin-top: 0.85rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid #f1f5f9;
 }
