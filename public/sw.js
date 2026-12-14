@@ -165,6 +165,15 @@ self.addEventListener('push', (event) => {
     const payloadData = (payload.data && typeof payload.data === 'object') ? payload.data : {};
     const targetUrl = payloadData.url || 'https://j-jg.cc/';
     const notifId = payloadData.notifId || null;
+    const severity = String(payloadData.severity || 'normal').toLowerCase();
+    const isCritical = severity === 'critical';
+    const ua = (self.navigator && self.navigator.userAgent) ? self.navigator.userAgent : '';
+    const isDesktop = payloadData.deviceType
+        ? String(payloadData.deviceType).toLowerCase() === 'desktop'
+        : (ua ? !/mobi|iphone|ipod|ipad|tablet|android|samsungbrowser|wv/i.test(ua) : false);
+    const pcSkipPast = payloadData.pcSkipPast !== false;
+    const sentAt = Number(payloadData.sentAt || 0);
+    const isDelayedOnPc = isDesktop && pcSkipPast && !isCritical && sentAt > 0 && (Date.now() - sentAt) > 120 * 1000;
 
     // 모노크롬/구버전 아이콘 배제, 동일 오리진 프리캐시 PNG 우선 적용 (삼성 인터넷 절전 시 0ms 렌더링)
     let iconUrl = '/icons/notif/default-192.png';
@@ -178,43 +187,60 @@ self.addEventListener('push', (event) => {
     }
     const badgeUrl = '/badge-monochrome.png';
 
-    const options = {
-        body,
-        icon: iconUrl,
-        badge: badgeUrl,
-        tag: safeTag,
-        renotify: true,
-        requireInteraction: true,
-        vibrate: [200, 100, 200],
-        timestamp: Date.now(),
-        data: {
-            url: targetUrl,
-            notifId
+    const displayTitle = isDelayedOnPc ? '🔔 지나간 알림이 도착했어요' : title;
+    const displayTag = isDelayedOnPc ? 'jg-pc-delayed-summary' : safeTag;
+    const ackStatus = isDelayedOnPc ? 'delayed_summary' : 'shown';
+    const options = isDelayedOnPc
+        ? {
+            body: '자리 비운 사이 도착한 알림은 알림센터에서 한 번에 확인하실 수 있어요.',
+            icon: '/icons/notif/default-192.png',
+            badge: badgeUrl,
+            tag: displayTag,
+            renotify: false,
+            requireInteraction: false,
+            timestamp: Date.now(),
+            data: {
+                url: 'https://j-jg.cc/notifications',
+                notifId: null
+            }
         }
-    };
-    if (payload.image && typeof payload.image === 'string') {
+        : {
+            body,
+            icon: iconUrl,
+            badge: badgeUrl,
+            tag: displayTag,
+            renotify: true,
+            requireInteraction: isDesktop ? isCritical : true,
+            vibrate: [200, 100, 200],
+            timestamp: Date.now(),
+            data: {
+                url: targetUrl,
+                notifId
+            }
+        };
+    if (!isDelayedOnPc && payload.image && typeof payload.image === 'string') {
         options.image = payload.image;
     }
 
     event.waitUntil(
-        self.registration.showNotification(title, options)
+        self.registration.showNotification(displayTitle, options)
             .then(() => fetch('/api/notification/sw-ack', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: 'shown', title, tag: safeTag, notifId, swVersion: CACHE_NAME })
+                body: JSON.stringify({ status: ackStatus, title, tag: displayTag, notifId, swVersion: CACHE_NAME })
             }).catch(() => {}))
             .catch((err) => {
                 fetch('/api/notification/sw-ack', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ status: 'error', title, tag: safeTag, notifId, swVersion: CACHE_NAME, error: String((err && err.message) || err) })
+                    body: JSON.stringify({ status: 'error', title, tag: displayTag, notifId, swVersion: CACHE_NAME, error: String((err && err.message) || err) })
                 }).catch(() => {});
-                return self.registration.showNotification(title, {
-                    body,
+                return self.registration.showNotification(displayTitle, {
+                    body: options.body,
                     icon: '/icons/notif/default-192.png',
                     badge: '/badge-monochrome.png',
-                    tag: safeTag,
-                    data: { url: targetUrl, notifId }
+                    tag: displayTag,
+                    data: options.data
                 }).catch(() => {});
             })
     );

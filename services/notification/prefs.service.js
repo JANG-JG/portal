@@ -105,6 +105,7 @@ async function getLegacySettingsObject(userId, isAdmin) {
         bp_reminder_enabled: isOn('health.blood_pressure', adminDef),
         bp_reminder_time: bpSched.reminder_time || '21:00',
         system_alert_enabled: isOn('system', adminDef),
+        pc_skip_past_push: isOn('pc.skip_past_push', 1),
         telegram_briefing_times: Array.isArray(briefingSched.times) ? briefingSched.times : ['07:30'],
         weekday_med_times: Array.isArray(medSched.weekday_times) ? medSched.weekday_times : ['08:00', '19:00'],
         weekday_bp_times: Array.isArray(bpSched.weekday_times) ? bpSched.weekday_times : ['07:30', '21:30'],
@@ -164,7 +165,8 @@ async function saveLegacySettings(userId, isAdmin, body = {}) {
         ['asset', reportVal, null],
         ['asset.market_open', openVal, null],
         ['asset.market_close', closeVal, null],
-        ['system', isAdmin ? (body.system_alert_enabled !== undefined ? (body.system_alert_enabled ? 1 : 0) : 1) : 0, null]
+        ['system', isAdmin ? (body.system_alert_enabled !== undefined ? (body.system_alert_enabled ? 1 : 0) : 1) : 0, null],
+        ['pc.skip_past_push', body.pc_skip_past_push !== undefined ? (body.pc_skip_past_push ? 1 : 0) : 1, null]
     ];
 
     for (const [scopeKey, enabled, schedule] of items) {

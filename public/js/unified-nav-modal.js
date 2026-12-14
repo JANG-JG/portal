@@ -186,6 +186,7 @@
                 setC('notifBpReminderEnabled', s.bp_reminder_enabled);
                 setC('notifHospitalPushEnabled', s.hospital_push_enabled);
                 setC('notifSystemAlertEnabled', s.system_alert_enabled);
+                setC('notifPcSkipPastPush', s.pc_skip_past_push !== undefined ? s.pc_skip_past_push : 1);
 
                 const setV = (id, val) => { const el = document.getElementById(id); if (el && val) el.value = val; };
                 setV('inputWeatherTime', s.weather_morning_time || '07:00');
@@ -333,6 +334,7 @@
         s.bp_reminder_time = getV('inputBpReminderTime', '21:00');
         s.hospital_push_enabled = getC('notifHospitalPushEnabled', s.hospital_push_enabled);
         s.system_alert_enabled = getC('notifSystemAlertEnabled', s.system_alert_enabled);
+        s.pc_skip_past_push = getC('notifPcSkipPastPush', s.pc_skip_past_push !== undefined ? s.pc_skip_past_push : 1);
 
         try {
             if (s.enabled && window.isPortalPushOrigin && window.isPortalPushOrigin() &&

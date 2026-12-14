@@ -82,7 +82,17 @@ function isAllowedWebPushEndpoint(rawEndpoint) {
     }
 }
 
-async function dispatchWebPushToSubscriptions(subscriptions, payloadObj, { severity = 'normal', ttl = 86400 } = {}) {
+function isDesktopSubscription(subRow) {
+    if (!subRow) return false;
+    const dt = String(subRow.device_type || '').toLowerCase();
+    if (dt === 'desktop') return true;
+    if (dt === 'mobile' || dt === 'tablet') return false;
+    const ua = String(subRow.user_agent || '');
+    if (!ua) return false;
+    return !/mobi|iphone|ipod|ipad|tablet|android|samsungbrowser|wv/i.test(ua);
+}
+
+async function dispatchWebPushToSubscriptions(subscriptions, payloadObj, { severity = 'normal', ttl = 86400, pcSkipPastByUser = null } = {}) {
     if (!Array.isArray(subscriptions) || subscriptions.length === 0) {
         return { targetCount: 0, successCount: 0, failCount: 0, results: [] };
     }
@@ -90,8 +100,8 @@ async function dispatchWebPushToSubscriptions(subscriptions, payloadObj, { sever
         return { targetCount: subscriptions.length, successCount: 0, failCount: subscriptions.length, results: [] };
     }
 
-    const payload = JSON.stringify(payloadObj);
     const urgency = (severity === 'high' || severity === 'critical') ? 'high' : 'normal';
+    const sentAt = (payloadObj && payloadObj.data && payloadObj.data.sentAt) ? payloadObj.data.sentAt : Date.now();
     let successCount = 0;
     let failCount = 0;
 
@@ -101,8 +111,25 @@ async function dispatchWebPushToSubscriptions(subscriptions, payloadObj, { sever
             return { endpoint: subRow.endpoint, userId: subRow.user_id, ok: false, statusCode: 0, error: '차단된 푸시 엔드포인트 도메인' };
         }
         const encoding = subRow.content_encoding === 'aesgcm' ? 'aesgcm' : 'aes128gcm';
+        const desktop = isDesktopSubscription(subRow);
+        const pcSkipPast = (pcSkipPastByUser instanceof Map && pcSkipPastByUser.has(subRow.user_id))
+            ? Boolean(pcSkipPastByUser.get(subRow.user_id))
+            : true;
+        let subTtl = ttl;
+        if (desktop && pcSkipPast) {
+            subTtl = severity === 'critical' ? Math.min(ttl, 600) : 0;
+        }
+        const subPayloadObj = Object.assign({}, payloadObj, {
+            data: Object.assign({}, (payloadObj && payloadObj.data) || {}, {
+                sentAt,
+                severity,
+                deviceType: desktop ? 'desktop' : (subRow.device_type || 'mobile'),
+                pcSkipPast
+            })
+        });
+        const payload = JSON.stringify(subPayloadObj);
         const pushOptions = {
-            TTL: ttl,
+            TTL: subTtl,
             headers: { Urgency: urgency },
             contentEncoding: encoding
         };

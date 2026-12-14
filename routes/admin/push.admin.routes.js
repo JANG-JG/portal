@@ -52,19 +52,33 @@ router.get('/overview', (req, res) => {
             updatedAt: r.updated_at || ''
         }));
 
-        portalDb.all(svcSql, [], async (sErr, svcRows) => {
-            let dndUsers = [];
-            try {
-                dndUsers = await getAllUsersDndOverview();
-            } catch {}
-            res.json({
-                success: true,
-                devices,
-                services: (!sErr && Array.isArray(svcRows)) ? svcRows : [],
-                dndUsers,
-                iconPresets: ICON_PRESETS,
-                recentEvents: getRecentPushDiagEvents()
-            });
+        portalDb.all(svcSql, [], (sErr, svcRows) => {
+            portalDb.all(
+                "SELECT user_id, enabled FROM user_notification_prefs WHERE scope_key = 'pc.skip_past_push'",
+                [],
+                async (pErr, prefRows) => {
+                    const pcSkipMap = new Map();
+                    if (!pErr && Array.isArray(prefRows)) {
+                        for (const pr of prefRows) pcSkipMap.set(pr.user_id, pr.enabled === 1);
+                    }
+                    const enrichedDevices = devices.map((d) => Object.assign({}, d, {
+                        pcSkipPast: pcSkipMap.has(d.userId) ? pcSkipMap.get(d.userId) : true
+                    }));
+
+                    let dndUsers = [];
+                    try {
+                        dndUsers = await getAllUsersDndOverview();
+                    } catch {}
+                    res.json({
+                        success: true,
+                        devices: enrichedDevices,
+                        services: (!sErr && Array.isArray(svcRows)) ? svcRows : [],
+                        dndUsers,
+                        iconPresets: ICON_PRESETS,
+                        recentEvents: getRecentPushDiagEvents()
+                    });
+                }
+            );
         });
     });
 });

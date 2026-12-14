@@ -144,11 +144,16 @@
                     const modeTxt = d.clientType === 'pwa' ? '📲 설치형 웹앱' : '🌐 브라우저';
                     const devTxt = d.deviceType === 'mobile' ? '모바일' : 'PC';
                     const encBadge = d.contentEncoding ? ` · ${esc(d.contentEncoding)}` : '';
+                    const pcPolicyBadge = d.deviceType === 'desktop'
+                        ? (d.pcSkipPast !== false
+                            ? ' <span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:0.7rem;font-weight:700;">⚡ 실시간(TTL=0)</span>'
+                            : ' <span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#f8fafc;color:#475569;border:1px solid #cbd5e1;font-size:0.7rem;font-weight:600;">📦 24h 보관</span>')
+                        : '';
                     const statusHtml = renderDeviceStatusHtml(d, fmt);
                     return `
                         <tr>
                             <td style="font-weight:700;">${esc(d.userId)}</td>
-                            <td>${modeTxt} · ${esc(d.browserName)} <span style="color:#64748b; font-size:0.75rem;">(${devTxt}${encBadge})</span></td>
+                            <td>${modeTxt} · ${esc(d.browserName)} <span style="color:#64748b; font-size:0.75rem;">(${devTxt}${encBadge})</span>${pcPolicyBadge}</td>
                             <td style="font-size:0.78rem; color:#475569;">${esc(fmt(d.updatedAt, 'minute'))}</td>
                             <td>${statusHtml}</td>
                             <td style="font-family:monospace; font-size:0.74rem; color:#64748b;">${esc(d.endpointShort)}</td>
@@ -181,7 +186,9 @@
                             const targetUsers = Array.isArray(ev.users) ? ev.users.join(', ') : '-';
                             detail = `${esc(ev.title || '-')} (대상: ${esc(targetUsers)} · 인앱 기록 유지)`;
                         } else if (ev.kind === 'sw-ack') {
-                            kindBadge = ev.status === 'error' ? '❌ 기기 오류' : '📲 기기 표시 확인';
+                            kindBadge = ev.status === 'error'
+                                ? '❌ 기기 오류'
+                                : (ev.status === 'delayed_summary' ? '⏱️ PC 지연 요약' : '📲 기기 표시 확인');
                             detail = `${esc(ev.title || '-')} ${ev.error ? '— ' + esc(ev.error) : ''}`;
                         } else if (ev.kind === 'subscribe') {
                             kindBadge = '📥 기기 등록';

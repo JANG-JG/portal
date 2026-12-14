@@ -305,12 +305,19 @@ async function publishNotificationEvent(rawEvent = {}) {
         icon: iconPath.startsWith('http') ? iconPath : `https://j-jg.cc${iconPath}`,
         badge: 'https://j-jg.cc/badge-monochrome.png',
         tag: uniqueTag,
-        data: { url: linkWithId, notifId: primaryNotifId, serviceKey, eventType }
+        data: { url: linkWithId, notifId: primaryNotifId, serviceKey, eventType, severity, sentAt: Date.now() }
     };
     if (imageUrl) wpPayload.image = imageUrl;
 
+    const pcSkipPastByUser = new Map();
+    for (const uid of pushAllowedUsers) {
+        const uPrefs = prefsByUser.get(uid);
+        const prefRow = uPrefs ? uPrefs.get('pc.skip_past_push') : null;
+        pcSkipPastByUser.set(uid, prefRow ? prefRow.enabled === 1 : true);
+    }
+
     const wpResult = uniqueSubs.length > 0
-        ? await dispatchWebPushToSubscriptions(uniqueSubs, wpPayload, { severity, ttl })
+        ? await dispatchWebPushToSubscriptions(uniqueSubs, wpPayload, { severity, ttl, pcSkipPastByUser })
         : { targetCount: 0, successCount: 0, failCount: 0, results: [] };
     const webPushSuccessUsers = new Set(
         wpResult.results.filter((r) => r.ok && r.userId).map((r) => r.userId)
