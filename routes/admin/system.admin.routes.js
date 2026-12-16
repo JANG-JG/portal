@@ -224,18 +224,19 @@ router.post('/secondary/backup-now', (req, res) => {
 
 // 보조 서버(family-wiki, ssd-https-agent) 및 메인 서버 로컬 PM2 통합 실행 헬퍼
 const SECONDARY_PM2_PROCS = new Set(['family-wiki', 'ssd-https-agent']);
+const SECONDARY_LOG_TARGETS = new Set(['family-wiki', 'ssd-https-agent', 'secondary-all', 'secondary-system']);
 
 function runPm2TargetCommand(procName, pm2Cmd, options, callback) {
     if (typeof options === 'function') {
         callback = options;
         options = {};
     }
-    if (procName && SECONDARY_PM2_PROCS.has(procName)) {
+    if (procName && (SECONDARY_PM2_PROCS.has(procName) || SECONDARY_LOG_TARGETS.has(procName))) {
         const sshUser = process.env.SECONDARY_USER || os.userInfo().username;
         const remoteEnv = 'export PATH=$PATH:$HOME/.npm-global/bin:/usr/local/bin:/usr/bin; [ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1 || true;';
         const escaped = pm2Cmd.replace(/"/g, '\\"');
-        const sshCmd = `ssh -p 22 -o ConnectTimeout=3 -o BatchMode=yes -o StrictHostKeyChecking=accept-new ${sshUser}@${SECONDARY_HOST} "${remoteEnv} ${escaped}"`;
-        return exec(sshCmd, { timeout: 10000, ...options }, callback);
+        const sshCmd = `ssh -p 22 -o ConnectTimeout=4 -o BatchMode=yes -o StrictHostKeyChecking=accept-new ${sshUser}@${SECONDARY_HOST} "${remoteEnv} ${escaped}"`;
+        return exec(sshCmd, { timeout: 15000, ...options }, callback);
     }
     return exec(pm2Cmd, options, callback);
 }
@@ -341,21 +342,34 @@ router.get('/pm2/logs', (req, res) => {
     const lines = Math.min(Math.max(parseInt(req.query.lines, 10) || 50, 10), 200);
 
     const target = (proc && validNameRegex.test(proc)) ? proc : '';
-    const cmd = target
-        ? (SECONDARY_PM2_PROCS.has(target)
-            ? `pm2 logs ${target} --lines ${lines} --raw --nostream 2>&1 || tail -n ${lines} ~/.pm2/logs/${target}-*.log 2>/dev/null`
-            : `pm2 logs ${target} --lines ${lines} --raw --nostream`)
-        : `pm2 logs --lines ${lines} --raw --nostream`;
+    let cmd = '';
+    if (target === 'secondary-all') {
+        cmd = `echo "=== [보조 서버 PM2 상태] ===" && pm2 list --no-color 2>/dev/null || true; echo ""; echo "=== [family-wiki 최근 로그] ===" && (pm2 logs family-wiki --lines ${Math.min(lines, 60)} --raw --nostream 2>&1 || tail -n ${Math.min(lines, 60)} $(ls -t ~/.pm2/logs/family-wiki-*.log 2>/dev/null | head -n 2) 2>/dev/null || echo "로그 없음"); echo ""; echo "=== [ssd-https-agent 최근 로그] ===" && (pm2 logs ssd-https-agent --lines ${Math.min(lines, 60)} --raw --nostream 2>&1 || tail -n ${Math.min(lines, 60)} $(ls -t ~/.pm2/logs/ssd-https-agent-*.log 2>/dev/null | head -n 2) 2>/dev/null || echo "로그 없음")`;
+    } else if (target === 'secondary-system') {
+        cmd = [
+            'echo "=== [업타임 & 부하] ===" && uptime',
+            'echo "" && echo "=== [메모리 & 디스크] ===" && free -h && echo "" && df -h / /media/external_ssd 2>/dev/null',
+            'echo "" && echo "=== [네트워크 인터페이스 (enp4s0)] ===" && ip -s link show enp4s0 2>/dev/null || ip -br a',
+            'echo "" && echo "=== [상호 감시 워치독 상태] ===" && (cat ~/scripts/.watchdog_state.json 2>/dev/null && echo "" || echo "워치독 상태 파일 없음")',
+            'echo "" && echo "=== [최근 PM2 프로세스] ===" && (pm2 list --no-color 2>/dev/null || echo "PM2 조회 불가")'
+        ].join(' ; ');
+    } else if (target && SECONDARY_PM2_PROCS.has(target)) {
+        cmd = `pm2 logs ${target} --lines ${lines} --raw --nostream 2>&1 || tail -n ${lines} $(ls -t ~/.pm2/logs/${target}-*.log 2>/dev/null | head -n 2) 2>/dev/null`;
+    } else if (target) {
+        cmd = `pm2 logs ${target} --lines ${lines} --raw --nostream`;
+    } else {
+        cmd = `pm2 logs --lines ${lines} --raw --nostream`;
+    }
 
-    runPm2TargetCommand(target, cmd, { timeout: 10000 }, (err, stdout, stderr) => {
+    runPm2TargetCommand(target, cmd, { timeout: 15000 }, (err, stdout, stderr) => {
         if (err && !stdout && !stderr) {
-            if (target && SECONDARY_PM2_PROCS.has(target)) {
+            if (target && SECONDARY_LOG_TARGETS.has(target)) {
                 return res.json({
                     success: true,
                     logs: `⚠️ 보조 서버(${SECONDARY_HOST})가 현재 대기 상태이거나 SSH 연결이 지연되어 [${target}] 실시간 로그를 불러오지 못했습니다.\n(보조 서버 전원 및 네트워크 연결 상태를 확인해 주세요.)`
                 });
             }
-            return res.json({ success: false, logs: '로그를 불러오는 중 오류가 발생했거나 PM2가 준비되지 않았습니다. (' + err.message + ')' });
+            return res.json({ success: false, logs: '로그를 불러오는 중 오류가 발생했거나 PM2가 준비되지 않았습니다.' });
         }
         const outText = (stdout || '').trim();
         const errText = (stderr || '').trim();
@@ -367,7 +381,9 @@ router.get('/pm2/logs', (req, res) => {
         }
         res.json({
             success: true,
-            logs: cleanPm2Logs(combined, target)
+            logs: target === 'secondary-system'
+                ? (stripAnsi(combined).trim() || '보조 서버 시스템 정보를 불러오지 못했습니다.')
+                : cleanPm2Logs(combined, target)
         });
     });
 });
@@ -377,7 +393,12 @@ router.post('/pm2/flush', (req, res) => {
     const { processName } = req.body;
     const validNameRegex = /^[a-zA-Z0-9_\-]+$/;
     const target = (processName && validNameRegex.test(processName)) ? processName : '';
-    const cmd = target ? `pm2 flush ${target}` : `pm2 flush`;
+    if (target === 'secondary-system') {
+        return res.status(400).json({ success: false, message: '시스템 상태 진단 뷰는 로그 비우기 대상이 아닙니다.' });
+    }
+    const cmd = target === 'secondary-all'
+        ? 'pm2 flush'
+        : (target ? `pm2 flush ${target}` : 'pm2 flush');
 
     runPm2TargetCommand(target, cmd, (err) => {
         if (err) return res.status(500).json({ success: false, message: '로그 비우기 실패: ' + err.message });

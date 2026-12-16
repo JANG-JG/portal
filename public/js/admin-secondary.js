@@ -250,6 +250,10 @@ function switchServerTab(serverType) {
     if (panePrimary) panePrimary.classList.toggle('active', isPrimary);
     if (paneSecondary) paneSecondary.classList.toggle('active', !isPrimary);
 
+    if (!isPrimary && !secLiveLogsLoaded) {
+        fetchSecondaryLogs();
+    }
+
     try {
         localStorage.setItem('admin_selected_server_tab', serverType);
     } catch (e) {}
@@ -320,11 +324,76 @@ async function triggerSecondaryBackupNow() {
     }
 }
 
-// 5. 🌟 보조 서버 콘솔 로그 필터링
+// 5. 🌟 보조 서버 콘솔 로그 조회 및 필터링
 let rawSecLogs = '';
+let rawSecBackupLogs = '';
+let secLiveLogsLoaded = false;
+
+const SEC_LOG_META = {
+    'secondary-all': { title: 'ssh 192.168.50.75 - pm2 logs (전체)', badge: 'secondary-all' },
+    'family-wiki': { title: 'ssh 192.168.50.75 - pm2 logs family-wiki', badge: 'family-wiki' },
+    'ssd-https-agent': { title: 'ssh 192.168.50.75 - pm2 logs ssd-https-agent', badge: 'ssd-https-agent' },
+    'secondary-system': { title: 'ssh 192.168.50.75 - system & network', badge: 'system-diag' },
+    'backup': { title: 'backup-to-secondary.sh', badge: 'backup.log' }
+};
+
 function updateSecLogsDisplay(logs) {
-    if (logs !== undefined) rawSecLogs = logs;
-    filterSecConsoleLogs();
+    if (logs !== undefined) rawSecBackupLogs = logs;
+    const selectEl = document.getElementById('secLogSourceSelect');
+    const source = selectEl ? selectEl.value : 'backup';
+    if (source === 'backup') {
+        rawSecLogs = rawSecBackupLogs;
+        filterSecConsoleLogs();
+    } else if (!secLiveLogsLoaded) {
+        fetchSecondaryLogs();
+    }
+}
+
+async function fetchSecondaryLogs() {
+    const selectEl = document.getElementById('secLogSourceSelect');
+    const consoleEl = document.getElementById('secLogConsole');
+    const titleEl = document.getElementById('secLogTerminalTitle');
+    const badgeEl = document.getElementById('secLogTerminalBadge');
+    const source = selectEl ? selectEl.value : 'backup';
+    const meta = SEC_LOG_META[source] || SEC_LOG_META.backup;
+
+    if (titleEl) titleEl.textContent = meta.title;
+    if (badgeEl) badgeEl.textContent = meta.badge;
+
+    if (source === 'backup') {
+        rawSecLogs = rawSecBackupLogs;
+        filterSecConsoleLogs();
+        return;
+    }
+
+    if (!consoleEl) return;
+    secLiveLogsLoaded = true;
+    consoleEl.textContent = `⏳ 보조 서버 [${meta.badge}] 로그를 불러오는 중입니다...`;
+
+    try {
+        const res = await fetch(`/api/admin/pm2/logs?process=${encodeURIComponent(source)}&lines=80`);
+        const data = await res.json();
+        if (data.success) {
+            rawSecLogs = (typeof stripAnsi === 'function' ? stripAnsi(data.logs) : data.logs) || '현재 기록된 보조 서버 로그가 없습니다.';
+            filterSecConsoleLogs();
+        } else {
+            rawSecLogs = '';
+            consoleEl.textContent = '보조 서버 로그 로딩 실패: ' + (data.logs || '오류 발생');
+        }
+    } catch (err) {
+        rawSecLogs = '';
+        consoleEl.textContent = '보조 서버 로그 통신 오류: ' + err.message;
+    }
+}
+
+function refreshSecLogs() {
+    const selectEl = document.getElementById('secLogSourceSelect');
+    const source = selectEl ? selectEl.value : 'backup';
+    if (source === 'backup') {
+        if (typeof loadOverviewData === 'function') loadOverviewData(true);
+    } else {
+        fetchSecondaryLogs();
+    }
 }
 
 function filterSecConsoleLogs() {
@@ -351,4 +420,6 @@ window.switchServerTab = switchServerTab;
 window.pingSecondaryServer = pingSecondaryServer;
 window.triggerSecondaryBackupNow = triggerSecondaryBackupNow;
 window.updateSecLogsDisplay = updateSecLogsDisplay;
+window.fetchSecondaryLogs = fetchSecondaryLogs;
+window.refreshSecLogs = refreshSecLogs;
 window.filterSecConsoleLogs = filterSecConsoleLogs;

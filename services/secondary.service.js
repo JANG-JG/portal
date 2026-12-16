@@ -107,7 +107,7 @@ async function performSecondaryServerCheck() {
     return new Promise((resolve) => {
         const startTime = Date.now();
         let settled = false;
-        const socket = net.createConnection({ host: SECONDARY_HOST, port: 22, timeout: 1000 }, () => {
+        const socket = net.createConnection({ host: SECONDARY_HOST, port: 22, timeout: 2000 }, () => {
             if (settled) return;
             settled = true;
             const latency = Date.now() - startTime;
@@ -125,9 +125,9 @@ async function performSecondaryServerCheck() {
             ].join(' && ');
 
             const sshUser = process.env.SECONDARY_USER || os.userInfo().username;
-            const sshCmd = `ssh -p 22 -o ConnectTimeout=2 -o BatchMode=yes -o StrictHostKeyChecking=accept-new ${sshUser}@${SECONDARY_HOST} "${remoteScript}"`;
+            const sshCmd = `ssh -p 22 -o ConnectTimeout=3 -o BatchMode=yes -o StrictHostKeyChecking=accept-new ${sshUser}@${SECONDARY_HOST} "${remoteScript}"`;
 
-            exec(sshCmd, { timeout: 4000 }, (sshErr, stdout) => {
+            exec(sshCmd, { timeout: 8000 }, (sshErr, stdout) => {
                 isUpdatingSecondary = false;
                 if (sshErr) {
                     console.warn('[Secondary SSH Warning]:', sshErr.message);

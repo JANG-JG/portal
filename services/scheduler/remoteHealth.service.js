@@ -57,10 +57,10 @@ function emitSystemAlert(sendBroadcastPush, { category, title, body, tgText, gui
     }
 }
 
-function handleThresholdCheck(key, isHealthy, currentTargetDateTime, sendBroadcastPush, alertPayload, recoverPayload) {
+function handleThresholdCheck(key, isHealthy, currentTargetDateTime, sendBroadcastPush, alertPayload, recoverPayload, threshold = 2) {
     if (!isHealthy) {
         failStreaks[key] = (failStreaks[key] || 0) + 1;
-        if (failStreaks[key] >= 2 && !alertActive[key]) {
+        if (failStreaks[key] >= threshold && !alertActive[key]) {
             alertActive[key] = true;
             emitSystemAlert(sendBroadcastPush, {
                 ...alertPayload,
@@ -120,8 +120,8 @@ function checkSecondaryServerHealth(kstDateStr, currentTargetDateTime, sendBroad
         'echo "___SSD___" && ((mountpoint -q /media/external_ssd 2>/dev/null || df -k /media/external_ssd >/dev/null 2>&1) && echo "MOUNTED" || echo "UNMOUNTED")'
     ].join(' && ');
 
-    const sshCmd = `ssh -p 22 -o ConnectTimeout=4 -o BatchMode=yes -o StrictHostKeyChecking=accept-new ${sshUser}@${SECONDARY_HOST} '${remoteScript}'`;
-    exec(sshCmd, { timeout: 9000 }, (err, stdout) => {
+    const sshCmd = `ssh -p 22 -o ConnectTimeout=5 -o BatchMode=yes -o StrictHostKeyChecking=accept-new ${sshUser}@${SECONDARY_HOST} '${remoteScript}'`;
+    exec(sshCmd, { timeout: 15000 }, (err, stdout) => {
         if (err || !stdout) {
             handleThresholdCheck(
                 'sec:ssh',
@@ -133,10 +133,11 @@ function checkSecondaryServerHealth(kstDateStr, currentTargetDateTime, sendBroad
                     title: '🚨 보조 서버 연결 끊김',
                     body: `보조 서버(${SECONDARY_HOST}) SSH 응답이 없습니다. 위키/사진 외장 SSD 확인이 필요합니다.`,
                     tag: 'jg-sec-host',
-                    tgText: `🚨 *[보조 서버(${SECONDARY_HOST}) 오프라인 경보]*\n\n• *대상*: 보조 서버 (\`${SECONDARY_HOST}\`)\n• *원인*: SSH 연결 실패 또는 전원 꺼짐\n• *영향*: \`family-wiki\`, \`ssd-https-agent\`, 외장 SSD 접근 불가`,
-                    guide: 'HP 노트북 전원·Wi-Fi 연결 및 절전 모드 진입 여부를 확인하세요.'
+                    tgText: `🚨 *[보조 서버(${SECONDARY_HOST}) 오프라인 경보]*\n\n• *대상*: 보조 서버 (\`${SECONDARY_HOST}\`)\n• *원인*: SSH 연결 실패 또는 응답 지연(타임아웃)\n• *영향*: \`family-wiki\`, \`ssd-https-agent\`, 외장 SSD 접근 불가`,
+                    guide: 'HP 노트북 전원·네트워크 연결 및 PM2 과부하 여부를 확인하세요.'
                 },
-                { title: '', body: '', tag: 'jg-sec-host', tgText: '' }
+                { title: '', body: '', tag: 'jg-sec-host', tgText: '' },
+                3
             );
             return;
         }
