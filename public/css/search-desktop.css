@@ -266,7 +266,7 @@
         padding: 0 0 3.5rem;
     }
 
-    /* 상단 헤더: 가로 100% 풀폭 배경 + 하단 구분선 */
+    /* 상단 헤더: 가로 100% 풀폭 배경 + 하단 구분선 (화면 높이가 충분할 때만 상단 고정) */
     .jg-search-hero {
         position: sticky;
         top: 52px;
@@ -276,6 +276,12 @@
         border-bottom: 1px solid var(--jgs-border);
         padding: 0;
         margin-bottom: 0;
+    }
+
+    @media (max-height: 820px) {
+        .jg-search-hero {
+            position: static;
+        }
     }
 
     .jg-search-hero-inner {

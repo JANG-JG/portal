@@ -1,16 +1,16 @@
 /**
  * 데스크톱(>=1024px) 우측 보조 패널 하단 그룹(#jgAsideStickyGroup: 실시간 이슈 + 연관검색어)
- * 양방향 스마트 스티키 컨트롤러.
- * - 뷰포트보다 짧으면 헤더 아래에 상단 고정
- * - 뷰포트보다 길면 내부 스크롤바 없이 페이지와 함께 내려가다 하단 끝에서 고정, 위로 올리면 다시 상단 고정
+ * 스마트 스티키 컨트롤러.
+ * - 뷰포트 세로 공간이 충분하면 헤더 아래 상단 고정
+ * - 세로 공간이 부족하면 일반 스크롤로 내려오다 연관검색어 하단 끝부분이 뷰포트 바닥에 닿을 때 고정
  */
 (function initSearchAsideSmartSticky() {
     'use strict';
 
     const DESKTOP_MQ = '(min-width: 1024px)';
+    const NAV_HEIGHT = 52;
     const HEADER_GAP = 16;
     const BOTTOM_GAP = 20;
-    const FALLBACK_TOP = 164;
 
     function setup() {
         const stickyGroup = document.getElementById('jgAsideStickyGroup');
@@ -19,77 +19,65 @@
         const hero = document.querySelector('.jg-search-hero');
         const mql = window.matchMedia(DESKTOP_MQ);
 
-        let lastScrollY = window.scrollY || 0;
-        let currentTop = FALLBACK_TOP;
+        let lastAppliedTop = null;
         let rafId = 0;
 
         const getTopBoundary = () => {
-            if (!hero) return FALLBACK_TOP;
-            const rect = hero.getBoundingClientRect();
-            const bottom = Math.ceil(rect.bottom);
-            return bottom > 40 ? bottom + HEADER_GAP : FALLBACK_TOP;
+            if (hero) {
+                const style = window.getComputedStyle(hero);
+                if (style.position === 'sticky') {
+                    const stickyTop = parseFloat(style.top);
+                    const baseTop = Number.isFinite(stickyTop) ? stickyTop : NAV_HEIGHT;
+                    const heroH = hero.offsetHeight || 0;
+                    if (heroH > 0) return Math.ceil(baseTop + heroH + HEADER_GAP);
+                }
+            }
+            return NAV_HEIGHT + HEADER_GAP;
         };
 
-        const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
-
-        const update = (isScroll) => {
+        const update = () => {
             rafId = 0;
             if (!mql.matches) {
-                if (stickyGroup.style.top) stickyGroup.style.top = '';
-                lastScrollY = window.scrollY || 0;
+                if (lastAppliedTop !== null || stickyGroup.style.top) {
+                    stickyGroup.style.top = '';
+                    lastAppliedTop = null;
+                }
                 return;
             }
 
             const topBoundary = getTopBoundary();
             const viewportH = window.innerHeight || document.documentElement.clientHeight || 800;
             const groupH = stickyGroup.offsetHeight;
-
-            if (!groupH) {
-                currentTop = topBoundary;
-                stickyGroup.style.top = `${topBoundary}px`;
-                lastScrollY = window.scrollY || 0;
-                return;
-            }
-
-            const maxTop = topBoundary;
             const availableH = viewportH - topBoundary - BOTTOM_GAP;
-            const scrollY = window.scrollY || 0;
-            const delta = isScroll ? (scrollY - lastScrollY) : 0;
-            lastScrollY = scrollY;
 
-            if (groupH <= availableH) {
-                currentTop = maxTop;
-            } else {
-                const minTop = viewportH - groupH - BOTTOM_GAP;
-                if (scrollY <= 0) {
-                    currentTop = maxTop;
-                } else {
-                    currentTop = clamp(currentTop - delta, minTop, maxTop);
-                }
+            const targetTop = (groupH > 0 && groupH > availableH)
+                ? Math.round(viewportH - groupH - BOTTOM_GAP)
+                : Math.round(topBoundary);
+
+            if (targetTop !== lastAppliedTop) {
+                stickyGroup.style.top = `${targetTop}px`;
+                lastAppliedTop = targetTop;
             }
-
-            stickyGroup.style.top = `${Math.round(currentTop)}px`;
         };
 
-        const scheduleUpdate = (isScroll) => {
+        const scheduleUpdate = () => {
             if (rafId) return;
-            rafId = window.requestAnimationFrame(() => update(isScroll));
+            rafId = window.requestAnimationFrame(update);
         };
 
-        window.addEventListener('scroll', () => scheduleUpdate(true), { passive: true });
-        window.addEventListener('resize', () => scheduleUpdate(false), { passive: true });
+        window.addEventListener('resize', scheduleUpdate, { passive: true });
 
         if (typeof mql.addEventListener === 'function') {
-            mql.addEventListener('change', () => scheduleUpdate(false));
+            mql.addEventListener('change', scheduleUpdate);
         }
 
         if (typeof ResizeObserver === 'function') {
-            const ro = new ResizeObserver(() => scheduleUpdate(false));
+            const ro = new ResizeObserver(scheduleUpdate);
             ro.observe(stickyGroup);
             if (hero) ro.observe(hero);
         }
 
-        update(false);
+        update();
     }
 
     if (document.readyState === 'loading') {
