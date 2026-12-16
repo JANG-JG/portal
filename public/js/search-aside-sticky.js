@@ -35,6 +35,18 @@
             return NAV_HEIGHT + HEADER_GAP;
         };
 
+        const getBottomGap = () => {
+            const ticker = document.getElementById('jg-global-ticker-bar');
+            if (ticker) {
+                const style = window.getComputedStyle(ticker);
+                if (style.display !== 'none' && style.visibility !== 'hidden') {
+                    const rect = ticker.getBoundingClientRect();
+                    if (rect.height > 0) return Math.ceil(rect.height) + BOTTOM_GAP;
+                }
+            }
+            return BOTTOM_GAP;
+        };
+
         const update = () => {
             rafId = 0;
             if (!mql.matches) {
@@ -46,12 +58,13 @@
             }
 
             const topBoundary = getTopBoundary();
+            const bottomGap = getBottomGap();
             const viewportH = window.innerHeight || document.documentElement.clientHeight || 800;
             const groupH = stickyGroup.offsetHeight;
-            const availableH = viewportH - topBoundary - BOTTOM_GAP;
+            const availableH = viewportH - topBoundary - bottomGap;
 
             const targetTop = (groupH > 0 && groupH > availableH)
-                ? Math.round(viewportH - groupH - BOTTOM_GAP)
+                ? Math.round(viewportH - groupH - bottomGap)
                 : Math.round(topBoundary);
 
             if (targetTop !== lastAppliedTop) {
@@ -66,15 +79,32 @@
         };
 
         window.addEventListener('resize', scheduleUpdate, { passive: true });
+        window.addEventListener('load', scheduleUpdate, { passive: true });
 
         if (typeof mql.addEventListener === 'function') {
             mql.addEventListener('change', scheduleUpdate);
         }
 
+        let ro = null;
         if (typeof ResizeObserver === 'function') {
-            const ro = new ResizeObserver(scheduleUpdate);
+            ro = new ResizeObserver(scheduleUpdate);
             ro.observe(stickyGroup);
             if (hero) ro.observe(hero);
+        }
+
+        const observeTickerIfPresent = () => {
+            const ticker = document.getElementById('jg-global-ticker-bar');
+            if (!ticker) return false;
+            if (ro) ro.observe(ticker);
+            scheduleUpdate();
+            return true;
+        };
+
+        if (!observeTickerIfPresent() && typeof MutationObserver === 'function' && document.body) {
+            const mo = new MutationObserver(() => {
+                if (observeTickerIfPresent()) mo.disconnect();
+            });
+            mo.observe(document.body, { childList: true });
         }
 
         update();

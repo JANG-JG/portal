@@ -263,7 +263,7 @@
 
     .jg-search-shell {
         max-width: 100%;
-        padding: 0 0 3.5rem;
+        padding: 0 0 5.5rem;
     }
 
     /* 상단 헤더: 가로 100% 풀폭 배경 + 하단 구분선 (화면 높이가 충분할 때만 상단 고정) */
@@ -276,12 +276,6 @@
         border-bottom: 1px solid var(--jgs-border);
         padding: 0;
         margin-bottom: 0;
-    }
-
-    @media (max-height: 820px) {
-        .jg-search-hero {
-            position: static;
-        }
     }
 
     .jg-search-hero-inner {
@@ -806,5 +800,12 @@
 @media (prefers-reduced-motion: reduce) {
     .jg-ai-summary-drawer .jg-ai-summary-card {
         animation: none;
+    }
+}
+
+/* 일반 1080p 이하 데스크톱(세로 <= 980px): 상단 검색 헤더 고정 해제로 세로 공간 확보 */
+@media (min-width: 1024px) and (max-height: 980px) {
+    .jg-search-hero {
+        position: static;
     }
 }
