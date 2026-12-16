@@ -24,7 +24,7 @@ html, body {
     background: var(--jgs-bg);
     color: var(--jgs-text);
     font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-    overflow-x: hidden;
+    overflow-x: clip;
 }
 
 .jg-sr-only {
