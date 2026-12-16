@@ -218,6 +218,8 @@
         if (!opts.keepAiSummary) {
             el('jgAiSummaryMount').style.display = 'none';
             el('jgAiSummaryMount').replaceChildren();
+            const aiBtnEl = el('jgAiSummaryBtn');
+            if (aiBtnEl) aiBtnEl.setAttribute('aria-expanded', 'false');
         }
         if (window.JGSearchTrendingOverview) {
             if (opts.fromTrending && state.tab === 'all' && state.page === 1) {
@@ -479,12 +481,22 @@
         const aiBtn = el('jgAiSummaryBtn');
         if (aiBtn) {
             aiBtn.addEventListener('click', () => {
+                const mount = el('jgAiSummaryMount');
+                if (mount && mount.childElementCount > 0) {
+                    const isHidden = mount.style.display === 'none';
+                    mount.style.display = isHidden ? 'block' : 'none';
+                    aiBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+                    return;
+                }
                 if (window.JGSearchCardHelpers && window.JGSearchCardHelpers.streamAiSummary) {
+                    aiBtn.setAttribute('aria-expanded', 'true');
                     window.JGSearchCardHelpers.streamAiSummary({
-                        mount: el('jgAiSummaryMount'),
+                        mount,
                         aiBtn,
                         query: state.query,
-                        tab: state.tab
+                        tab: state.tab,
+                        closable: true,
+                        onClose: () => aiBtn.setAttribute('aria-expanded', 'false')
                     });
                 }
             });

@@ -166,9 +166,10 @@
                         <button type="button" class="jg-sort-btn active" data-sort="relevance" aria-pressed="true">정확도순</button>
                         <button type="button" class="jg-sort-btn" data-sort="date" aria-pressed="false">최신순</button>
                     </div>
-                    <button type="button" id="jgAiSummaryBtn" class="jg-ai-summary-btn">✨ AI 한눈에 요약</button>
+                    <button type="button" id="jgAiSummaryBtn" class="jg-ai-summary-btn" aria-expanded="false" aria-controls="jgAiSummaryMount">✨ AI 한눈에 요약</button>
                 </div>
             </div>
+            <div id="jgAiSummaryMount" class="jg-ai-summary-drawer" style="display:none;"></div>
             <div class="jg-results-layout">
                 <div class="jg-results-main">
                     <div id="jgTrendingOverviewMount" style="display:none;"></div>
@@ -185,11 +186,12 @@
                     </div>
                 </div>
                 <aside class="jg-results-aside" aria-label="요약 및 보조 정보">
-                    <div id="jgAiSummaryMount" style="display:none;"></div>
                     <div id="jgSmartWidgetMount"></div>
                     <div id="jgKnowledgeCardMount"></div>
-                    <div id="jgResultsTrendingMount" class="jg-results-trending-mount" aria-label="실시간 이슈 랭킹"></div>
-                    <div id="jgRelatedBottomMount" class="jg-related-bottom-mount" style="display:none;" aria-label="함께 찾아보는 연관 검색어"></div>
+                    <div id="jgAsideStickyGroup" class="jg-aside-sticky-group">
+                        <div id="jgResultsTrendingMount" class="jg-results-trending-mount" aria-label="실시간 이슈 랭킹"></div>
+                        <div id="jgRelatedBottomMount" class="jg-related-bottom-mount" style="display:none;" aria-label="함께 찾아보는 연관 검색어"></div>
+                    </div>
                 </aside>
             </div>
         </section>
@@ -208,6 +210,7 @@
     <script src="/js/search-related.js"></script>
     <script src="/js/portal-trending.js"></script>
     <script src="/js/search-trending-overview.js"></script>
+    <script src="/js/search-aside-sticky.js"></script>
     <script src="/js/search-page.js"></script>
     <script src="/js/search-tabs-overflow.js"></script>
     <script src="/api/jg-ui" defer></script>

@@ -608,30 +608,45 @@
         return n > 999999 ? `약 ${(n / 10000).toFixed(0)}만+건` : `약 ${n.toLocaleString()}건`;
     }
 
-    async function streamAiSummary({ mount, aiBtn, query, tab, precision = false }) {
+    async function streamAiSummary({ mount, aiBtn, query, tab, precision = false, closable = false, onClose = null }) {
         if (!mount || !aiBtn || !query || aiBtn.disabled) return;
         const isPrecision = Boolean(precision);
         mount.replaceChildren();
         const card = makeEl('div', 'jg-ai-summary-card');
         const head = makeEl('div', 'jg-ai-summary-head');
         const badge = makeEl('span', 'jg-smart-badge', isPrecision ? '🔒 AI 정밀 요약 · 준비 중' : '✨ AI 한눈에 요약');
+        const actions = makeEl('div', 'jg-ai-summary-actions');
         const upgradeBtn = makeEl('button', 'jg-ai-precision-btn', '정밀 재요약 (Gemma 4B)');
         upgradeBtn.type = 'button';
         upgradeBtn.style.display = 'none';
         upgradeBtn.title = '상위 로컬 모델(Gemma 4B)로 더 자세히 다시 요약합니다 (약 30~60초 소요)';
         upgradeBtn.addEventListener('click', () => {
             if (aiBtn.disabled) return;
-            streamAiSummary({ mount, aiBtn, query, tab, precision: true });
+            streamAiSummary({ mount, aiBtn, query, tab, precision: true, closable, onClose });
         });
-        head.append(badge, upgradeBtn);
+        actions.appendChild(upgradeBtn);
+
+        if (closable) {
+            const closeBtn = makeEl('button', 'jg-ai-close-btn', '접기 ✕');
+            closeBtn.type = 'button';
+            closeBtn.setAttribute('aria-label', 'AI 요약 접기');
+            closeBtn.addEventListener('click', () => {
+                mount.style.display = 'none';
+                if (typeof onClose === 'function') onClose();
+            });
+            actions.appendChild(closeBtn);
+        }
+        head.append(badge, actions);
 
         const loadingMsg = isPrecision
             ? '정밀 모델(Gemma 4B)로 더 자세히 요약하고 있어요... (약 30~60초 소요)'
             : '요약을 생성하고 있어요...';
+        const scrollWrap = makeEl('div', 'jg-ai-summary-scroll');
         const body = makeEl('div', 'jg-ai-summary-body', loadingMsg);
         const note = makeEl('div', 'jg-muted-text');
         note.style.cssText = 'display:none;margin-top:8px;font-size:0.78rem;';
-        card.append(head, body, note);
+        scrollWrap.append(body, note);
+        card.append(head, scrollWrap);
         mount.appendChild(card);
         mount.style.display = 'block';
         aiBtn.disabled = true;
@@ -673,7 +688,7 @@
                 thinkBodyEl = document.createElement('div');
                 thinkBodyEl.className = 'jg-ai-thinking-body';
                 thinkDetails.append(thinkSummaryEl, thinkBodyEl);
-                card.insertBefore(thinkDetails, body);
+                scrollWrap.insertBefore(thinkDetails, body);
                 if (!thinkStartedAt) thinkStartedAt = Date.now();
             }
             if (live) {
