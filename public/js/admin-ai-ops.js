@@ -33,7 +33,8 @@
         'summarize:error': '오류 요약',
         'summarize:briefing': '브리핑 요약',
         'summarize:weekly': '주간 요약',
-        'summarize:diff': '배포 diff 점검'
+        'summarize:diff': '배포 diff 점검',
+        'summarize:commit': '자동 커밋 메시지'
     };
 
     const STATUS_META = {
