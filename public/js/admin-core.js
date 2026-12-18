@@ -17,6 +17,10 @@ function toggleAdminSidebar(show) {
     const isOpen = sidebar.classList.contains('active');
     const shouldOpen = (typeof show === 'boolean') ? show : !isOpen;
     if (shouldOpen) {
+        const groupKey = (currentAdminTab || 'tab-overview').replace('tab-', '');
+        document.querySelectorAll('.admin-sidebar-group').forEach(grp => {
+            grp.classList.toggle('expanded', grp.id === `sidebar-group-${groupKey}`);
+        });
         sidebar.classList.add('active');
         overlay.classList.add('active');
     } else {
@@ -302,8 +306,9 @@ function switchAdminTab(tabId, btn, targetSubId = null, shouldScroll = true) {
                     if (labelEl) crumbEl.textContent = labelEl.textContent.trim();
                 }
             }
-        } else if (parentBtn) {
-            parentBtn.classList.remove('active');
+        } else {
+            grp.classList.remove('expanded');
+            if (parentBtn) parentBtn.classList.remove('active');
         }
     });
 
