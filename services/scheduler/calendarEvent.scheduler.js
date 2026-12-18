@@ -7,7 +7,7 @@ function parseOffsetMinutes(timing) {
     if (timing === '10m') return 10;
     if (timing === '15m') return 15;
     if (timing === '30m') return 30;
-    if (timing === '1h') return 60;
+    if (timing === '1h' || timing === '1hour_before') return 60;
     if (timing === '2h') return 120;
     if (timing === '3h') return 180;
     if (timing === '1d') return 1440;
@@ -32,7 +32,7 @@ function getTimingLabel(timing) {
     if (timing === '10m') return '10분 전';
     if (timing === '15m') return '15분 전';
     if (timing === '30m') return '30분 전';
-    if (timing === '1h') return '1시간 전';
+    if (timing === '1h' || timing === '1hour_before') return '1시간 전';
     if (timing === '2h') return '2시간 전';
     if (timing === '3h') return '3시간 전';
     if (timing === '1d') return '1일 전';
@@ -45,6 +45,10 @@ function getTimingLabel(timing) {
         if (unit === 'm') return `${val}분 전`;
         if (unit === 'h') return `${val}시간 전`;
         if (unit === 'd') return `${val}일 전`;
+    }
+    const atMatch = String(timing).match(/^at:\d{4}-(\d{2})-(\d{2})T(\d{2}:\d{2})$/);
+    if (atMatch) {
+        return `${Number(atMatch[1])}월 ${Number(atMatch[2])}일 ${atMatch[3]}`;
     }
     return timing;
 }
@@ -59,7 +63,12 @@ function checkAndDispatchCalendarEvents(db, userId, kstDateStr, kstTimeStr, curr
           AND is_completed = 0
           AND notify_timing != 'none'
           AND event_date >= date(?, '-1 day')
-          AND event_date <= date(?, '+7 day')
+          AND (
+              event_date <= date(?, '+7 day')
+              OR notify_timing LIKE 'at:%'
+              OR notify_timing LIKE 'custom_d:%'
+              OR notify_timing LIKE 'allday:%'
+          )
     `;
 
     db.all(query, [userId, kstDateStr, kstDateStr], (err, rows) => {
@@ -86,7 +95,22 @@ function checkAndDispatchCalendarEvents(db, userId, kstDateStr, kstTimeStr, curr
                 return `${memoText}${pointLabel} - ${timeLabel}`;
             }
 
-            // 1. 종일 일정 처리 (당일/1일 전/2일 전 및 사용자 지정 시각)
+            // 0. 절대 시각 지정 알림 (at:YYYY-MM-DDTHH:mm)
+            if (timing.startsWith('at:')) {
+                const atMatch = timing.match(/^at:(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/);
+                if (atMatch && atMatch[1] === kstDateStr && atMatch[2] === kstTimeStr && sentCount === 0) {
+                    const timeDesc = isAllDay ? `종일 (${atMatch[2]})` : ev.event_time;
+                    dispatchCalPush(db, ev, userId, ev.title, buildCalPushBody('지정 알림', timeDesc), 1);
+                    return;
+                }
+                if (sentCount === 0 || maxRepeat < 2) return;
+                if (isAllDay && ev.event_date === kstDateStr && kstTimeStr === '09:00' && sentCount === 1) {
+                    dispatchCalPush(db, ev, userId, ev.title, buildCalPushBody('오늘', '종일 (09:00)'), 2);
+                    return;
+                }
+            }
+
+            // 1. 종일 일정 처리 (당일/1일 전/2일 전/N일 전 및 사용자 지정 시각)
             if (isAllDay) {
                 let targetDiffDays = 0;
                 let targetTime = '09:00';
@@ -99,6 +123,9 @@ function checkAndDispatchCalendarEvents(db, userId, kstDateStr, kstTimeStr, curr
                     targetTime = '09:00';
                 } else if (timing === '2d') {
                     targetDiffDays = 2;
+                    targetTime = '09:00';
+                } else if (timing.startsWith('custom_d:')) {
+                    targetDiffDays = parseInt(timing.split(':')[1], 10) || 0;
                     targetTime = '09:00';
                 } else if (timing.startsWith('allday:')) {
                     // 포맷: allday:{0|1|2}d:{HH:mm}

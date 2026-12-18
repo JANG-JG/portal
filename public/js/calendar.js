@@ -267,6 +267,7 @@
                         '15m': '15분전',
                         '30m': '30분전',
                         '1h': '1시간전',
+                        '1hour_before': '1시간전',
                         '2h': '2시간전',
                         '3h': '3시간전',
                         '1d': '1일전',
@@ -283,6 +284,9 @@
                             const dayPrefix = parts[1] === '0d' ? '당일' : `${parts[1].replace('d', '')}일전`;
                             const timeStr = parts.length >= 3 ? `${parts[2]}:${parts[3] || '00'}` : '09:00';
                             tText = `${dayPrefix} ${timeStr}`;
+                        } else if (String(ev.notifyTiming).startsWith('at:')) {
+                            const mAt = String(ev.notifyTiming).match(/^at:\d{4}-(\d{2})-(\d{2})T(\d{2}:\d{2})$/);
+                            tText = mAt ? `${Number(mAt[1])}/${Number(mAt[2])} ${mAt[3]}` : ev.notifyTiming;
                         } else {
                             tText = ev.notifyTiming;
                         }

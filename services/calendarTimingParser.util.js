@@ -1,95 +1,116 @@
 /**
  * 🔔 캘린더 알림 시점 자연어 파서 및 표시 유틸리티 (calendarTimingParser.util.js)
- * - [핵심 역할] 자연어 명령에서 알림 시점(정시/N분 전/N시간 전/종일 맞춤시각) 파싱 및 제목 정제
+ * - [핵심 역할] 자연어 명령에서 알림 시점(정시/N분 전/N시간 전/종일·절대 맞춤시각) 파싱 및 제목 정제
  * - [규칙 2] 100% 한국어 인터페이스 | [규칙 3] 500줄 이하 모듈화
  */
 
+const {
+    ALARM_NOUN,
+    ALARM_VERB,
+    POLITE_END,
+    TIME_EXPR,
+    EXPLICIT_DATE_EXPR,
+    REL_TODAY_EXPR,
+    REL_EVENT_EXPR,
+    REL_OFFSET_EXPR,
+    DATE_TIME_IN_CLAUSE,
+    toKstNow,
+    formatYmd,
+    extractTimeFromClause,
+    resolveDateInAlarmClause,
+    findAbsoluteAlarmClause,
+    validateAlarmTime
+} = require('./calendarAlarmResolver.util');
+
 /**
- * 🕒 자연어 프롬프트에서 알림 시점(notifyTiming) 추출
- * @param {string} prompt 사용자 발화 문장
- * @param {boolean} isAllDay 종일 일정 여부
- * @returns {string} timing 코드 ('exact', '5m', '10m', '15m', '30m', '1h', '2h', '3h', '1d', '2d', 'custom_m:N', 'custom_h:N', 'custom_d:N', 'allday:Nd:HH:mm', 'none')
+ * 🕒 자연어 프롬프트에서 알림 시점(notifyTiming)과 유효성 검사 결과를 통합 추출
  */
-function parseNotifyTimingFromPrompt(prompt, isAllDay = false) {
-    if (!prompt || typeof prompt !== 'string') return 'exact';
+function resolveNotifyTimingFromPrompt(prompt, opts = {}) {
+    if (!prompt || typeof prompt !== 'string') {
+        return { notifyTiming: 'exact', explicit: false, adjusted: false, warning: '', clause: '' };
+    }
+    const { eventDate = '', eventTime = '', isAllDay = false, nowKst = null } = opts;
+    const nowDt = toKstNow(nowKst);
+    const nowYmd = formatYmd(nowDt.getFullYear(), nowDt.getMonth() + 1, nowDt.getDate());
 
-    // 0. 알림 끄기 / 해제
-    if (/(?:알림\s*(?:없|끄|해제|끄기|안\s*울리게|없이))/i.test(prompt)) {
-        return 'none';
+    // 0. 알림/알람 끄기 / 해제
+    if (new RegExp(`${ALARM_NOUN}\\s*(?:은|을|이)?\\s*(?:없|끄|꺼|해제|안\\s*울리게|없이|빼고)`, 'i').test(prompt)) {
+        return { notifyTiming: 'none', explicit: true, adjusted: false, warning: '', clause: '' };
     }
 
-    // 1. 종일 일정 맞춤 시각 패턴: (당일|오늘|전날|하루 전|1일 전|이틀 전|2일 전) + (오전/오후/시각)
-    // 예: "당일 오전 8시 30분", "전날 저녁 8시", "하루 전 20:00"
-    const allDayTimeMatch = prompt.match(/(당일|오늘|전날|하루\s*전|1일\s*전|이틀\s*전|2일\s*전)\s*(?:(?:오전|오후|저녁|아침|새벽|밤)?\s*\d{1,2}\s*시(?:\s*\d{1,2}\s*분)?|[0-2]?\d:[0-5]\d)/);
-    if (isAllDay && allDayTimeMatch) {
-        let diffDays = 0;
-        const dayPart = allDayTimeMatch[1];
-        if (/전날|하루\s*전|1일\s*전/.test(dayPart)) diffDays = 1;
-        else if (/이틀\s*전|2일\s*전/.test(dayPart)) diffDays = 2;
-
-        const sub = allDayTimeMatch[0];
-        let hour = 9;
-        let minute = 0;
-        const colonMatch = sub.match(/([01]?\d|2[0-3]):([0-5]\d)/);
-        if (colonMatch) {
-            hour = parseInt(colonMatch[1], 10);
-            minute = parseInt(colonMatch[2], 10);
-        } else {
-            const hMatch = sub.match(/(오전|오후|저녁|아침|새벽|밤)?\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?/);
-            if (hMatch) {
-                const period = hMatch[1] || '';
-                hour = parseInt(hMatch[2], 10);
-                minute = hMatch[3] ? parseInt(hMatch[3], 10) : 0;
-                if ((period === '오후' || period === '저녁' || period === '밤') && hour < 12) hour += 12;
-                else if ((period === '오전' || period === '새벽' || period === '아침') && hour === 12) hour = 0;
-            }
-        }
-        const hh = String(hour).padStart(2, '0');
-        const mm = String(minute).padStart(2, '0');
-        return `allday:${diffDays}d:${hh}:${mm}`;
+    // 1. 정시 / 정각 알림
+    if (/(?:정시|정각)(?:에|으로)?\s*(?:알림|알람|알려|울려|보내|리마인드)?/i.test(prompt)) {
+        return { notifyTiming: 'exact', explicit: true, adjusted: false, warning: '', clause: '' };
     }
 
-    // 2. 분 단위 알림 (예: 5분 전, 10분 전, 15분 전, 30분 전, 반시간 전, 45분 전 등)
-    if (/반\s*시간\s*전/.test(prompt)) return '30m';
+    // 2. 상대 오프셋 우선 검사 (N분 전, 반시간 전, N시간 전)
+    if (/반\s*시간\s*전/.test(prompt)) {
+        return { ...validateAlarmTime('30m', { eventDate, eventTime, isAllDay, nowKst: nowDt }), explicit: true, clause: '' };
+    }
     const minMatch = prompt.match(/(\d+)\s*분\s*전/);
     if (minMatch) {
         const m = parseInt(minMatch[1], 10);
-        if (m === 5) return '5m';
-        if (m === 10) return '10m';
-        if (m === 15) return '15m';
-        if (m === 30) return '30m';
-        return `custom_m:${m}`;
+        const code = [5, 10, 15, 30].includes(m) ? `${m}m` : `custom_m:${m}`;
+        return { ...validateAlarmTime(code, { eventDate, eventTime, isAllDay, nowKst: nowDt }), explicit: true, clause: '' };
     }
-
-    // 3. 시간 단위 알림 (예: 1시간 전, 한시간 전, 2시간 전, 두시간 전, 3시간 전, 세시간 전 등)
-    if (/(?:한|1)\s*시간\s*전/.test(prompt)) return '1h';
-    if (/(?:두|2)\s*시간\s*전/.test(prompt)) return '2h';
-    if (/(?:세|3)\s*시간\s*전/.test(prompt)) return '3h';
+    if (/(?:한|1)\s*시간\s*전/.test(prompt)) {
+        return { ...validateAlarmTime('1h', { eventDate, eventTime, isAllDay, nowKst: nowDt }), explicit: true, clause: '' };
+    }
+    if (/(?:두|2)\s*시간\s*전/.test(prompt)) {
+        return { ...validateAlarmTime('2h', { eventDate, eventTime, isAllDay, nowKst: nowDt }), explicit: true, clause: '' };
+    }
+    if (/(?:세|3)\s*시간\s*전/.test(prompt)) {
+        return { ...validateAlarmTime('3h', { eventDate, eventTime, isAllDay, nowKst: nowDt }), explicit: true, clause: '' };
+    }
     const hrMatch = prompt.match(/(\d+)\s*시간\s*전/);
     if (hrMatch) {
         const h = parseInt(hrMatch[1], 10);
-        if (h === 1) return '1h';
-        if (h === 2) return '2h';
-        if (h === 3) return '3h';
-        return `custom_h:${h}`;
+        const code = [1, 2, 3].includes(h) ? `${h}h` : `custom_h:${h}`;
+        return { ...validateAlarmTime(code, { eventDate, eventTime, isAllDay, nowKst: nowDt }), explicit: true, clause: '' };
     }
 
-    // 4. 일 단위 알림 (예: 하루 전, 1일 전, 전날, 이틀 전, 2일 전, N일 전)
-    if (/(?:하루|1일|전날)\s*전?/.test(prompt) && /(?:알림|알려|울리|등록|잡아|설정)/.test(prompt)) {
-        return '1d';
+    // 3. 절대 시각 / 날짜+시각 알람 절 파싱
+    const absClause = findAbsoluteAlarmClause(prompt);
+    if (absClause) {
+        const parsedTime = extractTimeFromClause(absClause.expr);
+        const dateInfo = resolveDateInAlarmClause(absClause.expr, eventDate, nowYmd);
+        if (parsedTime || dateInfo.kind === 'explicit_date') {
+            const hh = String(parsedTime ? parsedTime.hour : 9).padStart(2, '0');
+            const mm = String(parsedTime ? parsedTime.minute : 0).padStart(2, '0');
+            let code;
+            if (isAllDay && (dateInfo.kind === 'rel_event' || dateInfo.kind === 'rel_today' || dateInfo.kind === 'time_only') &&
+                dateInfo.diffDaysFromEvent !== null && dateInfo.diffDaysFromEvent >= 0 && dateInfo.diffDaysFromEvent <= 2) {
+                code = `allday:${dateInfo.diffDaysFromEvent}d:${hh}:${mm}`;
+            } else {
+                code = `at:${dateInfo.dateStr}T${hh}:${mm}`;
+            }
+            return { ...validateAlarmTime(code, { eventDate, eventTime, isAllDay, nowKst: nowDt }), explicit: true, clause: absClause.full };
+        }
+    }
+
+    // 4. 일 단위 상대 알림 (하루 전, 전날, 이틀 전, N일 전)
+    if (new RegExp(`(?:하루|1일|전날)\\s*전?`).test(prompt) && new RegExp(`(?:${ALARM_NOUN}|알려|울리|등록|잡아|설정|보내|바꿔|변경)`).test(prompt)) {
+        return { ...validateAlarmTime('1d', { eventDate, eventTime, isAllDay, nowKst: nowDt }), explicit: true, clause: '' };
     }
     if (/(?:이틀|2일)\s*전/.test(prompt)) {
-        return '2d';
+        return { ...validateAlarmTime('2d', { eventDate, eventTime, isAllDay, nowKst: nowDt }), explicit: true, clause: '' };
     }
     const dayMatch = prompt.match(/(\d+)\s*일\s*전/);
     if (dayMatch) {
         const d = parseInt(dayMatch[1], 10);
-        if (d === 1) return '1d';
-        if (d === 2) return '2d';
-        return `custom_d:${d}`;
+        const code = d === 1 ? '1d' : (d === 2 ? '2d' : `custom_d:${d}`);
+        return { ...validateAlarmTime(code, { eventDate, eventTime, isAllDay, nowKst: nowDt }), explicit: true, clause: '' };
     }
 
-    return 'exact';
+    const hasKeyword = new RegExp(`${ALARM_NOUN}`, 'i').test(prompt);
+    return { notifyTiming: 'exact', explicit: hasKeyword, adjusted: false, warning: '', clause: '' };
+}
+
+/**
+ * 🕒 자연어 프롬프트에서 알림 시점(notifyTiming) 추출 (기존 시그니처 하위 호환)
+ */
+function parseNotifyTimingFromPrompt(prompt, isAllDay = false) {
+    return resolveNotifyTimingFromPrompt(prompt, { isAllDay }).notifyTiming;
 }
 
 /**
@@ -102,7 +123,7 @@ function getNotifyTimingDisplay(timing) {
     if (timing === '10m') return '10분 전 알림 🔔';
     if (timing === '15m') return '15분 전 알림 🔔';
     if (timing === '30m') return '30분 전 알림 🔔';
-    if (timing === '1h') return '1시간 전 알림 🔔';
+    if (timing === '1h' || timing === '1hour_before') return '1시간 전 알림 🔔';
     if (timing === '2h') return '2시간 전 알림 🔔';
     if (timing === '3h') return '3시간 전 알림 🔔';
     if (timing === '1d') return '1일 전 알림 🔔';
@@ -125,34 +146,68 @@ function getNotifyTimingDisplay(timing) {
         return `${dayLabel} ${time} 맞춤 알림 🔔`;
     }
 
+    const atMatch = String(timing).match(/^at:\d{4}-(\d{2})-(\d{2})T(\d{2}:\d{2})$/);
+    if (atMatch) {
+        return `${Number(atMatch[1])}월 ${Number(atMatch[2])}일 ${atMatch[3]} 맞춤 알림 🔔`;
+    }
+
     return `${timing} 알림 🔔`;
 }
 
+function hasAnyDateOrTimeToken(text) {
+    if (!text) return false;
+    return /(?:오늘|내일|모레|글피|\d+\s*일\s*(?:뒤|후)|(?:이번|다음)\s*주?\s*[월화수목금토일]요일|(?:\d{4}\s*년\s*)?\d{1,2}\s*월\s*\d{1,2}\s*일|\d{4}-\d{1,2}-\d{1,2}|\b(?:1[0-2]|[1-9])\/(?:[12]\d|3[01]|[1-9])\b|(?:[01]?\d|2[0-3]):[0-5]\d|(?:오전|오후|저녁|아침|새벽|밤|낮)?\s*\d{1,2}\s*시(?![간명]))/.test(text);
+}
+
 /**
- * 🧹 일정 프롬프트에서 알림 관련 문구 완전 제거
+ * 🧹 일정 프롬프트에서 알림/알람 관련 문구 완전 제거
  */
 function stripNotifyTimingPatterns(text) {
     if (!text || typeof text !== 'string') return '';
     let res = text;
 
-    // 1. "알림"이 앞에 오거나 중간에 오는 복합 패턴:
-    // 예: "알림 2시간 전에 보내줘", "알림 두시간 전으로 설정해줘", "알림 15분 전에 알려줘", "알림 보내줘"
-    res = res.replace(/알림(?:은|을|이)?\s*(?:정시|정각|반\s*시간\s*전|\d+\s*분\s*전|(?:한|두|세|\d+)\s*시간\s*전|(?:하루|이틀|\d+\s*일)\s*전|(?:당일|오늘|전날|하루\s*전|이틀\s*전|\d+\s*일\s*전)\s*(?:오전|오후|저녁|아침|새벽|밤)?\s*(?:\d{1,2}\s*시(?:\s*\d{1,2}\s*분)?|[0-2]?\d:[0-5]\d))?(?:에|으로)?\s*(?:보내|알려|울리|설정|등록|잡아|띄워)?\s*(?:줘|달라|주세요|해줘|해달라|해주세요|줄래|바래|부탁해|주라)?/gi, '');
+    // 1. 날짜/오프셋이 반드시 뒤따르는 접두 알림/알람 절 ("알람 내일 오전 9시에 보내줘", "알림 2시간 전에 보내줘")
+    res = res.replace(new RegExp(`${ALARM_NOUN}(?:은|을|이)?\\s*(?:${REL_OFFSET_EXPR}|${DATE_TIME_IN_CLAUSE})(?:\\s*(?:에|으로|로))?\\s*(?:${ALARM_VERB})?\\s*${POLITE_END}?`, 'gi'), ' ');
 
-    // 2. 시간/시점이 앞에 오고 "알림" 또는 "알려줘"가 오는 패턴:
-    // 예: "2시간 전에 알림 보내줘", "30분 전에 알려줘", "하루 전 오전 9시에 알림 보내줘", "1시간 전 알림"
-    res = res.replace(/(?:당일|오늘|전날|하루\s*전|이틀\s*전|\d+\s*일\s*전)\s*(?:오전|오후|저녁|아침|새벽|밤)?\s*(?:\d{1,2}\s*시(?:\s*\d{1,2}\s*분)?|[0-2]?\d:[0-5]\d)(?:에|으로)?\s*(?:알림(?:을|은|이)?|알려|울리게|울려|보내)?\s*(?:보내|띄워|설정|등록|잡아)?\s*(?:줘|달라|주세요|해줘|해달라|해주세요|줄래|바래|부탁해|주라)?/gi, '');
-    res = res.replace(/(?:정시|정각|반\s*시간\s*전|\d+\s*분\s*전|(?:한|두|세|\d+)\s*시간\s*전|(?:하루|이틀|\d+\s*일)\s*전)(?:에|으로)?\s*(?:알림(?:을|은|이)?|알려|울리게|울려)?\s*(?:보내|띄워|설정|등록|잡아)?\s*(?:줘|달라|주세요|해줘|해달라|해주세요|줄래|바래|부탁해|주라)?/gi, '');
+    // 2. 상대 오프셋/일정 기준일 접미 절 ("전날 저녁 8시에 알람", "1시간 전에 알람 보내줘", "반시간 전에 알려줘")
+    res = res.replace(new RegExp(`${REL_EVENT_EXPR}\\s*(?:${TIME_EXPR})?\\s*(?:에|으로|로)?\\s*(?:${ALARM_NOUN}(?:을|은|이)?|알려|울리게|울려|보내)?\\s*(?:${ALARM_VERB})?\\s*${POLITE_END}?`, 'gi'), ' ');
+    res = res.replace(new RegExp(`${REL_OFFSET_EXPR}\\s*(?:에|으로|로)?\\s*(?:${ALARM_NOUN}(?:을|은|이)?|알려|울리게|울려|보내)?\\s*(?:${ALARM_VERB})?\\s*${POLITE_END}?`, 'gi'), ' ');
 
-    // 3. 단순 알림 요청/해제 잔여 문구:
-    res = res.replace(/알림\s*(?:없|끄|해제|끄기|안\s*울리게|없이|빼고)/gi, '');
-    res = res.replace(/알림\s*(?:보내|띄워|울려|설정|등록)?\s*(?:줘|달라|주세요|해줘|해달라|해주세요|줄래|바래|부탁해|주라)/gi, '');
-    res = res.replace(/(?:정시|정각)에\s*/gi, '');
+    // 3. 오늘/내일/명시날짜/시각 접미 절 (남은 문장에 다른 날짜·시각이 있을 때만 전체 제거, 없으면 키워드만 제거)
+    const suffixAbsRe = new RegExp(`(?:(?:${REL_TODAY_EXPR}|${EXPLICIT_DATE_EXPR})\\s*(?:${TIME_EXPR})?|(?:${TIME_EXPR}))\\s*(?:에|으로|로)?\\s*(?:${ALARM_NOUN}(?:을|은|이)?\\s*(?:${ALARM_VERB}\\s*)?${POLITE_END}?|(?:알려|울려|울리게|보내|리마인드)\\s*(?:${ALARM_VERB}\\s*)?${POLITE_END})`, 'gi');
+    res = res.replace(suffixAbsRe, (match, offset, full) => {
+        const candidate = `${full.slice(0, offset)} ${full.slice(offset + match.length)}`;
+        if (hasAnyDateOrTimeToken(candidate)) return ' ';
+        return match.replace(new RegExp(`(?:에|으로|로)?\\s*(?:${ALARM_NOUN}(?:을|은|이)?\\s*(?:${ALARM_VERB}\\s*)?${POLITE_END}?|(?:알려|울려|울리게|보내|리마인드)\\s*(?:${ALARM_VERB}\\s*)?${POLITE_END})`, 'gi'), ' ');
+    });
 
-    // 4. "보내줘 / 알려줘" 단독 어미 제거 (알림 문구 뒤에 남은 경우)
-    res = res.replace(/\s*(?:보내\s*줘|보내\s*주세요|보내\s*달라|보내\s*줄래|보내\s*주라|보내)\s*$/gi, '');
+    // 4. 단순 알림/알람 요청 및 해제 잔여 문구
+    res = res.replace(new RegExp(`${ALARM_NOUN}\\s*(?:은|을|이)?\\s*(?:없|끄|꺼|해제|끄기|안\\s*울리게|없이|빼고)\\s*${POLITE_END}?`, 'gi'), ' ');
+    res = res.replace(new RegExp(`${ALARM_NOUN}\\s*(?:은|을|이)?\\s*(?:${ALARM_VERB})?\\s*${POLITE_END}?`, 'gi'), ' ');
+    res = res.replace(/(?:정시|정각)(?:에|으로)?\s*/gi, ' ');
+    res = res.replace(/\s*(?:보내\s*줘|보내\s*주세요|보내\s*달라|보내\s*줄래|보내\s*주라|보내)\s*$/gi, ' ');
 
-    return res;
+    return res.replace(/^[,\s]+|[,\s]+$/g, '').replace(/\s*,\s*$/g, '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * 🔍 조회 가드(isQueryOrRecommend)용 알림/알람 요청 문구만 안전 제거
+ */
+function stripAlarmQueryPhrases(prompt) {
+    if (!prompt || typeof prompt !== 'string') return '';
+    return prompt
+        .replace(new RegExp(`(?:${REL_OFFSET_EXPR}|${DATE_TIME_IN_CLAUSE})\\s*(?:에|으로)?\\s*(?:${ALARM_NOUN}(?:을|은|이)?\\s*)?(?:알려|보내|울려)\\s*${POLITE_END}`, 'gi'), ' ')
+        .replace(new RegExp(`${ALARM_NOUN}(?:은|을|이)?\\s*(?:${REL_OFFSET_EXPR}|${DATE_TIME_IN_CLAUSE})?\\s*(?:에|으로)?\\s*(?:보내|알려|울려|설정|등록)\\s*${POLITE_END}?`, 'gi'), ' ');
+}
+
+/**
+ * 🔔 프롬프트에 알림/알람 예약 동사가 포함되어 있는지 판별
+ */
+function hasAlarmRequestPhrase(prompt) {
+    if (!prompt || typeof prompt !== 'string') return false;
+    return new RegExp(`(?:${REL_OFFSET_EXPR}|${DATE_TIME_IN_CLAUSE})\\s*(?:에|으로)?\\s*(?:알려|${ALARM_NOUN}|보내|울려)`, 'i').test(prompt) ||
+           new RegExp(`${ALARM_NOUN}(?:은|을|이)?\\s*(?:${REL_OFFSET_EXPR}|${DATE_TIME_IN_CLAUSE})?\\s*(?:에|으로)?\\s*(?:${ALARM_VERB}|꺼|끄|해제|없이)`, 'i').test(prompt) ||
+           new RegExp(`${ALARM_NOUN}\\s*(?:보내|알려|울려|설정|꺼|끄|없)`, 'i').test(prompt);
 }
 
 /**
@@ -286,24 +341,33 @@ function cleanCalendarTitle(prompt) {
 /**
  * 🧩 일정 자연어에서 제목, 메모(장소 포함), 알림 시점을 원스톱 파싱
  */
-function parseCalendarDetails(prompt, isAllDay = false) {
-    const notifyTiming = parseNotifyTimingFromPrompt(prompt, isAllDay);
+function parseCalendarDetails(prompt, isAllDayOrOpts = false) {
+    const opts = typeof isAllDayOrOpts === 'object' && isAllDayOrOpts !== null
+        ? isAllDayOrOpts
+        : { isAllDay: Boolean(isAllDayOrOpts) };
+    const resolved = resolveNotifyTimingFromPrompt(prompt, opts);
     const timingStripped = stripNotifyTimingPatterns(prompt);
-    const { location, combinedMemo, textWithoutMemo } = extractLocationAndMemo(timingStripped);
+    const { location, combinedMemo } = extractLocationAndMemo(timingStripped);
     const title = cleanCalendarTitle(prompt);
 
     return {
         title,
         memo: combinedMemo,
         location,
-        notifyTiming
+        notifyTiming: resolved.notifyTiming,
+        alarmWarning: resolved.warning,
+        alarmAdjusted: resolved.adjusted,
+        alarmExplicit: resolved.explicit
     };
 }
 
 module.exports = {
     parseNotifyTimingFromPrompt,
+    resolveNotifyTimingFromPrompt,
     getNotifyTimingDisplay,
     stripNotifyTimingPatterns,
+    stripAlarmQueryPhrases,
+    hasAlarmRequestPhrase,
     extractLocationAndMemo,
     cleanCalendarTitle,
     parseCalendarDetails

@@ -25,9 +25,16 @@ const {
 const {
     parseNotifyTimingFromPrompt,
     getNotifyTimingDisplay,
+    stripNotifyTimingPatterns,
+    stripAlarmQueryPhrases,
+    hasAlarmRequestPhrase,
     cleanCalendarTitle,
     parseCalendarDetails
 } = require('./calendarTimingParser.util');
+const {
+    parseCalendarAlarmUpdateAction,
+    executeCalendarAlarmUpdateAction
+} = require('./ai/aiCalendarAlarmActions.service');
 
 const isAdminUser = (u) => !!(u && (u.role === 'admin' || (u.username && ADMIN_USERS && (ADMIN_USERS.has ? ADMIN_USERS.has(u.username) : ADMIN_USERS.includes(u.username)))));
 const isAdminPageQuery = (p) => typeof p === 'string' && /(관리자\s*(페이지|화면|메뉴|설정|계정|비번|비밀번호)|admin\s*(page|view)?|마스터\s*비번|db\s*(인스펙터|관리|원시)|서버\s*설정\s*(변경|수정))/i.test(p);
@@ -165,8 +172,8 @@ function parseCalendarAction(prompt) {
     // 1. 기능 지원 여부 및 사용 방법 문의 가드
     if (/(지원\s*(돼|되나|하나|해요|됩니까)|가능\s*(해|한가|해요|합니까)|할\s*수\s*(있어|있나|있나요|있습니까)|어떻게\s*(해|하나요|등록해|잡아|써)|기능\s*(있어|있나요)|방법)/i.test(prompt)) return null;
 
-    // 2. 조회 / 추천 / 정리 / 검색 / 질문 의도 배제 (단, '~전에 알려줘' 알림 요청 문구는 제외)
-    const promptForQueryCheck = prompt.replace(/(?:\d+\s*분|(?:한|두|세|\d+)\s*시간|(?:하루|이틀|\d+\s*일))\s*전(?:에)?\s*알려\s*(?:줘|달라|주세요|줄래|주라)/gi, '');
+    // 2. 조회 / 추천 / 정리 / 검색 / 질문 의도 배제 (단, '~전에 알려줘'·절대시각 알람 요청 문구는 제외)
+    const promptForQueryCheck = stripAlarmQueryPhrases(prompt);
     const isQueryOrRecommend = /(추천|알려\s*(줘|달라|주세요|줄래|주라)|보여\s*(줘|달라|주세요|줄래)|정리\s*(해|해줘|해달라|해주세요)|요약|뭐\s*있|무엇이|어떤|어때|있니|있나요|있어\?|조회|검색|찾아|골라|안\s*될까|왜\s*안)/i.test(promptForQueryCheck);
     const hasExplicitCalendarCommand = /(?:캘린더|스케줄|일정|약속)\s*(?:에|으로)?\s*(?:등록|추가|잡아|예약)\s*(?:해줘|해\s*주세요|해주세요|해|줘|줄래|바래|부탁|할래)/i.test(prompt);
     if (isQueryOrRecommend && !hasExplicitCalendarCommand) return null;
@@ -175,14 +182,13 @@ function parseCalendarAction(prompt) {
     const hasWikiContext = /(위키|wiki|생활\s*팁|꿀팁|레시피|매뉴얼|노하우|살림)/i.test(prompt);
     if (hasWikiContext && !hasExplicitCalendarCommand) return null;
 
-    // 4. "저장된", "등록된", "추가된" 등 과거분사/수식어 제거 후 판별
+    // 4. "저장된", "등록된", "추가된" 등 과거분사/수식어 제거 후, 알람 절을 먼저 분리해 일정 일시 파싱
     const promptWithoutAdjectives = prompt.replace(/(?:저장|등록|추가|기록|예약)된/g, '');
-    const dt = parseKoreanDateTime(prompt);
+    const eventText = stripNotifyTimingPatterns(prompt);
+    const dt = parseKoreanDateTime(eventText);
 
-    // 5. 명확한 등록 동사 판별 ('~전에 알려줘/보내줘', '알림 보내줘' 리마인더 요청 동사 포함)
-    const hasReminderVerb = /(?:\d+\s*분|(?:한|두|세|\d+)\s*시간|(?:하루|이틀|\d+\s*일))\s*전(?:에)?\s*(?:알려|알림|보내|울려)/i.test(prompt) ||
-                            /알림(?:은|을|이)?\s*(?:정시|정각|\d+\s*분\s*전|(?:한|두|세|\d+)\s*시간\s*전|(?:하루|이틀|\d+\s*일)\s*전)?\s*(?:에)?\s*(?:보내|알려|울려|설정|등록)/i.test(prompt) ||
-                            /알림\s*(?:보내|알려|울려|설정)/i.test(prompt);
+    // 5. 명확한 등록 동사 판별 ('~전에 알려줘/보내줘', '알람 보내줘' 리마인더 요청 동사 포함)
+    const hasReminderVerb = hasAlarmRequestPhrase(prompt);
     const hasRegisterVerb = /(등록|추가|잡아|넣어|예약)\s*(해줘|해\s*주세요|해주세요|해|줘|줄래|바래|부탁|할래)|(?:일정|스케줄|약속|캘린더)\s*(?:저장|기록)\s*(?:해줘|해\s*주세요|해주세요|해|줘|줄래|바래|부탁|할래)/i.test(promptWithoutAdjectives) || hasReminderVerb;
     const hasCalendarKeyword = /(일정|약속|스케줄|캘린더|행사)/i.test(prompt);
 
@@ -193,7 +199,12 @@ function parseCalendarAction(prompt) {
     if (!isValidCalendarCommand) return null;
 
     // 알림 설정, 장소/메모 및 제목 분리 파싱
-    const calDetails = parseCalendarDetails(prompt, dt.isAllDay);
+    const calDetails = parseCalendarDetails(prompt, {
+        eventDate: dt.dateStr,
+        eventTime: dt.eventTime,
+        isAllDay: dt.isAllDay,
+        nowKst: getKstDate()
+    });
 
     // 카테고리 및 가족 공유 여부 판정 (명시적 개인/가족 지정 최우선)
     const forcePersonal = /(?:개인\s*(?:일정|스케줄|캘린더|용|으로)|(?:^|\s)개인(?=\s|$)|나만|혼자\s*볼|비공개)/.test(prompt);
@@ -218,7 +229,8 @@ function parseCalendarAction(prompt) {
         isAllDay: dt.isAllDay,
         category,
         isFamily,
-        notifyTiming: calDetails.notifyTiming
+        notifyTiming: calDetails.notifyTiming,
+        alarmWarning: calDetails.alarmWarning || ''
     };
 }
 
@@ -371,13 +383,15 @@ async function executeAction({ action, user, userName }) {
                 const notifyDesc = getNotifyTimingDisplay(notifyTiming);
                 const familyBadge = action.isFamily ? ' (가족 공유 👨‍👩‍👧‍👦)' : ' (내 개인 일정 🔒)';
                 const memoLine = action.memo ? `- **장소/메모**: ${action.memo.replace(/\n/g, ', ')}\n` : '';
+                const warnLine = action.alarmWarning ? `\n${action.alarmWarning}\n` : '';
                 const card = `새로운 일정을 **캘린더**에 성공적으로 등록했습니다! 📅\n\n` +
                     `- **일정 내용**: **${action.title}**${familyBadge}\n` +
                     `- **일정 날짜**: ${action.eventDate}\n` +
                     `- **일정 시간**: ${timeDesc}\n` +
                     (memoLine ? memoLine : '') +
                     `- **알림 설정**: ${notifyDesc}\n` +
-                    `- **분류**: ${action.category}\n\n` +
+                    `- **분류**: ${action.category}\n` +
+                    warnLine + `\n` +
                     `👉 [**캘린더 바로가기**](/calendar)`;
 
                 resolve({
@@ -535,7 +549,14 @@ async function handleActionIntent({ prompt, history = [], user, userName }) {
         return { handled: true, ...wrapActionWithUndo(res, userId) };
     }
 
-    // 5. 📅 일정 등록 액션
+    // 5. 📅 후속 알람 변경 액션 (신규 등록 파서보다 먼저 판별)
+    const alarmUpdateAction = parseCalendarAlarmUpdateAction(prompt);
+    if (alarmUpdateAction) {
+        if (cfg.actionCalendarEnabled === false) return { handled: true, success: false, blockedByPolicy: true, actionType: 'CALENDAR_ALARM_UPDATE', message: '⚙️ 관리자 설정에서 대화창 일정 관리 기능이 비활성화되어 있어요.' };
+        return { handled: true, ...(await executeCalendarAlarmUpdateAction({ action: alarmUpdateAction, user })) };
+    }
+
+    // 6. 📅 일정 등록 액션
     const calendarAction = parseCalendarAction(prompt);
     if (calendarAction) {
         if (cfg.actionCalendarEnabled === false) return { handled: true, success: false, blockedByPolicy: true, actionType: 'CALENDAR', message: '⚙️ 관리자 설정에서 대화창 일정 생성 기능이 비활성화되어 있어요.' };

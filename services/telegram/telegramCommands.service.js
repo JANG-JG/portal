@@ -19,6 +19,12 @@ const {
 } = require('../crypto.service');
 const { parseKoreanDateTime, getKstDate } = require('../aiActionAgent.service');
 const {
+    stripNotifyTimingPatterns,
+    parseCalendarDetails,
+    getNotifyTimingDisplay
+} = require('../calendarTimingParser.util');
+const { recordUndoableAction } = require('../ai/aiActionUndo.service');
+const {
     normalizeChildId,
     normalizeSubject,
     getWeeklyBalanceRecommendation,
@@ -146,25 +152,40 @@ async function handleScheduleCommand(argText, authUser, forcedScope = 'auto') {
         .replace(/^(?:개인용|개인일정|개인|나만|비공개|가족공유|가족용|공유일정|공유)\s+/i, '')
         .trim();
 
-    const parsed = parseKoreanDateTime(text);
-    const cleaned = cleanScheduleTitle(text) || text;
+    const textWithoutAlarm = stripNotifyTimingPatterns(text);
+    const parsed = parseKoreanDateTime(textWithoutAlarm);
+    const details = parseCalendarDetails(text, {
+        eventDate: parsed.dateStr,
+        eventTime: parsed.eventTime,
+        isAllDay: parsed.isAllDay,
+        nowKst: getKstDate()
+    });
+    const cleaned = details.title || cleanScheduleTitle(textWithoutAlarm) || text;
+    const notifyTiming = details.notifyTiming || 'exact';
     const encTitle = encryptCalendarText(cleaned, authUser.portalUsername, Boolean(isFamily));
+    const encMemo = encryptCalendarText((details.memo || '').trim(), authUser.portalUsername, Boolean(isFamily));
     const category = isFamily ? '가족' : '개인';
     const color = isFamily ? '#ec4899' : '#6366f1';
 
     const res = await pRun(
         `INSERT INTO calendar_events (user_id, title, event_date, event_time, category, color, memo, is_all_day, is_family, notify_timing, notify_repeat)
-         VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, 'exact', 1)`,
-        [authUser.portalUsername, encTitle, parsed.dateStr, parsed.eventTime || '', category, color, parsed.isAllDay ? 1 : 0, isFamily]
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        [authUser.portalUsername, encTitle, parsed.dateStr, parsed.eventTime || '', category, color, encMemo, parsed.isAllDay ? 1 : 0, isFamily, notifyTiming]
     );
+    recordUndoableAction(authUser.portalUsername, { actionType: 'CALENDAR', id: res.lastID, label: `일정 '${cleaned}'` });
 
     const timeLabel = parsed.isAllDay || !parsed.eventTime ? '종일' : parsed.eventTime;
     const scopeLabel = isFamily ? '가족 공유 일정 👨‍👩‍👧‍👦' : '내 개인 일정 🔒';
-    return [
+    const lines = [
         `📅 <b>${scopeLabel} 등록 완료</b> (번호: #${res.lastID})`,
         `• 날짜: <b>${parsed.dateStr}</b> (${timeLabel})`,
-        `• 내용: ${escapeHtml(cleaned)}`
-    ].join('\n');
+        `• 내용: ${escapeHtml(cleaned)}`,
+        `• 알림: ${escapeHtml(getNotifyTimingDisplay(notifyTiming))}`
+    ];
+    if (details.alarmWarning) {
+        lines.push(escapeHtml(details.alarmWarning));
+    }
+    return lines.join('\n');
 }
 
 async function handleQueryCommand(argText, authUser) {

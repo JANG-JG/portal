@@ -94,7 +94,10 @@ function resetEventForm() {
     const catSelect = document.getElementById('inputEventCategorySelect');
     if (catSelect && catSelect.options.length > 0) catSelect.selectedIndex = 0;
     const notifyTiming = document.getElementById('inputEventNotifyTiming');
-    if (notifyTiming) notifyTiming.value = 'exact';
+    if (notifyTiming) {
+        notifyTiming.querySelectorAll('option[data-temp-at="1"]').forEach((opt) => opt.remove());
+        notifyTiming.value = 'exact';
+    }
     const notifyRepeat = document.getElementById('inputEventNotifyRepeat');
     if (notifyRepeat) notifyRepeat.value = '1';
     
@@ -198,6 +201,7 @@ function openEditEvent(dbId) {
 
     const timingSelect = document.getElementById('inputEventNotifyTiming');
     if (timingSelect) {
+        timingSelect.querySelectorAll('option[data-temp-at="1"]').forEach((opt) => opt.remove());
         const tVal = ev.notifyTiming || 'exact';
         let exists = false;
         for (let i = 0; i < timingSelect.options.length; i++) {
@@ -207,6 +211,15 @@ function openEditEvent(dbId) {
             }
         }
         if (exists) {
+            timingSelect.value = tVal;
+        } else if (String(tVal).startsWith('at:')) {
+            const mAt = String(tVal).match(/^at:\d{4}-(\d{2})-(\d{2})T(\d{2}:\d{2})$/);
+            const optLabel = mAt ? `직접 지정 (${Number(mAt[1])}/${Number(mAt[2])} ${mAt[3]})` : `직접 지정 (${tVal})`;
+            const tempOpt = document.createElement('option');
+            tempOpt.value = tVal;
+            tempOpt.textContent = optLabel;
+            tempOpt.setAttribute('data-temp-at', '1');
+            timingSelect.appendChild(tempOpt);
             timingSelect.value = tVal;
         } else {
             timingSelect.value = 'custom';

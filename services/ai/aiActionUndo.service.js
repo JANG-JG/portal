@@ -47,6 +47,11 @@ function recordUndoableAction(userId, meta) {
     };
     recentUndoMap.set(undoToken, entry);
     recentUndoMap.set(`latest:${userId}`, entry);
+    if (meta.actionType === 'CALENDAR' && meta.id) {
+        recentUndoMap.set(`latest_calendar:${userId}`, { ...entry, calendarId: meta.id });
+    } else if (meta.actionType === 'HOSPITAL_VISIT' && meta.calendarEventId) {
+        recentUndoMap.set(`latest_calendar:${userId}`, { ...entry, calendarId: meta.calendarEventId });
+    }
 
     if (recentUndoMap.size > 200) {
         const now = Date.now();
@@ -143,6 +148,9 @@ async function undoRecentAction({ user, undoToken = null }) {
         if (recentUndoMap.get(`latest:${entry.userId}`)?.undoToken === entry.undoToken) {
             recentUndoMap.delete(`latest:${entry.userId}`);
         }
+        if (recentUndoMap.get(`latest_calendar:${entry.userId}`)?.undoToken === entry.undoToken) {
+            recentUndoMap.delete(`latest_calendar:${entry.userId}`);
+        }
         try { invalidateSummaryCache(); } catch (_) {}
 
         if (!deleted) {
@@ -159,8 +167,28 @@ async function undoRecentAction({ user, undoToken = null }) {
     }
 }
 
+/**
+ * 📅 최근 30분 내 등록한 캘린더 일정 ID 조회 (후속 알람 변경용)
+ */
+function getLatestCalendarAction(userId) {
+    if (!userId) return null;
+    const key = `latest_calendar:${userId}`;
+    const entry = recentUndoMap.get(key);
+    if (!entry) return null;
+    if (Date.now() - entry.createdAt > UNDO_TTL_MS) {
+        recentUndoMap.delete(key);
+        return null;
+    }
+    return {
+        id: entry.calendarId,
+        label: entry.label || '일정',
+        createdAt: entry.createdAt
+    };
+}
+
 module.exports = {
     recordUndoableAction,
+    getLatestCalendarAction,
     isUndoRequestPrompt,
     undoRecentAction
 };

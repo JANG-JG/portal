@@ -20,6 +20,7 @@ const { logTelegramCommand } = require('./telegramAuth.service');
 const { resolveTelegramPortalUser, isTelegramAiEnabled } = require('./telegramAi.service');
 const { addFamilyTodo } = require('./telegramWiki.service');
 const { executeAction } = require('../aiActionAgent.service');
+const { getNotifyTimingDisplay } = require('../calendarTimingParser.util');
 const { getAiConfig } = require('../aiConfig.service');
 const { OLLAMA_HOST, ensureModelSlot } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
@@ -348,6 +349,7 @@ async function handleVisionCallback(token, cbQuery, action, draftToken, authUser
             return { status: 'ignored', detail: 'no_event_date' };
         }
         const isFamily = action === 'cal_fam' ? 1 : 0;
+        const notifyTiming = r.eventTime ? '1h' : 'exact';
         const execRes = await executeAction({
             action: {
                 type: 'CALENDAR',
@@ -357,7 +359,7 @@ async function handleVisionCallback(token, cbQuery, action, draftToken, authUser
                 isAllDay: !r.eventTime,
                 isFamily,
                 category: isFamily ? '가족' : (r.docType === 'appointment' ? '중요' : '개인'),
-                notifyTiming: '1hour_before',
+                notifyTiming,
                 memo: detailLines.slice(0, 400)
             },
             user: userCtx.user,
@@ -373,6 +375,7 @@ async function handleVisionCallback(token, cbQuery, action, draftToken, authUser
             `📅 <b>사진 일정이 캘린더에 등록되었어요!</b>`,
             `• <b>제목</b>: ${escapeHtml(r.title)} (${isFamily ? '가족 공유 👨‍👩‍👧‍👦' : '내 개인 일정 🔒'})`,
             `• <b>일시</b>: ${escapeHtml(r.eventDate)}${r.eventTime ? ` ${escapeHtml(r.eventTime)}` : ' (종일)'}`,
+            `• <b>알림</b>: ${escapeHtml(getNotifyTimingDisplay(notifyTiming))}`,
             r.location ? `• <b>장소</b>: ${escapeHtml(r.location)}` : ''
         ].filter(Boolean).join('\n');
         const replyMarkup = execRes.undoToken
