@@ -32,7 +32,8 @@
         'summarize:backup': '백업 힌트',
         'summarize:error': '오류 요약',
         'summarize:briefing': '브리핑 요약',
-        'summarize:weekly': '주간 요약'
+        'summarize:weekly': '주간 요약',
+        'summarize:diff': '배포 diff 점검'
     };
 
     const STATUS_META = {
