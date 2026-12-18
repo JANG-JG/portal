@@ -87,6 +87,7 @@ window.ADMIN_SUBTABS_CONFIG = {
         { id: 'subpane-ai-config', label: 'AI 비서 운영 설정', icon: '⚙️' },
         { id: 'subpane-ai-status', label: 'AI 엔진 상태 및 점검', icon: '🤖' },
         { id: 'subpane-ai-audit', label: '대화·라우팅 감사 이력', icon: '🛡️' },
+        { id: 'subpane-ai-ops', label: '로컬 AI 자동화', icon: '⚡' },
         { id: 'subpane-modules-search', label: '통합 검색 · 웹봇 관제', icon: '🔍' }
     ],
     'tab-notify': [

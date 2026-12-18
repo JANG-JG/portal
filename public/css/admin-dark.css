@@ -182,5 +182,49 @@
     border-color: var(--adm-accent-border);
 }
 
+[data-admin-theme="dark"] .ai-ops-job-item {
+    background: var(--adm-surface-subtle);
+    border-color: var(--adm-border-strong);
+}
+
+[data-admin-theme="dark"] .ai-ops-job-title {
+    color: var(--adm-text);
+}
+
+[data-admin-theme="dark"] .ai-ops-sub,
+[data-admin-theme="dark"] .ai-ops-job-meta {
+    color: var(--adm-text-muted);
+}
+
+[data-admin-theme="dark"] .ai-ops-notice {
+    background: rgba(161, 98, 7, 0.22);
+    border-color: rgba(250, 204, 21, 0.35);
+    color: #fde68a;
+}
+
+[data-admin-theme="dark"] .btn-admin-outline.ai-ops-toggle-btn.is-on {
+    background: rgba(5, 150, 105, 0.22) !important;
+    border-color: rgba(52, 211, 153, 0.45) !important;
+    color: #6ee7b7 !important;
+}
+
+[data-admin-theme="dark"] .ai-ops-badge-ok {
+    background: rgba(5, 150, 105, 0.2);
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #6ee7b7;
+}
+
+[data-admin-theme="dark"] .ai-ops-badge-warn {
+    background: rgba(161, 98, 7, 0.22);
+    border-color: rgba(250, 204, 21, 0.35);
+    color: #fde68a;
+}
+
+[data-admin-theme="dark"] .ai-ops-badge-fail {
+    background: rgba(185, 28, 28, 0.22);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fca5a5;
+}
+
 
 

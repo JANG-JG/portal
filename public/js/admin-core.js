@@ -217,6 +217,7 @@ function switchAdminSubTab(subId, btn, shouldScroll = false, slideDirection = nu
         'subpane-life-kindergarten': 'loadAdminLifeSummary',
         'subpane-ai-status': 'checkAdminAiHealth',
         'subpane-ai-audit': 'loadAdminAiAuditLogs',
+        'subpane-ai-ops': 'loadAdminAiOps',
         'subpane-wiki-governance': 'loadWikiGovernance',
         'subpane-study-overview': 'loadAdminStudyOverview',
         'subpane-study-profiles': 'loadAdminStudyOverview',

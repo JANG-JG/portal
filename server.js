@@ -170,6 +170,10 @@ function assembleAdminHtml() {
     if (fs.existsSync(searchSubPath)) {
         shell = shell.replace('<!-- @@ADMIN_SEARCH_SUBPANE@@ -->', fs.readFileSync(searchSubPath, 'utf8'));
     }
+    const aiOpsSubPath = path.join(viewsDir, 'tab-ai-ops.html');
+    if (fs.existsSync(aiOpsSubPath)) {
+        shell = shell.replace('<!-- @@ADMIN_AI_OPS_SUBPANE@@ -->', fs.readFileSync(aiOpsSubPath, 'utf8'));
+    }
 
     const modalsPath = path.join(viewsDir, 'admin-modals.html');
     if (fs.existsSync(modalsPath)) {

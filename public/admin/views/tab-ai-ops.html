@@ -1,0 +1,120 @@
+    <!-- 서브 3-2: ⚡ 로컬 AI 자동화 제어 및 실행 이력 -->
+    <div id="subpane-ai-ops" class="admin-sub-pane hidden-pane">
+        <!-- 카드 1: ON/OFF 제어 및 요약 -->
+        <div class="admin-card">
+            <div class="admin-card-header" style="flex-wrap:wrap; gap:0.65rem;">
+                <div style="min-width:0;">
+                    <h3>⚡ 로컬 AI 자동화 제어</h3>
+                    <p style="font-size:0.8rem; color:#64748b; margin:0.25rem 0 0;">
+                        이상·장애 발생 시에만 로컬 Ollama(HP17)가 요약해 텔레그램으로 안내합니다.
+                    </p>
+                </div>
+                <div class="ai-ops-actions">
+                    <button
+                        type="button"
+                        id="aiOpsToggleBtn"
+                        class="btn-admin btn-admin-outline btn-admin-sm ai-ops-toggle-btn"
+                        role="switch"
+                        aria-checked="true"
+                        onclick="toggleAdminAiOps()"
+                    >
+                        상태 확인 중
+                    </button>
+                    <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="loadAdminAiOps()">
+                        🔄 새로고침
+                    </button>
+                </div>
+            </div>
+
+            <div id="aiOpsEnvOverrideNotice" class="ai-ops-notice" hidden></div>
+
+            <div class="stat-summary-grid" style="margin-top:0.85rem;">
+                <div class="stat-summary-box">
+                    <span class="stat-summary-label">현재 상태</span>
+                    <span id="aiOpsStatStatus" class="stat-summary-value">-</span>
+                    <span id="aiOpsStatUpdated" class="ai-ops-sub">-</span>
+                </div>
+                <div class="stat-summary-box">
+                    <span class="stat-summary-label">누적 기록</span>
+                    <span id="aiOpsStatTotal" class="stat-summary-value">-</span>
+                    <span id="aiOpsStatSources" class="ai-ops-sub">-</span>
+                </div>
+                <div class="stat-summary-box">
+                    <span class="stat-summary-label">성공 · 실패</span>
+                    <span id="aiOpsStatResult" class="stat-summary-value">-</span>
+                    <span class="ai-ops-sub">최근 200건 기준</span>
+                </div>
+                <div class="stat-summary-box">
+                    <span class="stat-summary-label">마지막 이벤트</span>
+                    <span id="aiOpsStatLastTs" class="stat-summary-value" style="font-size:0.95rem;">-</span>
+                    <span class="ai-ops-sub">한국 표준시(KST)</span>
+                </div>
+            </div>
+
+            <div class="ai-ops-jobs-grid" aria-label="제어 대상 자동화 작업 목록">
+                <div class="ai-ops-job-item">
+                    <div class="ai-ops-job-title">아침 이상 브리핑</div>
+                    <div class="ai-ops-job-meta">매일 08:00 · HP17 · e2b</div>
+                </div>
+                <div class="ai-ops-job-item">
+                    <div class="ai-ops-job-title">주간 정밀 리포트</div>
+                    <div class="ai-ops-job-meta">일요일 22:00 · HP17 · e4b</div>
+                </div>
+                <div class="ai-ops-job-item">
+                    <div class="ai-ops-job-title">포털 워치독 2보</div>
+                    <div class="ai-ops-job-meta">장애 감지 시 · 노트 9 · e2b</div>
+                </div>
+                <div class="ai-ops-job-item">
+                    <div class="ai-ops-job-title">백업 실패 힌트</div>
+                    <div class="ai-ops-job-meta">실패·경고 시 · 노트 9 · e2b</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 카드 2: 최근 자동화 실행 이력 -->
+        <div class="admin-card">
+            <div class="admin-card-header" style="flex-wrap:wrap; gap:0.65rem;">
+                <div style="min-width:0;">
+                    <h3>📋 최근 자동화 실행 이력</h3>
+                    <p style="font-size:0.8rem; color:#64748b; margin:0.25rem 0 0;">
+                        노트 9과 HP17의 이벤트 기록을 함께 표시합니다 (호스트별 최대 200건).
+                    </p>
+                </div>
+                <div class="ai-ops-filter-bar">
+                    <select id="aiOpsFilterSource" class="admin-input" aria-label="출처 필터" onchange="loadAdminAiOps()">
+                        <option value="all">전체 출처</option>
+                        <option value="note9">노트 9</option>
+                        <option value="hp17">HP17</option>
+                    </select>
+                    <select id="aiOpsFilterStatus" class="admin-input" aria-label="상태 필터" onchange="loadAdminAiOps()">
+                        <option value="all">전체 상태</option>
+                        <option value="ok">성공·발송</option>
+                        <option value="fail">실패·오류</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="admin-table-region" tabindex="0" role="region" aria-label="로컬 AI 자동화 실행 이력">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>일시</th>
+                            <th>출처</th>
+                            <th>작업</th>
+                            <th>상태</th>
+                            <th>모델</th>
+                            <th>소요</th>
+                            <th class="col-desc">내용</th>
+                        </tr>
+                    </thead>
+                    <tbody id="aiOpsLogTableBody">
+                        <tr>
+                            <td colspan="7" style="text-align:center; padding:1.25rem; color:#64748b;">
+                                실행 이력을 불러오는 중...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>

@@ -406,6 +406,31 @@
     }
 }
 
-
-
+/* ⚡ 로컬 AI 자동화 제어 · 실행 이력 */
+.ai-ops-actions, .ai-ops-filter-bar { display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap; min-width: 0; }
+.ai-ops-toggle-btn { min-height: 40px; font-weight: 700; }
+.ai-ops-toggle-btn.is-on { background: #ecfdf5; border-color: #86efac; color: #166534; }
+.ai-ops-notice {
+    margin-top: 0.75rem; padding: 0.55rem 0.8rem; border-radius: 0.55rem;
+    border: 1px solid #fde68a; background: #fefce8; color: #854d0e; font-size: 0.78rem; line-height: 1.45;
+}
+.ai-ops-sub { font-size: 0.73rem; color: #64748b; line-height: 1.3; word-break: break-word; }
+.ai-ops-jobs-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+    gap: 0.6rem; margin-top: 0.85rem;
+}
+.ai-ops-job-item {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.6rem;
+    padding: 0.65rem 0.8rem; min-width: 0; box-sizing: border-box;
+}
+.ai-ops-job-title { font-size: 0.82rem; font-weight: 700; color: #0f172a; }
+.ai-ops-job-meta { font-size: 0.74rem; color: #64748b; margin-top: 0.18rem; }
+.ai-ops-badge-ok { background: #ecfdf5; color: #166534; border-color: #bbf7d0; }
+.ai-ops-badge-warn { background: #fefce8; color: #854d0e; border-color: #fde68a; }
+.ai-ops-badge-fail { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.ai-ops-detail-cell { max-width: 300px; white-space: normal; word-break: break-word; }
+@media (max-width: 480px) {
+    .ai-ops-actions, .ai-ops-filter-bar { width: 100%; }
+    .ai-ops-actions > .btn-admin, .ai-ops-filter-bar > .admin-input { flex: 1 1 100%; width: 100%; }
+}
 
