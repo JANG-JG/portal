@@ -51,6 +51,7 @@
             if (t.startsWith('outing')) return 'outing';
             if (t === 'wiki-dday') return 'wiki-dday';
             if (t === 'wiki-todo') return 'wiki-todo';
+            if (t.startsWith('asset')) return 'asset';
             return 'personal';
         }
 
@@ -422,6 +423,8 @@
                 else if (ev.type === 'outing-visit') icon = '📍';
                 else if (ev.type === 'wiki-dday') icon = '⏳';
                 else if (ev.type === 'wiki-todo') icon = '✅';
+                else if (ev.type === 'asset-dividend') icon = '💰';
+                else if (ev.type === 'asset-earnings') icon = '📊';
 
                 return `
                     <div class="event-item ${ev.isCompleted ? 'completed' : ''}">

@@ -370,6 +370,12 @@ function initUnifiedNotificationScheduler(db, sendBroadcastPush, getLiveWeatherD
         // ======================================================================
         const { checkAndDispatchWeeklyOuting } = require('./outing/outingRecommender.service');
         checkAndDispatchWeeklyOuting(kstDateStr, kstTimeStr, sendBroadcastPush, sentHistoryCache);
+
+        // ======================================================================
+        // [F] 💰 자산 배당락·실적발표 D-1 알림 허브 발행 (매일 08:30 KST, 관리자 전용)
+        // ======================================================================
+        const { checkAndDispatchAssetEvents } = require('./scheduler/assetCalendar.scheduler');
+        checkAndDispatchAssetEvents(kstDateStr, kstTimeStr, sentHistoryCache);
     }
 
     // [트리거 1] node-cron 1분 스케줄러 (지연 허용 오차 120초 지정)

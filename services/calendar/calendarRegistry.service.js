@@ -3,6 +3,7 @@ const { fetchHospitalEvents, fetchHealthRecordEvents } = require('./providers/bl
 const { fetchHolidayEvents } = require('./providers/holiday.provider');
 const { fetchOutingEvents } = require('./providers/outing.provider');
 const { fetchWikiDdayEvents, fetchWikiTodoEvents } = require('./providers/wiki.provider');
+const { fetchAssetEvents } = require('./providers/asset.provider');
 
 const providers = [];
 
@@ -103,6 +104,17 @@ registerCalendarProvider({
     defaultOn: false,
     adminOnly: false,
     fetch: fetchWikiTodoEvents
+});
+
+registerCalendarProvider({
+    key: 'asset',
+    label: '배당·실적',
+    icon: '💰',
+    color: '#0f766e',
+    defaultOn: false,
+    adminOnly: true,
+    serviceFlag: 'asset',
+    fetch: fetchAssetEvents
 });
 
 function getAllowedProviders({ isAdmin }) {
