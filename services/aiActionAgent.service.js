@@ -23,6 +23,15 @@ const {
     tryExecuteWikiAction
 } = require('./ai/aiHealthWikiActions.service');
 const {
+    parseOutingWishAction,
+    executeOutingWishAction,
+    parseWikiTodoAction,
+    parseWikiDdayAction,
+    prepareWikiTodoPending,
+    prepareWikiDdayPending,
+    prepareMedicationCheckPending
+} = require('./ai/aiOutingWikiActions.service');
+const {
     parseNotifyTimingFromPrompt,
     getNotifyTimingDisplay,
     stripNotifyTimingPatterns,
@@ -526,11 +535,33 @@ async function handleActionIntent({ prompt, history = [], user, userName }) {
         return { handled: true, ...(await executeAction({ action: bloodAction, user, userName })) };
     }
 
-    // 2. 💊 약 복용 완료 체크
+    // 2. 💊 약 복용 완료 체크 (실행 전 확인 버튼 1단계)
     if (isMedicationCheckCommand(prompt)) {
         if (cfg.actionHealthEnabled === false) return { handled: true, success: false, blockedByPolicy: true, actionType: 'MEDICATION_CHECK', message: '⚙️ 관리자 설정에서 대화창 건강 기록 생성 기능이 비활성화되어 있어요.' };
-        const res = await executeMedicationCheckAction(prompt, user);
+        const res = await prepareMedicationCheckPending(prompt, user);
+        return { handled: true, ...res };
+    }
+
+    // 2-1. 🗺️ 나들이 찜 등록 (즉시 실행 + 원클릭 Undo)
+    const outingWishAction = parseOutingWishAction(prompt);
+    if (outingWishAction) {
+        if (cfg.actionOutingEnabled === false) return { handled: true, success: false, blockedByPolicy: true, actionType: 'OUTING_WISH', message: '⚙️ 관리자 설정에서 대화창 나들이 찜 등록 기능이 비활성화되어 있어요.' };
+        const res = await executeOutingWishAction(outingWishAction, user);
         return { handled: true, ...wrapActionWithUndo(res, userId) };
+    }
+
+    // 2-2. ⏳ 위키 D-Day 등록 (실행 전 확인 버튼 1단계 — 캘린더 파서보다 우선)
+    const wikiDdayAction = parseWikiDdayAction(prompt, parseKoreanDateTime);
+    if (wikiDdayAction) {
+        if (cfg.actionWikiEnabled === false) return { handled: true, success: false, blockedByPolicy: true, actionType: 'WIKI_DDAY', message: '⚙️ 관리자 설정에서 대화창 위키 작성 기능이 비활성화되어 있어요.' };
+        return { handled: true, ...prepareWikiDdayPending(wikiDdayAction, user) };
+    }
+
+    // 2-3. 📋 위키 할일·루틴 등록 (실행 전 확인 버튼 1단계 — 메모/위키 문서 파서보다 우선)
+    const wikiTodoAction = parseWikiTodoAction(prompt);
+    if (wikiTodoAction) {
+        if (cfg.actionWikiEnabled === false) return { handled: true, success: false, blockedByPolicy: true, actionType: 'WIKI_TODO', message: '⚙️ 관리자 설정에서 대화창 위키 작성 기능이 비활성화되어 있어요.' };
+        return { handled: true, ...prepareWikiTodoPending(wikiTodoAction, user) };
     }
 
     // 3. 🌡️ 아이 체온 빠른 기록

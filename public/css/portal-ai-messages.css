@@ -364,6 +364,138 @@
     background-color: #C8E6C9;
 }
 
+/* 1단계 실행 전 확인 카드 (절제된 화이트 서피스 + 1px 뉴트럴 보더) */
+.ai-confirm-card {
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.ai-confirm-title {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 6px;
+}
+
+.ai-confirm-list {
+    margin: 0 0 10px;
+    padding-left: 1.1rem;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: #334155;
+    word-break: keep-all;
+}
+
+.ai-confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ai-confirm-btn {
+    min-block-size: 40px;
+    padding: 0 14px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-sizing: border-box;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ai-confirm-btn.is-primary {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+}
+
+.ai-confirm-btn.is-primary:hover:not(:disabled) {
+    background: #1e293b;
+}
+
+.ai-confirm-btn.is-secondary:hover:not(:disabled) {
+    background: #f1f5f9;
+}
+
+.ai-confirm-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.ai-confirm-btn:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.ai-confirm-status {
+    margin-top: 8px;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: #475569;
+    word-break: keep-all;
+}
+
+.ai-confirm-status:empty {
+    display: none;
+}
+
+.ai-confirm-status.is-success {
+    color: #047857;
+    font-weight: 600;
+}
+
+.ai-confirm-status.is-error {
+    color: #b91c1c;
+    font-weight: 600;
+}
+
+.ai-confirm-status.is-cancelled {
+    color: #64748b;
+}
+
+@media (max-width: 420px) {
+    .ai-confirm-actions {
+        flex-direction: column;
+    }
+    .ai-confirm-btn {
+        width: 100%;
+    }
+}
+
+[data-theme="dark"] .ai-confirm-card {
+    background: #1e293b;
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme="dark"] .ai-confirm-title {
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .ai-confirm-list {
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .ai-confirm-btn.is-secondary {
+    background: #0f172a;
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .ai-confirm-btn.is-primary {
+    background: #e2e8f0;
+    border-color: #e2e8f0;
+    color: #0f172a;
+}
+
 /* 타이핑 대기 인디케이터 (Claude 테라코타 펄스) */
 .ai-typing-indicator {
     display: inline-flex;

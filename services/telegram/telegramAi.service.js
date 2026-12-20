@@ -255,9 +255,19 @@ async function handleNaturalTelegramMessage({ token, chatId, senderId, text, aut
             pushHistory(senderId, clean, result.answer);
         }
 
-        const replyOpts = (result.undoToken && !result.blocked)
-            ? { replyMarkup: { inline_keyboard: [[{ text: '↩️ 방금 등록 취소', callback_data: `cb:ai:undo:${result.undoToken}` }]] } }
-            : {};
+        let replyOpts = {};
+        if (result.pendingAction && result.pendingAction.confirmToken && !result.blocked) {
+            replyOpts = {
+                replyMarkup: {
+                    inline_keyboard: [[
+                        { text: `✅ ${result.pendingAction.confirmLabel || '확인'}`, callback_data: `cb:ai:confirm:${result.pendingAction.confirmToken}` },
+                        { text: '취소', callback_data: `cb:ai:cancel:${result.pendingAction.confirmToken}` }
+                    ]]
+                }
+            };
+        } else if (result.undoToken && !result.blocked) {
+            replyOpts = { replyMarkup: { inline_keyboard: [[{ text: '↩️ 방금 등록 취소', callback_data: `cb:ai:undo:${result.undoToken}` }]] } };
+        }
 
         if (placeholder && placeholder.message_id && formattedHtml.length <= 3800) {
             const edited = await editTelegramMessage(token, chatId, placeholder.message_id, formattedHtml, replyOpts);

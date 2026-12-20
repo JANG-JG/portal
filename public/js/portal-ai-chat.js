@@ -341,7 +341,14 @@
 
             const data = await res.json();
             if (data.success && data.answer) {
-                appendMessageBubble('assistant', data.answer, aiTimestamp);
+                const bubbleRow = appendMessageBubble('assistant', data.answer, aiTimestamp, {
+                    pendingAction: data.pendingAction || null,
+                    undoToken: data.undoToken || null
+                });
+                if (bubbleRow && data.pendingAction && window.JgAiConfirm && typeof window.JgAiConfirm.renderConfirmCard === 'function') {
+                    const bubbleEl = bubbleRow.querySelector('.ai-bubble');
+                    if (bubbleEl) window.JgAiConfirm.renderConfirmCard(bubbleEl, data.pendingAction);
+                }
                 chatHistory.push({ role: 'assistant', content: data.answer, timestamp: aiTimestamp });
                 if (window.JgAiHistory) {
                     window.JgAiHistory.addMessageToActiveSession('assistant', data.answer, aiTimestamp);
@@ -414,9 +421,9 @@
         return safe;
     }
 
-    function appendMessageBubble(role, text, timestamp) {
+    function appendMessageBubble(role, text, timestamp, opts = null) {
         const msgContainer = document.getElementById('aiChatMessages');
-        if (!msgContainer) return;
+        if (!msgContainer) return null;
 
         const row = document.createElement('div');
         row.className = `ai-bubble-row ${role}`;
@@ -429,12 +436,43 @@
         }
 
         const timeStr = (window.JgAiHistory && window.JgAiHistory.formatMessageDateTime) ? window.JgAiHistory.formatMessageDateTime(timestamp) : '';
-        const isEligible = role === 'assistant' && text.length >= 25 && !text.includes('가족 위키에') && !text.includes('무엇을 도와드릴까요');
+        const isEligible = role === 'assistant' && text.length >= 25 && !text.includes('가족 위키에') && !text.includes('무엇을 도와드릴까요') && !(opts && opts.pendingAction);
         const wikiBtn = isEligible ? `<div style="margin-top:6px;display:flex;justify-content:flex-end;"><button type="button" class="ai-bubble-wiki-btn" style="font-size:11px;padding:3px 8px;border-radius:12px;border:1px solid #a7f3d0;background:#ecfdf5;color:#065f46;cursor:pointer;display:inline-flex;align-items:center;gap:3px;" onclick="window.saveChatBubbleToWiki(this)"><span>📚</span><span>위키로 저장</span></button></div>` : '';
 
         row.innerHTML = `<div class="ai-bubble-wrap"><div class="ai-bubble">${htmlContent}${wikiBtn}</div>${timeStr ? `<span class="ai-bubble-time">${timeStr}</span>` : ''}</div>`;
+        if (opts && opts.undoToken) {
+            const bubbleEl = row.querySelector('.ai-bubble');
+            if (bubbleEl) {
+                const undoWrap = document.createElement('div');
+                undoWrap.style.cssText = 'margin-top:6px;display:flex;justify-content:flex-end;';
+                const undoBtn = document.createElement('button');
+                undoBtn.type = 'button';
+                undoBtn.className = 'ai-confirm-btn is-secondary';
+                undoBtn.dataset.undoToken = String(opts.undoToken);
+                undoBtn.textContent = '↩️ 방금 등록 취소';
+                undoBtn.onclick = async () => {
+                    undoBtn.disabled = true;
+                    undoBtn.textContent = '취소 중...';
+                    try {
+                        const r = await fetch('/api/ai/action/undo', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ undoToken: undoBtn.dataset.undoToken })
+                        });
+                        const d = await r.json().catch(() => ({}));
+                        undoBtn.textContent = d.success ? '✅ 등록 취소됨' : (d.message || '취소 불가');
+                    } catch (_) {
+                        undoBtn.disabled = false;
+                        undoBtn.textContent = '↩️ 방금 등록 취소';
+                    }
+                };
+                undoWrap.appendChild(undoBtn);
+                bubbleEl.appendChild(undoWrap);
+            }
+        }
         if (isEligible) row.dataset.rawText = text;
         msgContainer.appendChild(row);
+        return row;
     }
 
     window.saveChatBubbleToWiki = async function(btn) {

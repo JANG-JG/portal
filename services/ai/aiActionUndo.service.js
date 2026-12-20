@@ -6,6 +6,9 @@
  */
 
 const { db, portalDb, wikiDb } = require('../db');
+const { dbRun: outingDbRun } = require('../outing/outingDb.service');
+const { getInternalServiceUrls, requestInternalJson } = require('../internalApi.service');
+const { invalidateWikiCalendarCache } = require('../calendar/providers/wiki.provider');
 const { invalidateSummaryCache } = require('../portalSummary.service');
 const { isAdmin } = require('./aiDataFetchers.service');
 
@@ -142,6 +145,37 @@ async function undoRecentAction({ user, undoToken = null }) {
                     deleted = res.changes > 0;
                 }
             }
+        } else if (entry.actionType === 'OUTING_WISH' && entry.id) {
+            const res = isAdmin(user)
+                ? await outingDbRun('DELETE FROM outing_places WHERE id = ?', [entry.id])
+                : await outingDbRun('DELETE FROM outing_places WHERE id = ? AND created_by = ?', [entry.id, entry.userId]);
+            deleted = res.changes > 0;
+        } else if (entry.actionType === 'WIKI_TODO' && entry.id) {
+            const res = await requestInternalJson({
+                baseUrl: getInternalServiceUrls().wiki,
+                path: `/api/wiki/todo/delete/${encodeURIComponent(String(entry.id))}`,
+                method: 'POST',
+                headers: {
+                    'X-User-Role': isAdmin(user) ? 'admin' : 'family',
+                    'X-User-Name': encodeURIComponent(user?.nickname || user?.username || '가족')
+                },
+                timeoutMs: 4000
+            });
+            deleted = Boolean(res.ok && res.data && res.data.success);
+            if (deleted) invalidateWikiCalendarCache();
+        } else if (entry.actionType === 'WIKI_DDAY' && entry.id) {
+            const res = await requestInternalJson({
+                baseUrl: getInternalServiceUrls().wiki,
+                path: `/api/wiki/dday/delete/${encodeURIComponent(String(entry.id))}`,
+                method: 'POST',
+                headers: {
+                    'X-User-Role': isAdmin(user) ? 'admin' : 'family',
+                    'X-User-Name': encodeURIComponent(user?.nickname || user?.username || '가족')
+                },
+                timeoutMs: 4000
+            });
+            deleted = Boolean(res.ok && res.data && res.data.success);
+            if (deleted) invalidateWikiCalendarCache();
         }
 
         recentUndoMap.delete(entry.undoToken);

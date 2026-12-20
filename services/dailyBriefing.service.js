@@ -195,6 +195,100 @@ function getScheduleBriefing(todayEvents) {
     };
 }
 
+function getKstDayDiff(dateStr) {
+    const clean = String(dateStr || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+    const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
+    const target = new Date(`${clean}T00:00:00+09:00`);
+    const today = new Date(`${todayStr}T00:00:00+09:00`);
+    if (Number.isNaN(target.getTime()) || Number.isNaN(today.getTime())) return null;
+    return Math.round((target - today) / 86400000);
+}
+
+/**
+ * 🌟 통합 일상 허브 한 줄 요약 배지 목록 (D-Day / 배당·실적(관리자 전용) / 아이 학습 / 주말 나들이)
+ */
+function buildHubHighlights(summary, isAdmin) {
+    const highlights = [];
+    if (!summary) return highlights;
+
+    // 1. 위키 D-Day (오늘 ~ 7일 이내)
+    const ddays = summary.wiki && Array.isArray(summary.wiki.ddays) ? summary.wiki.ddays : [];
+    const nearDdays = ddays
+        .map((d) => ({ item: d, diff: getKstDayDiff(d.targetDate || d.target_date) }))
+        .filter((x) => x.diff !== null && x.diff >= 0 && x.diff <= 7)
+        .sort((a, b) => a.diff - b.diff);
+    if (nearDdays.length > 0) {
+        const first = nearDdays[0];
+        const tag = first.diff === 0 ? '오늘' : `D-${first.diff}`;
+        const extra = nearDdays.length > 1 ? ` 외 ${nearDdays.length - 1}건` : '';
+        highlights.push({
+            key: 'dday',
+            icon: '⏳',
+            label: '디데이',
+            text: `${tag} ${first.item.title}${extra}`,
+            href: '/wiki'
+        });
+    }
+
+    // 2. 자산 배당·실적 일정 (관리자 전용 — 가족 사용자 원천 제외)
+    if (isAdmin && Array.isArray(summary.assetSchedule) && summary.assetSchedule.length > 0) {
+        const nearAssets = summary.assetSchedule
+            .map((ev) => ({ item: ev, diff: getKstDayDiff(ev.date) }))
+            .filter((x) => x.diff !== null && x.diff >= 0 && x.diff <= 7)
+            .sort((a, b) => a.diff - b.diff);
+        if (nearAssets.length > 0) {
+            const first = nearAssets[0];
+            const tag = first.diff === 0 ? '오늘' : `D-${first.diff}`;
+            const extra = nearAssets.length > 1 ? ` 외 ${nearAssets.length - 1}건` : '';
+            highlights.push({
+                key: 'asset',
+                icon: first.item.type === 'asset-earnings' ? '📊' : '💰',
+                label: '배당·실적',
+                text: `${tag} ${first.item.title}${extra}`,
+                href: 'https://asset.j-jg.cc/'
+            });
+        }
+    }
+
+    // 3. 아이 학습 현황
+    const studyChildren = summary.studySummary && Array.isArray(summary.studySummary.children) ? summary.studySummary.children : [];
+    if (studyChildren.length > 0) {
+        const parts = studyChildren.slice(0, 2).map((c) => `${c.name} ${c.todayCompletedMissions}/${c.todayTotalMissions}`);
+        highlights.push({
+            key: 'study',
+            icon: '🎒',
+            label: '아이 학습',
+            text: `${parts.join(' · ')} 미션 완료`,
+            href: '/study'
+        });
+    }
+
+    // 4. 주말 나들이 현황
+    const outing = summary.outingSummary;
+    if (outing && outing.available) {
+        let outingText = '';
+        if (Array.isArray(outing.upcomingTrips) && outing.upcomingTrips.length > 0) {
+            outingText = `예정 여행: ${outing.upcomingTrips[0].title}`;
+        } else if (outing.weekendPick && outing.weekendPick.placeName) {
+            outingText = `주말 예정: ${outing.weekendPick.placeName}`;
+        } else if (outing.wishlistCount > 0) {
+            outingText = `찜한 곳 ${outing.wishlistCount}곳`;
+        }
+        if (outingText) {
+            highlights.push({
+                key: 'outing',
+                icon: '🗺️',
+                label: '주말 나들이',
+                text: outingText,
+                href: '/outing'
+            });
+        }
+    }
+
+    return highlights;
+}
+
 /**
  * 🌟 통합 능동형 데일리 브리핑 객체 빌드
  */
@@ -213,9 +307,11 @@ function generateDailyBriefing({ summary, todayEvents = [], userRole = 'admin', 
     const health = getHealthBriefing(blood, medication, hasBloodAccess);
     const schedule = getScheduleBriefing(todayEvents);
     const wikiTip = (summary && summary.wiki && summary.wiki.proactiveTip) ? summary.wiki.proactiveTip : null;
+    const highlights = buildHubHighlights(summary, hasBloodAccess);
 
     // 원라이너 스마트 인사 (AI 비서 준비용)
-    const naturalSummary = [timeSlot.greeting, schedule.hasEvents ? schedule.text : '', weatherGuide].filter(Boolean).join(' ');
+    const highlightLine = highlights.length > 0 ? highlights.map((h) => `${h.label}: ${h.text}`).join(' · ') : '';
+    const naturalSummary = [timeSlot.greeting, schedule.hasEvents ? schedule.text : '', highlightLine, weatherGuide].filter(Boolean).join(' ');
 
     return {
         timeSlot: timeSlot.key,
@@ -238,6 +334,7 @@ function generateDailyBriefing({ summary, todayEvents = [], userRole = 'admin', 
         },
         health,
         schedule,
+        highlights,
         wikiTip: wikiTip ? {
             title: wikiTip.title,
             slug: wikiTip.slug,
@@ -260,5 +357,6 @@ module.exports = {
     getTimeSlot,
     getWeatherGuide,
     getHealthBriefing,
-    getScheduleBriefing
+    getScheduleBriefing,
+    buildHubHighlights
 };

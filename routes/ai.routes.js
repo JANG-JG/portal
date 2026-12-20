@@ -24,6 +24,7 @@ const { handleSseChatStream } = require('../services/aiStream.service');
 const { orchestrateChatRequest } = require('../services/ai/aiOrchestrator.service');
 const { recordAiAuditLog } = require('../services/aiAuditLog.service');
 const { undoRecentAction } = require('../services/ai/aiActionUndo.service');
+const { executeConfirmedAction } = require('../services/ai/aiOutingWikiActions.service');
 const { isServiceAllowed } = require('../services/moduleRegistry.service');
 
 // 🛡️ [보안 강화] AI 채팅 레이트 리미터 & 동시성 제어 (로컬 PC 과부하 및 DoS 방어)
@@ -109,6 +110,7 @@ router.get('/api/ai/briefing', authenticateToken, async (req, res) => {
             asset: summary.asset,
             wiki: summary.wiki,
             album: summary.album,
+            briefingHighlights: summary.briefing ? (summary.briefing.highlights || []) : [],
             userName
         }, forceRefresh);
 
@@ -225,6 +227,36 @@ router.post('/api/ai/chat', authenticateToken, async (req, res) => {
                 message: 'AI 비서와의 연결에 실패했습니다. (로컬 PC의 Ollama 상태를 확인하세요)'
             });
         }
+    }
+});
+
+// 3-2. 1단계 확인이 필요한 AI 액션(위키 할일·D-Day·약 복용 체크) 확정/취소 실행
+router.post('/api/ai/action/confirm', authenticateToken, async (req, res) => {
+    try {
+        const confirmToken = typeof req.body?.confirmToken === 'string' ? req.body.confirmToken.trim() : '';
+        const decision = typeof req.body?.decision === 'string' ? req.body.decision.trim().toLowerCase() : 'confirm';
+        if (!confirmToken || confirmToken.length < 10 || confirmToken.length > 80) {
+            return res.status(400).json({ success: false, message: '유효한 확인 토큰이 필요합니다.' });
+        }
+        if (decision !== 'confirm' && decision !== 'cancel') {
+            return res.status(400).json({ success: false, message: '올바른 처리 구분(confirm/cancel)이 필요합니다.' });
+        }
+        const result = await executeConfirmedAction({ user: req.user, confirmToken, decision });
+        recordAiAuditLog({
+            user: req.user,
+            requestType: decision === 'cancel' ? 'action_cancel' : 'action_confirm',
+            routedMode: 'action_agent',
+            model: 'action-agent',
+            toolsUsed: [result.actionType || 'CONFIRM'],
+            prompt: decision === 'cancel' ? '확인 액션 취소' : '확인 액션 실행',
+            durationMs: 0,
+            status: result.cancelled ? 'CANCELLED' : (result.success ? 'SUCCESS' : 'ERROR')
+        });
+        const statusCode = result.statusCode || (result.success ? 200 : 400);
+        res.status(statusCode).json(result);
+    } catch (err) {
+        console.error('[API /api/ai/action/confirm] 오류:', err);
+        res.status(500).json({ success: false, message: '확인 작업 처리 중 오류가 발생했습니다.' });
     }
 });
 

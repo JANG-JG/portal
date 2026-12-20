@@ -52,6 +52,9 @@
         // 5-1. 칩 4: 오늘의 선제적 위키 생활 지식 칩
         renderWikiTipChip(briefing.wikiTip);
 
+        // 5-2. 일상 허브 한 줄 요약 배지 (디데이 / 배당·실적 / 아이 학습 / 주말 나들이)
+        renderHubHighlights(briefing.highlights);
+
         // 6. 하단 자연어 가이드 문구
         const naturalEl = document.getElementById('briefingNaturalSummaryText');
         if (naturalEl) {
@@ -213,6 +216,55 @@
         } else {
             chip.style.display = 'none';
         }
+    }
+
+    /**
+     * 일상 허브 한 줄 요약 배지 렌더링 (XSS 방지: textContent 전용)
+     */
+    function renderHubHighlights(highlights) {
+        const container = document.getElementById('briefingHubHighlights');
+        if (!container) return;
+        container.innerHTML = '';
+
+        if (!Array.isArray(highlights) || highlights.length === 0) {
+            container.style.display = 'none';
+            return;
+        }
+
+        highlights.forEach((item) => {
+            if (!item || !item.text) return;
+            const href = String(item.href || '').trim();
+            const isSafeUrl = href.startsWith('https://') || (href.startsWith('/') && !href.startsWith('//'));
+            const el = document.createElement(isSafeUrl ? 'a' : 'div');
+            el.className = 'briefing-hub-pill';
+            if (isSafeUrl) {
+                el.href = href;
+                if (href.startsWith('https://')) {
+                    el.target = '_blank';
+                    el.rel = 'noopener noreferrer';
+                }
+            }
+
+            const iconSpan = document.createElement('span');
+            iconSpan.className = 'briefing-hub-pill-icon';
+            iconSpan.setAttribute('aria-hidden', 'true');
+            iconSpan.textContent = item.icon || '•';
+
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'briefing-hub-pill-label';
+            labelSpan.textContent = item.label || '';
+
+            const textSpan = document.createElement('span');
+            textSpan.className = 'briefing-hub-pill-text';
+            textSpan.textContent = item.text;
+
+            el.appendChild(iconSpan);
+            el.appendChild(labelSpan);
+            el.appendChild(textSpan);
+            container.appendChild(el);
+        });
+
+        container.style.display = container.childElementCount > 0 ? '' : 'none';
     }
 
     /**

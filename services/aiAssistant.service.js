@@ -168,10 +168,11 @@ function polishBriefingTone(text) {
  * - [원칙] /api/chat 표준 메시지 배열을 사용하여 Gemma/EXAONE 등 모든 모델 템플릿 호환
  * - [원칙] 날씨·미세먼지·시간대·복약 상태의 인과관계 모순을 차단하고 자연스러운 1~2문장 생성
  */
-async function generateAiDailyBriefing({ blood, medication, weather, todayEvents = [], asset = null, wiki = null, album = null, userName = '가족' }, forceRefresh = false) {
+async function generateAiDailyBriefing({ blood, medication, weather, todayEvents = [], asset = null, wiki = null, album = null, briefingHighlights = [], userName = '가족' }, forceRefresh = false) {
     const now = Date.now();
     const kstHour = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' })).getHours();
     const timeSlot = getTimeSlot(kstHour);
+    const safeHighlights = Array.isArray(briefingHighlights) ? briefingHighlights.slice(0, 4) : [];
 
     const userSlotKey = `${userName}::${timeSlot.key}`;
     const cacheKey = [
@@ -180,7 +181,8 @@ async function generateAiDailyBriefing({ blood, medication, weather, todayEvents
         weather ? `${weather.city || ''}|${weather.condition || ''}|${weather.temp || ''}` : 'noweather',
         medication ? (medication.is_today_taken ? 'med1' : 'med0') : 'nomed',
         blood ? (blood.is_today_measured ? 'bp1' : 'bp0') : 'nobp',
-        Array.isArray(todayEvents) ? todayEvents.length : 0
+        Array.isArray(todayEvents) ? todayEvents.length : 0,
+        safeHighlights.map((h) => `${h.key}:${h.text}`).join('|')
     ].join('::');
 
     const exactCached = briefingCacheMap.get(cacheKey);
@@ -255,6 +257,9 @@ async function generateAiDailyBriefing({ blood, medication, weather, todayEvents
     if (bloodText) situationLines.push(`- 오늘 혈압: ${bloodText}`);
     if (eventText) situationLines.push(`- 오늘 일정: ${eventText}`);
     if (nearDdayText) situationLines.push(`- 임박 디데이: ${nearDdayText}`);
+    if (safeHighlights.length > 0) {
+        situationLines.push(`- 생활 한 줄 요약: ${safeHighlights.map((h) => `[${h.label}] ${h.text}`).join(' / ')}`);
+    }
 
     const situationText = situationLines.join('\n');
 
@@ -377,15 +382,18 @@ async function askAiAssistant({ prompt, history = [], summaryContext = null, use
         };
     }
 
-    // ⚡ [액션 에이전트] 자연어 액션 의도 감지 (일정/혈압/메모 등록)
-    const actionResult = await handleActionIntent({ prompt: cleanPrompt, user, userName });
+    // ⚡ [액션 에이전트] 자연어 액션 의도 감지 (일정/혈압/메모/나들이/위키/약 체크)
+    const actionResult = await handleActionIntent({ prompt: cleanPrompt, history, user, userName });
     if (actionResult && actionResult.handled) {
         return {
-            success: true,
+            success: actionResult.success !== false,
             answer: actionResult.message,
             action: actionResult.meta,
             actionType: actionResult.actionType,
-            model: 'action-agent'
+            undoToken: actionResult.undoToken || null,
+            requiresConfirmation: Boolean(actionResult.requiresConfirmation),
+            pendingAction: actionResult.pendingAction || null,
+            model: actionResult.blockedByPolicy ? 'policy-guard' : 'action-agent'
         };
     }
 

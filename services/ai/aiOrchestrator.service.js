@@ -37,6 +37,7 @@ function resolveNeededTools(prompt, user) {
     const isUserAdmin = isAdmin(user);
     const hasBlood = isUserAdmin || isServiceAllowed(user, 'blood');
     const hasStudy = isUserAdmin || isServiceAllowed(user, 'study');
+    const hasOuting = isUserAdmin || isServiceAllowed(user, 'outing');
     const tools = new Set();
 
     // 1. 관리자 전용 데이터 질문 감지
@@ -77,8 +78,11 @@ function resolveNeededTools(prompt, user) {
     if (/(사진|앨범|찍은|추억|갤러리)/.test(text)) {
         tools.add('get_family_photos');
     }
-    if (/(학습|공부|미션|포인트|쿠폰|포켓몬)/.test(text) && hasStudy && user?.role !== 'kid') {
+    if (/(학습|공부|미션|숙제|포인트|쿠폰|포켓몬|도감|어린이\s*학습|아이\s*(공부|학습|진도))/.test(text) && hasStudy && user?.role !== 'kid') {
         tools.add('get_kids_study');
+    }
+    if (/(나들이|갈\s*만\s*한|맛집|위시\s*리스트|찜한|찜\s*목록|방문\s*이력|다녀온\s*곳|주말\s*(계획|코스|어디|나들이)|여행\s*코스)/.test(text) && hasOuting) {
+        tools.add('get_outing_places');
     }
 
     // 4. 캘린더, 메모, 저장 클립 질문 감지
@@ -106,6 +110,10 @@ function resolveNeededTools(prompt, user) {
             tools.add('get_asset_summary');
         } else {
             tools.add('get_news_top');
+        }
+        if (/(브리핑|오늘\s*(요약|안내|상황)|좋은\s*아침|굿모닝|상황\s*보고)/.test(text)) {
+            if (hasStudy && user?.role !== 'kid') tools.add('get_kids_study');
+            if (hasOuting) tools.add('get_outing_places');
         }
     }
 
@@ -320,7 +328,9 @@ async function orchestrateChatRequest({ req, res, prompt, history = [], user, pr
                 fullText: actionResult.message,
                 action: actionResult.meta,
                 actionType: actionResult.actionType,
-                undoToken: actionResult.undoToken || null
+                undoToken: actionResult.undoToken || null,
+                requiresConfirmation: Boolean(actionResult.requiresConfirmation),
+                pendingAction: actionResult.pendingAction || null
             }
         });
     }
@@ -426,6 +436,8 @@ async function runChatCompletion({
             model: actionResult.blockedByPolicy ? 'policy-guard' : 'action-agent',
             actionType: actionResult.actionType,
             undoToken: actionResult.undoToken || null,
+            requiresConfirmation: Boolean(actionResult.requiresConfirmation),
+            pendingAction: actionResult.pendingAction || null,
             toolsUsed: [actionResult.actionType || 'action']
         };
     }

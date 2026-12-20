@@ -150,6 +150,11 @@ function extractToolParams(toolName, prompt) {
         return query ? { query } : {};
     }
 
+    if (toolName === 'get_outing_places') {
+        const query = extractSearchKeyword(text, /(?:나들이|맛집|위시\s*리스트|찜\s*목록|찜한\s*곳|방문\s*이력|다녀온\s*곳|갈\s*만\s*한\s*곳|주말\s*계획|주말\s*코스|여행\s*코스)/gi);
+        return query ? { query } : {};
+    }
+
     return {};
 }
 

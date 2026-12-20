@@ -64,6 +64,7 @@ router.post('/', async (req, res) => {
             actionMemoEnabled,
             actionHealthEnabled,
             actionWikiEnabled,
+            actionOutingEnabled,
             smartCardProvider
         } = req.body;
 
@@ -93,6 +94,7 @@ router.post('/', async (req, res) => {
             actionMemoEnabled,
             actionHealthEnabled,
             actionWikiEnabled,
+            actionOutingEnabled,
             smartCardProvider
         });
 

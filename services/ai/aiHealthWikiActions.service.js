@@ -62,8 +62,116 @@ function dbRun(targetDb, sql, params = []) {
  */
 function isMedicationCheckCommand(prompt) {
     const text = String(prompt || '').trim();
-    if (/(어때|먹었나|먹었니|먹었어\?|남았|확인|알려|조회|언제)/.test(text)) return false;
-    return /(?:아침|점심|저녁|밤|오늘|방금)?\s*(?:혈압)?약\s*(?:을|를)?\s*(?:먹었어|먹었다|먹음|먹었어요|챙겼어|챙겨\s*먹었어|복용\s*(?:완료|체크|했어|했어요)|다\s*먹었어)[.!]?$/i.test(text);
+    if (/(어때|먹었나|먹었니|먹었어\?|남았|확인해\s*줘|알려|조회|언제|며칠)/.test(text)) return false;
+    return /(?:아침|점심|저녁|밤|오늘|방금)?\s*(?:혈압)?약\s*(?:을|를)?\s*(?:(?:먹었어|먹었다|먹음|먹었어요|챙겼어|챙겨\s*먹었어|다\s*먹었어)(?:\s*(?:체크|기록|완료)\s*(?:해\s*줘|해줘|해주세요|해|줘)?)?|복용\s*(?:완료|체크|했어|했어요)(?:\s*(?:해\s*줘|해줘|해주세요|해|줘)?)?)[.!]?$/i.test(text);
+}
+
+async function prepareMedicationCheckCandidate(prompt, user) {
+    if (!hasBloodAccess(user)) {
+        return { ok: false, message: '건강 관리 서비스 접근 권한이 없어 약 복용을 기록할 수 없어요.' };
+    }
+    const userId = user.username || 'admin';
+    const adminFlag = isAdminUser(user) ? 1 : 0;
+    const now = getKstNow();
+
+    const meds = await dbAll(
+        db,
+        `SELECT * FROM health_medications WHERE is_active = 1 AND (user_id = ? OR share_with_family = 1 OR ? = 1) ORDER BY CASE WHEN user_id = ? THEN 0 ELSE 1 END, id DESC LIMIT 10`,
+        [userId, adminFlag, userId]
+    );
+    if (!meds.length) {
+        return { ok: false, message: '현재 등록되어 있는 복용 중인 약이 없습니다. 건강 관리에서 약을 먼저 등록해 주세요!' };
+    }
+
+    const matched = meds.find((m) => prompt.includes(m.med_name) || (m.target_label && prompt.includes(m.target_label))) || meds[0];
+    const slotTime = /아침/.test(prompt) ? '08:00' : (/점심/.test(prompt) ? '12:30' : (/저녁|밤/.test(prompt) ? '19:00' : now.timeStr));
+
+    const existing = await dbGet(
+        db,
+        `SELECT id FROM health_medication_logs WHERE medication_id = ? AND log_date = ? AND slot_time = ?`,
+        [matched.id, now.dateStr, slotTime]
+    );
+    if (existing) {
+        return { ok: true, alreadyTaken: true, medName: matched.med_name, slotTime };
+    }
+
+    return {
+        ok: true,
+        alreadyTaken: false,
+        medicationId: matched.id,
+        medName: matched.med_name,
+        targetLabel: matched.target_label || '본인',
+        remainCount: matched.remain_count,
+        dateStr: now.dateStr,
+        slotTime
+    };
+}
+
+async function executeConfirmedMedicationCheck({ medicationId, slotTime, dateStr }, user) {
+    if (!hasBloodAccess(user)) {
+        return { success: false, message: '건강 관리 서비스 접근 권한이 없어 약 복용을 기록할 수 없어요.' };
+    }
+    const userId = user.username || 'admin';
+    const adminFlag = isAdminUser(user) ? 1 : 0;
+    const now = getKstNow();
+    const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '')) ? String(dateStr) : now.dateStr;
+    const targetSlot = /^\d{2}:\d{2}$/.test(String(slotTime || '')) ? String(slotTime) : now.timeStr;
+
+    const matched = await dbGet(
+        db,
+        `SELECT * FROM health_medications WHERE id = ? AND is_active = 1 AND (user_id = ? OR share_with_family = 1 OR ? = 1) LIMIT 1`,
+        [Number(medicationId), userId, adminFlag]
+    );
+    if (!matched) {
+        return { success: false, message: '해당 약 정보를 찾을 수 없거나 접근 권한이 없어요.' };
+    }
+
+    const existing = await dbGet(
+        db,
+        `SELECT id FROM health_medication_logs WHERE medication_id = ? AND log_date = ? AND slot_time = ?`,
+        [matched.id, targetDate, targetSlot]
+    );
+    if (existing) {
+        return {
+            success: true,
+            actionType: 'MEDICATION_CHECK',
+            message: `✅ **${matched.med_name}** (${targetSlot}) 복용은 오늘 이미 완료로 기록되어 있어요!`
+        };
+    }
+
+    const ins = await dbRun(
+        db,
+        `INSERT INTO health_medication_logs (medication_id, user_id, checked_by_user_id, log_date, slot_time, status, taken_at)
+         VALUES (?, ?, ?, ?, ?, 'taken', datetime('now', 'localtime'))`,
+        [matched.id, matched.user_id, userId, targetDate, targetSlot]
+    );
+
+    const prevRemainCount = matched.remain_count;
+    let remainMsg = '';
+    if (prevRemainCount !== null && prevRemainCount !== undefined) {
+        const nextRemain = Math.max(0, Number(prevRemainCount) - 1);
+        await dbRun(
+            db,
+            `UPDATE health_medications SET remain_count = ?, is_active = CASE WHEN med_type = 'course' AND ? = 0 THEN 0 ELSE is_active END, updated_at = datetime('now', 'localtime') WHERE id = ?`,
+            [nextRemain, nextRemain, matched.id]
+        );
+        remainMsg = `\n- **남은 횟수**: ${nextRemain}회`;
+    }
+
+    try { invalidateSummaryCache(); } catch (_) {}
+    const targetTag = matched.target_label && matched.target_label !== '본인' ? `[${matched.target_label}] ` : '';
+    return {
+        success: true,
+        actionType: 'MEDICATION_CHECK',
+        undoMeta: {
+            actionType: 'MEDICATION_CHECK',
+            logId: ins.lastID,
+            medicationId: matched.id,
+            prevRemainCount,
+            label: `${targetTag}${matched.med_name} 복용 체크`
+        },
+        message: `💊 **${targetTag}${matched.med_name}** 복용 완료를 기록했어요!\n\n- **복용 날짜**: ${targetDate}\n- **체크 시간**: ${targetSlot}${remainMsg}\n\n👉 [**약 챙겨먹기 바로가기**](/go/blood?path=/dashboard.html#meds)`
+    };
 }
 
 async function executeMedicationCheckAction(prompt, user) {
@@ -366,6 +474,8 @@ module.exports = {
     hasBloodAccess,
     hasWikiAccess,
     isMedicationCheckCommand,
+    prepareMedicationCheckCandidate,
+    executeConfirmedMedicationCheck,
     executeMedicationCheckAction,
     parseFeverAction,
     executeFeverAction,

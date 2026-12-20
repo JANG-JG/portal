@@ -10,6 +10,7 @@ const { searchAlbumPhotos } = require('./albumSummary.service');
 const { searchNewsByKeyword, getRecentBreaking, getLatestByCategories, getDailyWeatherSummary } = require('./newsHeadline.service');
 const { describeFeelKo, koreanizeWeatherWords } = require('./weatherKo.util');
 const { buildExtractedContext, isForecastQuery } = require('./aiDataExtractor.service');
+const { fetchOutingContext, fetchStudyContext, formatOutingContextText, formatStudyContextText } = require('./ai/aiOutingStudyContext.service');
 const { ADMIN_USERS } = require('../config/constants');
 
 /**
@@ -109,6 +110,16 @@ function detectIntents(prompt) {
     // 8. 가족 위키 / 매뉴얼 / 생활 팁
     if (/(위키|wiki|매뉴얼|사용법|설명서|방법|요리|레시피|비번|가이드|생활\s*팁|꿀팁|노하우|살림)/.test(p)) {
         intents.add('WIKI');
+    }
+
+    // 9. 나들이 / 맛집 / 찜 목록 / 방문 이력 / 여행 계획
+    if (/(나들이|갈\s*만\s*한|맛집|위시\s*리스트|찜|방문\s*이력|다녀온\s*곳|주말\s*(계획|나들이|코스)|여행\s*계획)/.test(p)) {
+        intents.add('OUTING');
+    }
+
+    // 10. 어린이 학습실 / 아이 진도 / 미션 / 포켓몬 도감
+    if (/(학습|공부|미션|숙제|포켓몬|도감|어린이\s*학습|아이\s*(공부|학습|진도))/.test(p)) {
+        intents.add('STUDY');
     }
 
     // 종합 현황이나 오늘 상태 브리핑 질의인 경우에만 GENERAL_OVERVIEW 추가 (단순 대화 시 불필요한 데이터 주입 방지)
@@ -341,6 +352,27 @@ async function buildAiChatPrompt({ prompt, history = [], summaryContext = null, 
         // 추출 실패 시 무중단 진행
     }
 
+    // 나들이 / 어린이 학습실 동적 컨텍스트 (RBAC 격리 + 실패 시 무중단 진행)
+    let outingGuide = '';
+    if (intents.has('OUTING') || intents.has('GENERAL_OVERVIEW')) {
+        try {
+            const outingData = await fetchOutingContext(user, cleanPrompt);
+            if (outingData && outingData.available) {
+                outingGuide = `\n\n[우리 가족 나들이·맛집 현황]\n${formatOutingContextText(outingData)}`;
+            }
+        } catch (_) {}
+    }
+
+    let studyGuide = '';
+    if (intents.has('STUDY') || intents.has('GENERAL_OVERVIEW')) {
+        try {
+            const studyData = await fetchStudyContext(user);
+            if (studyData && studyData.available) {
+                studyGuide = `\n\n[어린이 학습실 현황]\n${formatStudyContextText(studyData)}`;
+            }
+        } catch (_) {}
+    }
+
     const now = new Date();
     const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
     const kst = new Date(utc + (9 * 60 * 60000));
@@ -351,7 +383,7 @@ async function buildAiChatPrompt({ prompt, history = [], summaryContext = null, 
     const hour12 = kstHour % 12 === 0 ? 12 : kstHour % 12;
     const currentTimeKo = `${ampm} ${hour12}시 ${kstMin}분`;
     const currentDateTimeStr = `${kst.getFullYear()}년 ${kst.getMonth() + 1}월 ${kst.getDate()}일 (${days[kst.getDay()]}요일) ${currentTimeKo}`;
-    const contextParts = [targetedContext, matchedWikiGuide, matchedAlbumGuide, matchedNewsGuide, matchedMarketGuide, dailyWeatherGuide, extractedGuide].filter(Boolean).join('\n').trim();
+    const contextParts = [targetedContext, matchedWikiGuide, matchedAlbumGuide, outingGuide, studyGuide, matchedNewsGuide, matchedMarketGuide, dailyWeatherGuide, extractedGuide].filter(Boolean).join('\n').trim();
 
     // 초기 도입 당시의 자연스럽고 다정한 프롬프트 스타일로 복원 (LG EXAONE 4.0 기준)
     let adminGuardNote = '';

@@ -5,6 +5,8 @@
  * - [규칙 2] 100% 일상 친화적 한국어 인터페이스 | [규칙 3] 500줄 이하 모듈화
  */
 
+const { formatOutingContextText, formatStudyContextText } = require('./aiOutingStudyContext.service');
+
 /** 🕒 한국 표준시(KST) 현재 시각 및 요일 정보 생성 */
 function getKstContext() {
     const now = new Date();
@@ -133,7 +135,8 @@ const TOOL_DISPLAY_NAMES = {
     get_saved_clips: '내 저장 웹 클립',
     get_family_wiki: '가족 위키 지식',
     get_family_photos: '가족 앨범 사진',
-    get_kids_study: '아이 학습 미션·포인트'
+    get_kids_study: '아이 학습 미션·포인트',
+    get_outing_places: '가족 나들이·맛집 찜과 방문 기록'
 };
 
 /**
@@ -347,15 +350,11 @@ function formatToolDataToContext(toolName, data) {
             break;
 
         case 'get_kids_study':
-            if (Array.isArray(data.children) && data.children.length > 0) {
-                text += `- 아이별 오늘(${data.today}) 학습 미션 및 포인트:\n`;
-                data.children.forEach((c) => {
-                    text += `  - ${c.emoji} ${c.name}: 오늘 미션 ${c.todayCompletedMissions}/${c.todayTotalMissions}건 완료, 보유 포인트 ${c.points}P\n`;
-                });
-            }
-            if (Array.isArray(data.pendingCoupons) && data.pendingCoupons.length > 0) {
-                text += `- 승인 대기 중인 보상 쿠폰: ${data.pendingCoupons.map((p) => `${p.title}(${p.costPoints}P)`).join(', ')}\n`;
-            }
+            text += formatStudyContextText(data);
+            break;
+
+        case 'get_outing_places':
+            text += formatOutingContextText(data);
             break;
 
         case 'get_saved_clips':

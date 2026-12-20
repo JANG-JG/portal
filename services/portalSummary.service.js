@@ -9,6 +9,9 @@ const { getTodayCalendarEvents } = require('./calendarSummary.service');
 const { getWikiSummary, fetchProactiveWikiTip } = require('./wikiSummary.service');
 const { getAlbumSummary } = require('./albumSummary.service');
 const { getTopNewsIssues } = require('./newsHeadline.service');
+const { fetchAssetEvents } = require('./calendar/providers/asset.provider');
+const { fetchOutingContext, fetchStudyContext } = require('./ai/aiOutingStudyContext.service');
+const { isServiceAllowed } = require('./moduleRegistry.service');
 
 // KST (Asia/Seoul) 기준 현재 또는 오프셋 시각 문자열 생성 헬퍼 (YYYY-MM-DD HH:mm:ss)
 function getKstDateTimeString(offsetMinutes = 0) {
@@ -249,7 +252,31 @@ async function buildSummaryData() {
     // 8) 오늘 캘린더 일정 Promise (portal.db 기반 복호화 조회)
     const calendarPromise = getTodayCalendarEvents(1, true).catch(() => []);
 
-    const [blood, medication, hospital, memoData, assetQuoteResult, weather, newsRecommendation, breakingArticles, marketData, todayEvents, wikiData, albumData, topIssues] = await Promise.all([
+    const maxAssetDate = new Date(Date.now() + 7 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
+    const assetSchedulePromise = fetchAssetEvents({ isAdmin: true })
+        .then((events) => (Array.isArray(events) ? events.filter((e) => e.date >= todayKst && e.date <= maxAssetDate).slice(0, 4) : []))
+        .catch(() => []);
+    const studyBriefingPromise = fetchStudyContext({ role: 'admin', username: 'system' }).catch(() => null);
+    const outingBriefingPromise = fetchOutingContext({ role: 'admin', username: 'system' }).catch(() => null);
+
+    const [
+        blood,
+        medication,
+        hospital,
+        memoData,
+        assetQuoteResult,
+        weather,
+        newsRecommendation,
+        breakingArticles,
+        marketData,
+        todayEvents,
+        wikiData,
+        albumData,
+        topIssues,
+        assetSchedule,
+        studySummary,
+        outingSummary
+    ] = await Promise.all([
         bloodPromise,
         medicationPromise,
         hospitalPromise,
@@ -262,7 +289,10 @@ async function buildSummaryData() {
         calendarPromise,
         getWikiSummary(),
         getAlbumSummary(),
-        getTopNewsIssues(todayKst, 5).catch(() => [])
+        getTopNewsIssues(todayKst, 5).catch(() => []),
+        assetSchedulePromise,
+        studyBriefingPromise,
+        outingBriefingPromise
     ]);
 
     const enrichedAssets = (assetQuoteResult && assetQuoteResult.enrichedAssets) ? assetQuoteResult.enrichedAssets : [];
@@ -416,7 +446,10 @@ async function buildSummaryData() {
         },
         todayEvents: todayEvents || [],
         wiki: wikiData || null,
-        album: albumData || null
+        album: albumData || null,
+        assetSchedule: assetSchedule || [],
+        studySummary: studySummary || null,
+        outingSummary: outingSummary || null
     };
 }
 
@@ -459,11 +492,19 @@ async function attachUserWeather(baseSummary, reqUser) {
     };
 
     // 🛡️ 혈압·복약·자산은 관리자 전용 기능 -> 비관리자 요청 시 데이터 원천 차단
-    if (!reqUser || reqUser.role !== 'admin') {
+    const isAdminUserRole = Boolean(reqUser && reqUser.role === 'admin');
+    if (!isAdminUserRole) {
         result.blood = null;
         result.medication = null;
         result.hospital = null;
         result.asset = null;
+        result.assetSchedule = null;
+    }
+    if (!reqUser || reqUser.role === 'kid' || (!isAdminUserRole && !isServiceAllowed(reqUser, 'study'))) {
+        result.studySummary = null;
+    }
+    if (!reqUser || (!isAdminUserRole && !isServiceAllowed(reqUser, 'outing'))) {
+        result.outingSummary = null;
     }
 
     // 💡 날씨 맞춤형 위키 생활 팁 보강

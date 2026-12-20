@@ -70,6 +70,7 @@
                 setChk('toggleAiActionMemo', data.config.actionMemoEnabled);
                 setChk('toggleAiActionHealth', data.config.actionHealthEnabled);
                 setChk('toggleAiActionWiki', data.config.actionWikiEnabled);
+                setChk('toggleAiActionOuting', data.config.actionOutingEnabled);
                 const smartProviderEl = document.getElementById('selectAiSmartCardProvider');
                 if (smartProviderEl) smartProviderEl.value = data.config.smartCardProvider || 'local_first';
 
@@ -176,6 +177,7 @@
                     actionMemoEnabled: document.getElementById('toggleAiActionMemo') ? document.getElementById('toggleAiActionMemo').checked : true,
                     actionHealthEnabled: document.getElementById('toggleAiActionHealth') ? document.getElementById('toggleAiActionHealth').checked : true,
                     actionWikiEnabled: document.getElementById('toggleAiActionWiki') ? document.getElementById('toggleAiActionWiki').checked : true,
+                    actionOutingEnabled: document.getElementById('toggleAiActionOuting') ? document.getElementById('toggleAiActionOuting').checked : true,
                     smartCardProvider: (document.getElementById('selectAiSmartCardProvider') || {}).value || 'local_first'
                 })
             });

@@ -616,6 +616,9 @@
                     }
                     contentEl.innerHTML = renderAiMarkdown(accumulatedText) + sourcesHtml;
                 }
+                if (doneData && doneData.pendingAction && contentEl && window.JgAiConfirm && typeof window.JgAiConfirm.renderConfirmCard === 'function') {
+                    window.JgAiConfirm.renderConfirmCard(contentEl, doneData.pendingAction);
+                }
                 refreshActions();
                 if (doneData && doneData.undoToken && actionsEl) {
                     const undoBtn = document.createElement('button');

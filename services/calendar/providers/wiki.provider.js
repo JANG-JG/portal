@@ -156,7 +156,13 @@ async function fetchWikiTodoEvents() {
     return events;
 }
 
+function invalidateWikiCalendarCache() {
+    cache.dday.expiresAt = 0;
+    cache.todo.expiresAt = 0;
+}
+
 module.exports = {
     fetchWikiDdayEvents,
-    fetchWikiTodoEvents
+    fetchWikiTodoEvents,
+    invalidateWikiCalendarCache
 };

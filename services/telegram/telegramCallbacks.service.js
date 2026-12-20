@@ -267,6 +267,20 @@ async function handleTelegramCallbackQuery(token, cbQuery) {
                 answerCallbackQuery,
                 editTelegramMessage
             });
+        } else if (domain === 'ai' && (action === 'confirm' || action === 'cancel')) {
+            const { executeConfirmedAction } = require('../ai/aiOutingWikiActions.service');
+            const actUser = { username: authUser.portalUsername || 'upt0731', role: authUser.role || 'family', nickname: authUser.nickname || authUser.portalUsername || '가족' };
+            const actRes = await executeConfirmedAction({ user: actUser, confirmToken: arg1 || '', decision: action });
+            const toastMsg = actRes.cancelled ? '요청을 취소했어요.' : (actRes.success ? '처리되었어요!' : (actRes.message || '처리할 수 없어요.'));
+            await answerCallbackQuery(token, cbQuery.id, toastMsg.slice(0, 120), !actRes.success);
+            if (cbQuery.message?.chat?.id && cbQuery.message?.message_id) {
+                const chatId = String(cbQuery.message.chat.id);
+                const opts = (actRes.undoToken && actRes.success && !actRes.cancelled)
+                    ? { replyMarkup: { inline_keyboard: [[{ text: '↩️ 방금 등록 취소', callback_data: `cb:ai:undo:${actRes.undoToken}` }]] } }
+                    : {};
+                await editTelegramMessage(token, chatId, cbQuery.message.message_id, escapeHtml(String(actRes.message || toastMsg).replace(/\*\*/g, '')), opts);
+            }
+            outcome = { status: actRes.success ? 'ok' : 'error', detail: `${action}:${arg1 || 'none'}` };
         } else if (domain === 'ai' && action === 'undo') {
             const undoUser = { username: authUser.portalUsername || 'upt0731', role: authUser.role || 'family' };
             const undoRes = await undoRecentAction({ user: undoUser, undoToken: arg1 || null });

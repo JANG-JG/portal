@@ -27,6 +27,10 @@ const {
     fetchSavedClips,
     fetchKindergartenStatus
 } = require('./aiDataFetchersExtra.service');
+const {
+    fetchOutingContext,
+    fetchStudyContext
+} = require('./aiOutingStudyContext.service');
 
 /**
  * 📋 3계층 전체 도구 마스터 정의
@@ -157,12 +161,25 @@ const MASTER_TOOLS = {
     },
     get_kids_study: {
         name: 'get_kids_study',
-        description: '부모 계정에서 우리 아이의 오늘 학습 미션 달성 현황, 보유 포인트, 대기 중인 보상 쿠폰 요청을 확인합니다.',
+        description: '부모 계정에서 우리 아이의 오늘 학습 미션 달성 현황, 최근 7일 진도, 보유 포인트, 포켓몬 도감, 대기 중인 보상 쿠폰 요청을 확인합니다.',
         category: 'family',
         requiredService: 'study',
         disallowKid: true,
         parameters: { type: 'object', properties: {} },
-        handler: async (params, user) => fetchKidsStudySummary(user)
+        handler: async (params, user) => fetchStudyContext(user)
+    },
+    get_outing_places: {
+        name: 'get_outing_places',
+        description: '우리 가족 나들이·맛집 찜 목록, 최근 방문 이력, 예정된 가족 여행 및 확정 주말 계획을 조회합니다.',
+        category: 'family',
+        requiredService: 'outing',
+        parameters: {
+            type: 'object',
+            properties: {
+                query: { type: 'string', description: '검색할 장소·지역 키워드 (생략 시 전체 현황)' }
+            }
+        },
+        handler: async (params, user) => fetchOutingContext(user, params?.query)
     },
 
     // =========================================================================

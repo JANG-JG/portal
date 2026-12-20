@@ -37,6 +37,7 @@ const DEFAULT_AI_CONFIG = {
     actionMemoEnabled: true,
     actionHealthEnabled: true,
     actionWikiEnabled: true,
+    actionOutingEnabled: true,
     // 검색 스마트 지식 카드 AI 프로바이더 모드 ('gemini_first' | 'local_first' | 'local_only')
     smartCardProvider: 'gemini_first'
 };
@@ -49,7 +50,7 @@ const MODEL_KEYS = [
     'chatModelLabel', 'balancedModelLabel', 'gemma4bModelLabel', 'reasoningModelLabel'
 ];
 const ACTION_TOGGLE_KEYS = [
-    'actionCalendarEnabled', 'actionMemoEnabled', 'actionHealthEnabled', 'actionWikiEnabled'
+    'actionCalendarEnabled', 'actionMemoEnabled', 'actionHealthEnabled', 'actionWikiEnabled', 'actionOutingEnabled'
 ];
 
 let cachedConfig = { ...DEFAULT_AI_CONFIG };
