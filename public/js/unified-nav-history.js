@@ -101,9 +101,15 @@
         });
     }
 
+    function broadcastNotifSync() {
+        try {
+            localStorage.setItem('jg_notif_sync_ts', String(Date.now()));
+        } catch (e) {}
+    }
+
     async function fetchUnreadNotificationBadge() {
         try {
-            const res = await fetch(`${getBaseUrl()}/api/notification/unread-count`, { credentials: 'include' });
+            const res = await fetch(`${getBaseUrl()}/api/notification/unread-count`, { credentials: 'include', cache: 'no-store' });
             if (!res.ok) return;
             const data = await res.json();
             if (data && typeof data.unreadCount === 'number') {
@@ -266,7 +272,7 @@
     async function fetchNotificationHistory(isAppend = false) {
         try {
             if (!isAppend) notifHistoryOffset = 0;
-            const res = await fetch(`${getBaseUrl()}/api/notification/history?limit=${NOTIF_HISTORY_LIMIT}&offset=${notifHistoryOffset}`, { credentials: 'include' });
+            const res = await fetch(`${getBaseUrl()}/api/notification/history?limit=${NOTIF_HISTORY_LIMIT}&offset=${notifHistoryOffset}`, { credentials: 'include', cache: 'no-store' });
             if (!res.ok) return;
             const data = await res.json();
             const history = data.history || [];
@@ -300,6 +306,7 @@
                 renderCategoryChips();
                 renderFilteredNotificationList();
                 updateAllBadges(0);
+                broadcastNotifSync();
             }
         } catch (e) {}
     }
@@ -312,6 +319,7 @@
             renderCategoryChips();
             renderFilteredNotificationList();
             fetchUnreadNotificationBadge();
+            broadcastNotifSync();
         } catch (e) {}
 
         const item = notifHistoryListItems.find(i => i.id === id);
@@ -333,6 +341,7 @@
                 renderCategoryChips();
                 renderFilteredNotificationList();
                 fetchUnreadNotificationBadge();
+                broadcastNotifSync();
             }
         } catch (e) {
             alert('삭제 오류: ' + e.message);
@@ -350,6 +359,7 @@
                 renderCategoryChips();
                 renderFilteredNotificationList();
                 updateAllBadges(0);
+                broadcastNotifSync();
             }
         } catch (e) {
             alert('전체 삭제 오류: ' + e.message);
@@ -411,6 +421,18 @@
         fetchUnreadNotificationBadge();
         if (!window.__jgNotifBadgeTimer) {
             window.__jgNotifBadgeTimer = setInterval(fetchUnreadNotificationBadge, 60000);
+        }
+        if (!window.__jgNotifSyncBound) {
+            window.__jgNotifSyncBound = true;
+            window.addEventListener('pageshow', (e) => {
+                if (e && e.persisted) fetchUnreadNotificationBadge();
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') fetchUnreadNotificationBadge();
+            });
+            window.addEventListener('storage', (e) => {
+                if (e && e.key === 'jg_notif_sync_ts') fetchUnreadNotificationBadge();
+            });
         }
     }
 

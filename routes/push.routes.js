@@ -34,6 +34,9 @@ router.get('/vapid-key', (req, res) => {
     res.json({ success: true, publicKey: VAPID_PUBLIC_KEY, fingerprint: getVapidKeyFingerprint() });
 });
 
+// 동적 알림 상태/배지/내역 API 브라우저 캐시 차단
+router.use((req, res, next) => { res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0'); res.setHeader('Pragma', 'no-cache'); next(); });
+
 // 1-1. 내 기기 푸시 구독 상태 실시간 진단 API (삼성 인터넷 좀비 토큰 감지 포함)
 router.get('/status', authenticateToken, (req, res) => {
     const userId = req.user.username || 'admin';
