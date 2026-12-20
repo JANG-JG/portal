@@ -249,7 +249,7 @@ function fetchHealthRecordEvents({ userId, isAdmin }) {
                     });
                 });
             }
-            resolve([...events, ...childVaxEvents]);
+            resolve(events);
         });
     });
 }
