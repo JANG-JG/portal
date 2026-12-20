@@ -39,6 +39,24 @@ function initQuillEditors() {
         placeholder: '메모 내용을 자유롭게 작성하세요...',
         modules: { toolbar: quillToolbarOptions }
     });
+    bindQuillPlaceholderFix(memoQuill);
+    bindQuillPlaceholderFix(editMemoQuill);
+}
+function bindQuillPlaceholderFix(quillInstance) {
+    if (!quillInstance || !quillInstance.root) return;
+    const editorEl = quillInstance.root;
+    editorEl.addEventListener('compositionstart', () => {
+        editorEl.classList.add('is-composing');
+    });
+    editorEl.addEventListener('compositionend', () => {
+        editorEl.classList.remove('is-composing');
+        if (quillInstance.getText().trim().length > 0) {
+            editorEl.classList.remove('ql-blank');
+        }
+    });
+    editorEl.addEventListener('blur', () => {
+        editorEl.classList.remove('is-composing');
+    });
 }
 // 빠른 기록 바 클릭 핸들러 (모바일: 모달 오픈 / 데스크톱: 인라인 펼침)
 function handleQuickBarClick(e, presetCategory = '') {

@@ -45,6 +45,8 @@ body { background-color: var(--memo-bg-page); color: var(--memo-text-main); over
 .ql-container.ql-snow { border: none !important; font-family: inherit; font-size: 0.94rem; }
 .ql-editor { min-height: 95px; max-height: 320px; padding: 0.55rem 0 !important; color: #1e293b; line-height: 1.6; font-family: inherit; }
 .ql-editor.ql-blank::before { left: 0 !important; color: #94a3b8; font-style: normal; }
+.ql-editor.ql-blank:focus::before,
+.ql-editor.is-composing::before { content: none; }
 #editMemoQuill .ql-editor { min-height: 155px; max-height: 340px; }
 .memo-composer-toolbar { display: flex; justify-content: space-between; align-items: center; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid #f1f5f9; flex-wrap: wrap; gap: 0.75rem; }
 .memo-options-group { display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap; }

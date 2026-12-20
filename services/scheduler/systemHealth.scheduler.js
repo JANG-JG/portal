@@ -227,10 +227,14 @@ function checkDiskHealth(kstDateStr, kstTimeStr, currentTargetDateTime, sendBroa
 
     // 2. 메인 서버 루트 디스크 용량 점검 (5분마다)
     if (kstTimeStr.endsWith('0') || kstTimeStr.endsWith('5')) {
-        exec("df -k / | awk 'NR==2 {print $2, $3, $4, $5}'", (dfErr, dfStdout) => {
+        execFile('df', ['-P', '-k', '/'], { timeout: 3000 }, (dfErr, dfStdout) => {
             if (dfErr || !dfStdout) return;
             try {
-                const [totalBlocks, usedBlocks, availBlocks, usePercentStr] = dfStdout.trim().split(/\s+/);
+                const lines = dfStdout.trim().split('\n');
+                if (lines.length < 2) return;
+                const parts = lines[1].trim().split(/\s+/);
+                if (parts.length < 5) return;
+                const [, totalBlocks, usedBlocks, availBlocks, usePercentStr] = parts;
                 const usePercent = parseInt(usePercentStr.replace('%', ''), 10);
                 if (!isNaN(usePercent) && usePercent >= 90) {
                     // 일 1회 제한 (하루 1번만 발송하여 도배 방지)

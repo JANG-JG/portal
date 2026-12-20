@@ -48,7 +48,7 @@ router.get('/overview', async (req, res) => {
         const currentCpuPercent = getCurrentCpuPercent();
         const latestPidCpuMap = getLatestPidCpuMap();
 
-        exec('pm2 jlist', { timeout: 3000 }, (err, stdout) => {
+        execFile('pm2', ['jlist'], { timeout: 3000, maxBuffer: 1024 * 1024 * 2 }, (err, stdout) => {
             let processes = [];
             if (!err && stdout) {
                 try {
