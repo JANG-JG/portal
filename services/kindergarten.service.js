@@ -40,6 +40,96 @@ const state = {
     maxLogs: 200,
     lastResult: null
 };
+let lastNotifiedExecutedAt = null;
+const RECENT_NOTIFY_WINDOW_MS = 6 * 60 * 60 * 1000;
+
+function parseExecutedAtKstMs(executedAtStr) {
+    if (!executedAtStr || typeof executedAtStr !== 'string') return null;
+    const m = executedAtStr.trim().match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})$/);
+    if (!m) return null;
+    const ms = Date.parse(`${m[1]}T${m[2]}+09:00`);
+    return Number.isFinite(ms) ? ms : null;
+}
+
+function formatBoardDownloadSummary(report) {
+    if (!report || typeof report !== 'object') return '';
+    const entries = Object.entries(report)
+        .filter(([, item]) => item && Number(item.downloaded) > 0)
+        .sort((a, b) => Number(b[1].downloaded) - Number(a[1].downloaded));
+    if (entries.length === 0) return '';
+    const top = entries.slice(0, 3).map(([name, item]) => `${String(name).slice(0, 24)} ${Number(item.downloaded)}장`);
+    const rest = entries.length - top.length;
+    return rest > 0 ? `${top.join(', ')} 외 ${rest}곳` : top.join(', ');
+}
+
+function buildKindergartenNotificationPayload(result) {
+    const total = Math.max(0, Number(result && result.total_downloaded) || 0);
+    const boardSummary = formatBoardDownloadSummary(result && result.report);
+    const executedAt = String((result && result.executed_at) || '').trim();
+    return {
+        service_key: 'album',
+        event_type: 'album.kindergarten_synced',
+        recipient_id: 'role:all',
+        title: '🎒 유치원 새 사진 저장 완료',
+        body: `외장하드에 새 사진 ${total}장이 저장되었어요.${boardSummary ? ` (${boardSummary})` : ''}`,
+        action_url: '/kindergarten',
+        dedup_key: `kindergarten_synced:${executedAt}`
+    };
+}
+
+async function notifyKindergartenSynced(result, { requireRecent = false } = {}) {
+    if (!result || result.success !== true) return false;
+    const total = Number(result.total_downloaded) || 0;
+    const executedAt = String(result.executed_at || '').trim();
+    if (total <= 0 || !executedAt) return false;
+
+    if (requireRecent) {
+        const execMs = parseExecutedAtKstMs(executedAt);
+        if (execMs === null || Math.abs(Date.now() - execMs) > RECENT_NOTIFY_WINDOW_MS) {
+            return false;
+        }
+    }
+
+    const cfg = loadConfig();
+    if (lastNotifiedExecutedAt === executedAt || cfg.LAST_NOTIFIED_EXECUTED_AT === executedAt) {
+        return false;
+    }
+
+    lastNotifiedExecutedAt = executedAt;
+    cfg.LAST_NOTIFIED_EXECUTED_AT = executedAt;
+    cfg.LAST_RUN = result;
+    updateConfig(cfg);
+
+    const payload = buildKindergartenNotificationPayload(result);
+
+    if (isLocalWorker && process.env.IS_KINDERGARTEN_LOCAL_AGENT === 'true') {
+        const secret = process.env.INTERNAL_API_SECRET || '';
+        if (!secret) return false;
+        const baseUrl = (process.env.KINDERGARTEN_NOTIFY_PORTAL_URL || 'http://192.168.50.111:3004').replace(/\/+$/, '');
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4000);
+        try {
+            await fetch(`${baseUrl}/api/push/events`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Internal-Secret': secret },
+                body: JSON.stringify(payload),
+                signal: controller.signal
+            });
+            return true;
+        } catch (err) {
+            console.warn('[유치원서비스] 포털 알림 전달 실패:', err && err.message ? err.message : err);
+            return false;
+        } finally { clearTimeout(timer); }
+    }
+    try {
+        const { publishNotificationEvent } = require('./notification/hub.service');
+        await publishNotificationEvent(payload);
+        return true;
+    } catch (err) {
+        console.warn('[유치원서비스] 통합 알림 허브 발송 실패:', err && err.message ? err.message : err);
+        return false;
+    }
+}
 
 // 설정 로드
 function loadConfig() {
@@ -278,6 +368,8 @@ async function startCrawler() {
                         state.lastResult = JSON.parse(jsonBuffer);
                         cfg.LAST_RUN = state.lastResult;
                         updateConfig(cfg);
+                        notifyKindergartenSynced(state.lastResult, { requireRecent: false })
+                            .catch((e) => console.warn('[유치원서비스] 완료 알림 발송 실패:', e.message));
                     } catch (e) {
                         console.error('[유치원서비스] JSON 파싱 오류:', e);
                     }
@@ -333,6 +425,9 @@ async function getStatus() {
             clearTimeout(timeout);
             const data = await res.json();
             if (data.success) {
+                if (data.status && !data.status.isRunning && data.status.lastResult) {
+                    notifyKindergartenSynced(data.status.lastResult, { requireRecent: true }).catch(() => {});
+                }
                 return data.status;
             }
         } catch (e) {
@@ -399,5 +494,7 @@ module.exports = {
     saveCredentialsAndSettings,
     startCrawler,
     getStatus,
-    getCumulativeHistoryLog
+    getCumulativeHistoryLog,
+    buildKindergartenNotificationPayload,
+    notifyKindergartenSynced
 };

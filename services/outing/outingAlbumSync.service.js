@@ -7,6 +7,7 @@ const { albumDb } = require('../db');
 const { dbAll, dbGet, dbRun, writeOutingLog } = require('./outingDb.service');
 
 const MATCH_RADIUS_METERS = 500;
+const VISIT_MATCH_RADIUS_METERS = 1500;
 
 function haversineMeters(lat1, lng1, lat2, lng2) {
     const R = 6371000;
@@ -138,7 +139,7 @@ async function previewAlbumSync() {
                     caption: String(photo.caption || '').slice(0, 60),
                     location: String(photo.location || '').slice(0, 40),
                     taken_at: dateStr,
-                    url: `https://album.j-jg.cc/#photo-${pid}`
+                    url: `https://album.j-jg.cc/?photo_id=${pid}`
                 });
             }
         }
@@ -240,7 +241,236 @@ async function applyAlbumSync(items, username) {
     return { linkedCount, createdVisits, updatedVisits };
 }
 
+function queryPhotosByDatesAndIds(dates = [], ids = []) {
+    return new Promise((resolve) => {
+        if (!albumDb) return resolve([]);
+        const cleanDates = Array.from(new Set(
+            (dates || []).map((d) => String(d || '').slice(0, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+        )).slice(0, 80);
+        const cleanIds = Array.from(new Set(
+            (ids || []).map((n) => parseInt(n, 10)).filter((n) => Number.isFinite(n) && n > 0)
+        )).slice(0, 100);
+
+        const whereParts = [];
+        const params = [];
+        if (cleanDates.length > 0) {
+            whereParts.push(`substr(COALESCE(taken_at, created_at), 1, 10) IN (${cleanDates.map(() => '?').join(',')})`);
+            params.push(...cleanDates);
+        }
+        if (cleanIds.length > 0) {
+            whereParts.push(`id IN (${cleanIds.map(() => '?').join(',')})`);
+            params.push(...cleanIds);
+        }
+        if (whereParts.length === 0) return resolve([]);
+
+        const sql = `
+            SELECT id, thumbnail_filename, caption, location, latitude, longitude,
+                   COALESCE(taken_at, created_at) AS shot_at
+            FROM photos
+            WHERE ${whereParts.join(' OR ')}
+            ORDER BY COALESCE(taken_at, created_at) DESC, id DESC
+            LIMIT 300
+        `;
+        albumDb.all(sql, params, (err, rows) => {
+            if (err || !Array.isArray(rows)) return resolve([]);
+            resolve(rows);
+        });
+    });
+}
+
+function toMatchedPhotoItem(photo, matchReason, distanceM = null) {
+    const pid = Number(photo.id);
+    const thumbFile = String(photo.thumbnail_filename || '').trim();
+    return {
+        id: pid,
+        thumbnail_url: thumbFile ? `/album-uploads/thumbnails/${encodeURIComponent(thumbFile)}` : '',
+        caption: String(photo.caption || '').slice(0, 60),
+        location: String(photo.location || '').slice(0, 40),
+        taken_date: String(photo.shot_at || '').slice(0, 10),
+        match_reason: matchReason,
+        distance_m: Number.isFinite(distanceM) ? Math.round(distanceM) : null,
+        album_url: `https://album.j-jg.cc/?photo_id=${pid}`
+    };
+}
+
+function matchPhotosForVisit(place, visitedDate, linkedIds, photosById, photosByDate, maxCount = 8) {
+    const matched = [];
+    const seen = new Set();
+
+    // 1. 명시적으로 연결된 사진 우선
+    for (const pid of linkedIds) {
+        const photo = photosById.get(pid);
+        if (!photo || seen.has(pid)) continue;
+        seen.add(pid);
+        matched.push(toMatchedPhotoItem(photo, 'linked', null));
+    }
+
+    // 2. 당일 촬영 사진: GPS 1.5km 이내 우선 → 미포함/폴백
+    const sameDayPhotos = photosByDate.get(visitedDate) || [];
+    const placeHasGps = place && Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng));
+    const pLat = placeHasGps ? Number(place.lat) : null;
+    const pLng = placeHasGps ? Number(place.lng) : null;
+
+    const gpsHits = [];
+    const noGpsHits = [];
+    const allDateFallback = [];
+
+    for (const photo of sameDayPhotos) {
+        const pid = Number(photo.id);
+        if (seen.has(pid)) continue;
+        const hasGps = photo.latitude !== null && photo.latitude !== undefined
+            && photo.longitude !== null && photo.longitude !== undefined
+            && Number.isFinite(Number(photo.latitude)) && Number.isFinite(Number(photo.longitude));
+
+        if (placeHasGps && hasGps) {
+            const dist = haversineMeters(pLat, pLng, Number(photo.latitude), Number(photo.longitude));
+            if (dist <= VISIT_MATCH_RADIUS_METERS) {
+                gpsHits.push({ photo, dist });
+            } else {
+                allDateFallback.push({ photo, dist });
+            }
+        } else {
+            noGpsHits.push(photo);
+            allDateFallback.push({ photo, dist: null });
+        }
+    }
+
+    gpsHits.sort((a, b) => a.dist - b.dist);
+    for (const hit of gpsHits) {
+        const pid = Number(hit.photo.id);
+        if (seen.has(pid)) continue;
+        seen.add(pid);
+        matched.push(toMatchedPhotoItem(hit.photo, 'gps', hit.dist));
+    }
+
+    for (const photo of noGpsHits) {
+        const pid = Number(photo.id);
+        if (seen.has(pid)) continue;
+        seen.add(pid);
+        matched.push(toMatchedPhotoItem(photo, 'date', null));
+    }
+
+    if (gpsHits.length === 0 && noGpsHits.length === 0) {
+        for (const fb of allDateFallback) {
+            const pid = Number(fb.photo.id);
+            if (seen.has(pid)) continue;
+            seen.add(pid);
+            matched.push(toMatchedPhotoItem(fb.photo, 'date', fb.dist));
+        }
+    }
+
+    return {
+        matched_photos: matched.slice(0, maxCount),
+        matched_photo_total: matched.length
+    };
+}
+
+function indexPhotos(photos) {
+    const photosById = new Map();
+    const photosByDate = new Map();
+    for (const p of photos) {
+        const pid = Number(p.id);
+        if (!Number.isFinite(pid)) continue;
+        photosById.set(pid, p);
+        const dateStr = String(p.shot_at || '').slice(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+            if (!photosByDate.has(dateStr)) photosByDate.set(dateStr, []);
+            photosByDate.get(dateStr).push(p);
+        }
+    }
+    return { photosById, photosByDate };
+}
+
+/**
+ * 방문 기록 목록에 가족 사진첩 썸네일 자동 매칭 결과 부착
+ */
+async function attachMatchedPhotosToVisits(place, visits, { maxPerVisit = 8 } = {}) {
+    if (!Array.isArray(visits) || visits.length === 0) return [];
+    const dates = [];
+    const ids = [];
+    const normalizedVisits = visits.map((v) => {
+        const linkedIds = Array.isArray(v.album_photo_ids)
+            ? v.album_photo_ids.map(Number).filter((n) => Number.isFinite(n) && n > 0)
+            : parseJsonArray(v.album_photo_ids_json).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+        if (v.visited_date) dates.push(String(v.visited_date).slice(0, 10));
+        ids.push(...linkedIds);
+        return { ...v, album_photo_ids: linkedIds };
+    });
+
+    const photos = await queryPhotosByDatesAndIds(dates, ids);
+    const { photosById, photosByDate } = indexPhotos(photos);
+
+    return normalizedVisits.map((v) => {
+        const { matched_photos, matched_photo_total } = matchPhotosForVisit(
+            place,
+            String(v.visited_date || '').slice(0, 10),
+            v.album_photo_ids,
+            photosById,
+            photosByDate,
+            maxPerVisit
+        );
+        return { ...v, matched_photos, matched_photo_total };
+    });
+}
+
+/**
+ * 나들이 장소 카드 목록에 대표 매칭 썸네일(최대 3장) 일괄 부착
+ */
+async function attachPreviewPhotosToPlaces(places, visitsByPlaceMap, { maxPerPlace = 3 } = {}) {
+    if (!Array.isArray(places) || places.length === 0) return [];
+    const dates = [];
+    const ids = [];
+    for (const p of places) {
+        const pVisits = visitsByPlaceMap.get(p.id) || [];
+        for (const v of pVisits) {
+            if (v.visited_date) dates.push(String(v.visited_date).slice(0, 10));
+            const linkedIds = parseJsonArray(v.album_photo_ids_json).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+            ids.push(...linkedIds);
+        }
+    }
+    if (dates.length === 0 && ids.length === 0) {
+        return places.map((p) => ({ ...p, preview_photos: [], matched_photo_count: 0 }));
+    }
+
+    const photos = await queryPhotosByDatesAndIds(dates.slice(0, 60), ids.slice(0, 100));
+    const { photosById, photosByDate } = indexPhotos(photos);
+
+    return places.map((p) => {
+        const pVisits = visitsByPlaceMap.get(p.id) || [];
+        if (pVisits.length === 0) {
+            return { ...p, preview_photos: [], matched_photo_count: 0 };
+        }
+        const collected = [];
+        const seen = new Set();
+        for (const v of pVisits) {
+            const linkedIds = parseJsonArray(v.album_photo_ids_json).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+            const { matched_photos } = matchPhotosForVisit(
+                p,
+                String(v.visited_date || '').slice(0, 10),
+                linkedIds,
+                photosById,
+                photosByDate,
+                maxPerPlace + 2
+            );
+            for (const mp of matched_photos) {
+                if (seen.has(mp.id)) continue;
+                seen.add(mp.id);
+                collected.push(mp);
+            }
+        }
+        return {
+            ...p,
+            preview_photos: collected.slice(0, maxPerPlace),
+            matched_photo_count: collected.length
+        };
+    });
+}
+
 module.exports = {
     previewAlbumSync,
-    applyAlbumSync
+    applyAlbumSync,
+    attachMatchedPhotosToVisits,
+    attachPreviewPhotosToPlaces,
+    matchPhotosForVisit,
+    indexPhotos
 };

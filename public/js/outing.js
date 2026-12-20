@@ -147,6 +147,26 @@
         return links.join('');
     }
 
+    function renderAlbumPhotoStrip(photos, totalCount, compact = false) {
+        if (!Array.isArray(photos) || photos.length === 0) return '';
+        const items = photos.map((ph) => {
+            const rawThumb = String(ph.thumbnail_url || '').trim();
+            const rawAlbumUrl = String(ph.album_url || '').trim();
+            const safeThumb = rawThumb.startsWith('/album-uploads/thumbnails/') ? escapeHtml(rawThumb) : '';
+            const safeAlbumUrl = rawAlbumUrl.startsWith('https://album.j-jg.cc/') ? escapeHtml(rawAlbumUrl) : `https://album.j-jg.cc/?photo_id=${encodeURIComponent(ph.id || '')}`;
+            const altText = escapeHtml(ph.caption || ph.location || '가족 사진');
+            const titleText = escapeHtml([ph.taken_date, ph.location || ph.caption].filter(Boolean).join(' · ') || '가족 사진 보기');
+            if (!safeThumb) return '';
+            return `<a href="${safeAlbumUrl}" target="_blank" rel="noopener noreferrer" class="outing-photo-thumb-link" title="${titleText}"><img src="${safeThumb}" alt="${altText}" loading="lazy" decoding="async"></a>`;
+        }).filter(Boolean);
+        if (items.length === 0) return '';
+        const total = Number(totalCount) || items.length;
+        const moreChip = total > items.length
+            ? `<span class="outing-photo-thumb-more">+${total - items.length}장</span>`
+            : '';
+        return `<div class="outing-photo-strip${compact ? ' is-compact' : ''}" aria-label="연결된 가족 사진">${items.join('')}${moreChip}</div>`;
+    }
+
     function renderCards() {
         const grid = document.getElementById('cardViewSection');
         const empty = document.getElementById('emptyStateSection');
@@ -205,6 +225,7 @@
                     ${p.ai_summary ? `<p class="outing-card-summary">${escapeHtml(p.ai_summary)}</p>` : ''}
                     ${p.memo ? `<p class="outing-card-summary" style="color:#64748b;">메모: ${escapeHtml(p.memo)}</p>` : ''}
                     ${tagsHtml ? `<div class="outing-card-tags">${tagsHtml}</div>` : ''}
+                    ${renderAlbumPhotoStrip(p.preview_photos, p.matched_photo_count, true)}
                     <div class="outing-nav-links">${buildNavLinks(p)}</div>
                     <div class="outing-card-meta">${metaItems.map(m => `<span>${m}</span>`).join('')}</div>
                     <div class="outing-card-actions">
@@ -451,12 +472,17 @@
                     <div style="color:#64748b;">
                         ${v.expense_amount > 0 ? `경비 ${formatWon(v.expense_amount)}${v.expense_memo ? ` (${escapeHtml(v.expense_memo)})` : ''} · ` : ''}작성: ${escapeHtml(v.created_by)}
                     </div>
-                    ${Array.isArray(v.album_photo_ids) && v.album_photo_ids.length > 0 ? `
+                    ${Array.isArray(v.matched_photos) && v.matched_photos.length > 0 ? `
+                        <div style="margin-top:6px;">
+                            <div style="font-size:11.5px;color:#475569;margin-bottom:4px;font-weight:600;">📸 가족 사진첩 ${Number(v.matched_photo_total) || v.matched_photos.length}장</div>
+                            ${renderAlbumPhotoStrip(v.matched_photos, v.matched_photo_total, false)}
+                        </div>
+                    ` : (Array.isArray(v.album_photo_ids) && v.album_photo_ids.length > 0 ? `
                         <div class="outing-album-sample-links" style="margin-top:6px;">
-                            ${v.album_photo_ids.slice(0, 5).map((pid) => `<a href="https://album.j-jg.cc/#photo-${encodeURIComponent(pid)}" target="_blank" rel="noopener noreferrer" class="outing-nav-link">📸 사진 #${escapeHtml(pid)}</a>`).join('')}
+                            ${v.album_photo_ids.slice(0, 5).map((pid) => `<a href="https://album.j-jg.cc/?photo_id=${encodeURIComponent(pid)}" target="_blank" rel="noopener noreferrer" class="outing-nav-link">📸 사진 #${escapeHtml(pid)}</a>`).join('')}
                             ${v.album_photo_ids.length > 5 ? `<span class="outing-tag">외 ${v.album_photo_ids.length - 5}장</span>` : ''}
                         </div>
-                    ` : ''}
+                    ` : '')}
                 </div>
             `).join('');
         } catch (err) {

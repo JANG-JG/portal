@@ -48,6 +48,9 @@
             if (t === 'holiday') return 'holiday';
             if (t.startsWith('hospital')) return 'hospital';
             if (t.startsWith('health')) return 'health';
+            if (t.startsWith('outing')) return 'outing';
+            if (t === 'wiki-dday') return 'wiki-dday';
+            if (t === 'wiki-todo') return 'wiki-todo';
             return 'personal';
         }
 
@@ -414,6 +417,11 @@
                 else if (ev.type === 'health-bp') icon = '❤️';
                 else if (ev.type === 'health-med') icon = '💊';
                 else if (ev.type && ev.type.startsWith('hospital')) icon = '🏥';
+                else if (ev.type === 'outing-trip') icon = '🧳';
+                else if (ev.type === 'outing-plan') icon = '🗺️';
+                else if (ev.type === 'outing-visit') icon = '📍';
+                else if (ev.type === 'wiki-dday') icon = '⏳';
+                else if (ev.type === 'wiki-todo') icon = '✅';
 
                 return `
                     <div class="event-item ${ev.isCompleted ? 'completed' : ''}">

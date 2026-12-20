@@ -1833,5 +1833,61 @@ dialog.outing-dialog::backdrop {
     }
 }
 
+/* 나들이 ↔ 가족 사진첩 썸네일 스트립 */
+.outing-photo-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 2px 0;
+    -webkit-overflow-scrolling: touch;
+}
+
+.outing-photo-strip.is-compact {
+    margin-top: 2px;
+}
+
+.outing-photo-thumb-link {
+    display: block;
+    width: 72px;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    flex-shrink: 0;
+    text-decoration: none;
+}
+
+.outing-photo-strip.is-compact .outing-photo-thumb-link {
+    width: 64px;
+}
+
+.outing-photo-thumb-link img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.outing-photo-thumb-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    height: 48px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 700;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+
 
 

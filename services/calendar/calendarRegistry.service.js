@@ -1,6 +1,8 @@
 const { fetchPersonalEvents } = require('./providers/personal.provider');
 const { fetchHospitalEvents, fetchHealthRecordEvents } = require('./providers/blood.provider');
 const { fetchHolidayEvents } = require('./providers/holiday.provider');
+const { fetchOutingEvents } = require('./providers/outing.provider');
+const { fetchWikiDdayEvents, fetchWikiTodoEvents } = require('./providers/wiki.provider');
 
 const providers = [];
 
@@ -71,6 +73,36 @@ registerCalendarProvider({
     adminOnly: true,
     serviceFlag: 'blood',
     fetch: fetchHealthRecordEvents
+});
+
+registerCalendarProvider({
+    key: 'outing',
+    label: '나들이',
+    icon: '🗺️',
+    color: '#0ea5e9',
+    defaultOn: true,
+    adminOnly: false,
+    fetch: fetchOutingEvents
+});
+
+registerCalendarProvider({
+    key: 'wiki-dday',
+    label: '위키 D-Day',
+    icon: '⏳',
+    color: '#d97706',
+    defaultOn: true,
+    adminOnly: false,
+    fetch: fetchWikiDdayEvents
+});
+
+registerCalendarProvider({
+    key: 'wiki-todo',
+    label: '위키 할일',
+    icon: '✅',
+    color: '#7c3aed',
+    defaultOn: false,
+    adminOnly: false,
+    fetch: fetchWikiTodoEvents
 });
 
 function getAllowedProviders({ isAdmin }) {

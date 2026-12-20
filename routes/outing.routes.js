@@ -10,7 +10,9 @@ const { ADMIN_USERS } = require('../config/constants');
 const { portalDb } = require('../services/db');
 const { encryptCalendarText } = require('../services/crypto.service');
 const { invalidateSummaryCache } = require('../services/portalSummary.service');
+const { isServiceAllowed } = require('../services/moduleRegistry.service');
 const { dbRun, dbGet, dbAll, writeOutingLog } = require('../services/outing/outingDb.service');
+const { attachMatchedPhotosToVisits, attachPreviewPhotosToPlaces } = require('../services/outing/outingAlbumSync.service');
 const {
     VALID_CATEGORIES,
     VALID_INDOOR,
@@ -168,6 +170,31 @@ router.get('/places', authenticateToken, async (req, res) => {
             places.sort((a, b) => b.vote_count - a.vote_count || b.id - a.id);
         } else if (sort === 'rating') {
             places.sort((a, b) => b.avg_rating - a.avg_rating || b.visit_count - a.visit_count);
+        }
+
+        const hasAlbumAccess = isServiceAllowed(req.user, 'album');
+        const visitedPlaceIds = places.filter(p => p.visit_count > 0).map(p => p.id);
+        if (hasAlbumAccess && visitedPlaceIds.length > 0) {
+            try {
+                const placeholders = visitedPlaceIds.map(() => '?').join(',');
+                const detailVisits = await dbAll(
+                    `SELECT place_id, visited_date, album_photo_ids_json
+                     FROM outing_visits
+                     WHERE place_id IN (${placeholders})
+                     ORDER BY visited_date DESC, id DESC`,
+                    visitedPlaceIds
+                );
+                const visitsByPlaceMap = new Map();
+                for (const dv of detailVisits) {
+                    if (!visitsByPlaceMap.has(dv.place_id)) visitsByPlaceMap.set(dv.place_id, []);
+                    visitsByPlaceMap.get(dv.place_id).push(dv);
+                }
+                places = await attachPreviewPhotosToPlaces(places, visitsByPlaceMap, { maxPerPlace: 3 });
+            } catch (_) {
+                places = places.map(p => ({ ...p, preview_photos: [], matched_photo_count: 0 }));
+            }
+        } else {
+            places = places.map(p => ({ ...p, preview_photos: [], matched_photo_count: 0 }));
         }
 
         const stats = {
@@ -500,12 +527,24 @@ router.get('/places/:id/visits', authenticateToken, async (req, res) => {
     try {
         const userId = getActor(req);
         const placeId = parseInt(req.params.id, 10);
-        const rows = await dbAll('SELECT * FROM outing_visits WHERE place_id = ? ORDER BY visited_date DESC, id DESC', [placeId]);
-        const visits = rows.map(r => ({
+        const [place, rows] = await Promise.all([
+            dbGet('SELECT id, name, lat, lng, region FROM outing_places WHERE id = ?', [placeId]),
+            dbAll('SELECT * FROM outing_visits WHERE place_id = ? ORDER BY visited_date DESC, id DESC', [placeId])
+        ]);
+        let visits = rows.map(r => ({
             ...r,
             revisit_badge: Number(r.revisit_badge) === 1,
             can_delete: r.created_by === userId || isAdminUser(userId)
         }));
+        if (isServiceAllowed(req.user, 'album') && visits.length > 0) {
+            try {
+                visits = await attachMatchedPhotosToVisits(place, visits, { maxPerVisit: 8 });
+            } catch (_) {
+                visits = visits.map(v => ({ ...v, album_photo_ids: [], matched_photos: [], matched_photo_total: 0 }));
+            }
+        } else {
+            visits = visits.map(v => ({ ...v, album_photo_ids: [], matched_photos: [], matched_photo_total: 0 }));
+        }
         res.json({ success: true, visits });
     } catch (err) {
         console.error('❌ [Outing] 방문 기록 조회 오류:', err.message);
