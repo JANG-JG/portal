@@ -120,7 +120,7 @@ async function performSecondaryServerCheck() {
                 'echo "___SEC_DF___" && (df -m ~ 2>/dev/null || df -m /)',
                 'echo "___SEC_EXTERNAL_SSD___" && (df -m /media/external_ssd 2>/dev/null || df -m /media/*/* 2>/dev/null || df -m /media/* 2>/dev/null || echo "NA")',
                 'echo "___SEC_TEMP___" && (sensors -j 2>/dev/null || cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo "NA")',
-                'echo "___SEC_DBS___" && ((cat ~/backups/jg_server/integrity_status.json 2>/dev/null && echo "") || ls -lh ~/backups/jg_server/current_dbs/*.db 2>/dev/null || ls -lh ~/backups/jg_server/jg_backup_*.tar.gz 2>/dev/null || echo "NA")',
+                'echo "___SEC_DBS___" && ((cat ~/backups/jg_server/integrity_status.json 2>/dev/null && echo "") || ls -lh ~/backups/jg_server/current_dbs/*.db 2>/dev/null || ls -lh ~/backups/jg_server/jg_backup_*.tar.gz* 2>/dev/null || echo "NA")',
                 'echo "___SEC_BACKUPS___" && (cd ~/backups/jg_server 2>/dev/null && ls -lh jg_backup_*.tar.gz 2>/dev/null | tail -n 8 || echo "NA")'
             ].join(' && ');
 
