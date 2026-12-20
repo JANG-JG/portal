@@ -23,6 +23,7 @@ const {
 const {
     fetchMedicationAndHospital,
     fetchChildFeverStatus,
+    fetchChildGrowthStatus,
     fetchKidsStudySummary,
     fetchSavedClips,
     fetchKindergartenStatus
@@ -87,6 +88,14 @@ const MASTER_TOOLS = {
         requiredService: 'blood',
         parameters: { type: 'object', properties: {} },
         handler: async (params, user) => fetchChildFeverStatus(user)
+    },
+    get_child_growth: {
+        name: 'get_child_growth',
+        description: '아이 키·몸무게 성장 기록, 질병관리청(KDCA 2017) 백분위, 다가오는 국가예방접종·영유아 건강검진 일정을 확인합니다.',
+        category: 'family',
+        requiredService: 'blood',
+        parameters: { type: 'object', properties: {} },
+        handler: async (params, user) => fetchChildGrowthStatus(user)
     },
 
     // =========================================================================

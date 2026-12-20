@@ -1,15 +1,60 @@
 const { db } = require('../../db');
+const { loadAllChildrenGrowthAndSchedule, getTodayKstStr } = require('../../childHealthSchedule.util');
 
 const HOSPITAL_ACTION_URL = 'https://blood.j-jg.cc/dashboard.html#hospital';
+const GROWTH_ACTION_URL = 'https://blood.j-jg.cc/dashboard.html#growth';
 const HEALTH_ACTION_URL = 'https://blood.j-jg.cc/dashboard.html';
 
+async function fetchChildVaccineCalendarEvents() {
+    const todayStr = getTodayKstStr();
+    const children = await loadAllChildrenGrowthAndSchedule(db, todayStr).catch(() => []);
+    const events = [];
+
+    for (const child of children) {
+        if (!child.birthDate || !Array.isArray(child.schedule)) continue;
+        for (const item of child.schedule) {
+            const isCheckup = item.type === 'checkup';
+            const icon = isCheckup ? '🩺' : '💉';
+            if (item.status === 'done' && item.completed_date) {
+                const daysSinceDone = Math.round((Date.parse(`${todayStr}T12:00:00+09:00`) - Date.parse(`${item.completed_date}T12:00:00+09:00`)) / 86400000);
+                if (daysSinceDone >= -7 && daysSinceDone <= 90) {
+                    events.push({
+                        id: `child-vax-done-${child.childLabel}-${item.code}`,
+                        title: `${icon} [${child.childLabel}] ${item.title} 완료`,
+                        date: item.completed_date,
+                        type: isCheckup ? 'child-checkup-done' : 'child-vax-done',
+                        source: 'hospital',
+                        color: '#64748b',
+                        actionUrl: GROWTH_ACTION_URL,
+                        actionLabel: '성장·접종 →',
+                        memo: `${item.age_label} 완료${item.clinic_name ? ` (${item.clinic_name})` : ''}`
+                    });
+                }
+            } else if (item.status === 'pending' && item.days_until !== null && item.days_until >= -30 && item.days_until <= 180) {
+                events.push({
+                    id: `child-vax-${child.childLabel}-${item.code}`,
+                    title: `${icon} [${child.childLabel}] ${item.title}`,
+                    date: item.target_date,
+                    type: isCheckup ? 'child-checkup' : 'child-vax',
+                    source: 'hospital',
+                    color: isCheckup ? '#0284c7' : '#059669',
+                    actionUrl: GROWTH_ACTION_URL,
+                    actionLabel: '성장·접종 →',
+                    memo: `권장 기간: ${item.age_label} (${item.due_start_date} ~ ${item.due_end_date})`
+                });
+            }
+        }
+    }
+    return events;
+}
+
 /**
- * 병원 진료 예약일, 방문일, 다음 예정일 및 처방약 소진일 (health.db)
- * - 관리자 전용 (비관리자 원천 비노출)
+ * 병원 진료 예약일, 방문일, 다음 예정일, 처방약 소진일 + 아이 예방접종·영유아 검진 (health.db)
+ * - 비관리자는 본인/가족 공유 진료 + 아이 예방접종·영유아 검진만 조회 (관리자 비공개 혈압 진료 원천 비노출)
  */
-function fetchHospitalEvents({ userId, isAdmin }) {
+async function fetchHospitalEvents({ userId, isAdmin }) {
+    const childVaxEvents = await fetchChildVaccineCalendarEvents().catch(() => []);
     return new Promise((resolve) => {
-        if (!isAdmin) return resolve([]);
         const hospQuery = isAdmin
             ? `SELECT hv.id, hv.visit_date, hv.prescription_days, hv.next_visit_date, hv.reservation_open_date, hv.hospital_name, hv.department, hv.memo,
                       hv.linked_medication_id, m.med_name AS linked_med_name, m.remain_count AS linked_med_remain_count, m.weekday_times AS linked_med_weekday_times
@@ -20,7 +65,7 @@ function fetchHospitalEvents({ userId, isAdmin }) {
                       hv.linked_medication_id, m.med_name AS linked_med_name, m.remain_count AS linked_med_remain_count, m.weekday_times AS linked_med_weekday_times
                FROM hospital_visits hv
                LEFT JOIN health_medications m ON m.id = hv.linked_medication_id
-               WHERE hv.user_id = ?
+               WHERE hv.user_id = ? OR hv.share_with_family = 1
                ORDER BY hv.visit_date DESC, hv.id DESC`;
         const hospParams = isAdmin ? [] : [userId];
 
@@ -133,7 +178,7 @@ function fetchHospitalEvents({ userId, isAdmin }) {
                     }
                 });
             }
-            resolve(events);
+            resolve([...events, ...childVaxEvents]);
         });
     });
 }
@@ -204,7 +249,7 @@ function fetchHealthRecordEvents({ userId, isAdmin }) {
                     });
                 });
             }
-            resolve(events);
+            resolve([...events, ...childVaxEvents]);
         });
     });
 }

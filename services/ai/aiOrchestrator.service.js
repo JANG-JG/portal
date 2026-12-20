@@ -61,6 +61,9 @@ function resolveNeededTools(prompt, user) {
     if (/(체온|열\s*(나|재|있|어때|몇)|해열제|부루펜|챔프|맥시부펜|타이레놀)/.test(text) && hasBlood) {
         tools.add('get_child_fever');
     }
+    if (/(키|신장|몸무게|체중|성장|백분위|머리둘레|예방\s*접종|접종|영유아\s*검진|건강\s*검진|아이\s*(성장|발달|검진))/.test(text) && hasBlood) {
+        tools.add('get_child_growth');
+    }
 
     // 3. 가족 공용 데이터 질문 감지
     if (/(날씨|기온|온도|비\s*(오|올|내리|왔)|눈\s*(오|올|내리|왔)|우산|미세\s*먼지|황사|체감|추워|더워|쌀쌀|따뜻|습도|바람|하늘|일기\s*예보|기상\s*(청|정보|상황)|외출|바깥|옷차림|뭐\s*입|패딩|코트)/.test(text)) {

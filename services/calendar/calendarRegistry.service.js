@@ -46,11 +46,11 @@ registerCalendarProvider({
 
 registerCalendarProvider({
     key: 'hospital',
-    label: '병원·약',
+    label: '병원·접종',
     icon: '🏥',
     color: '#059669',
     defaultOn: true,
-    adminOnly: true,
+    adminOnly: false,
     serviceFlag: 'blood',
     fetch: fetchHospitalEvents
 });

@@ -153,6 +153,16 @@ function buildPersonalContext(agg) {
         (bloodWeekly.childFevers || []).forEach((f) => {
             bLines.push(`- 아이 체온(${f.childLabel}): 최근 7일 ${f.count}건${f.maxTemp ? `, 최고 ${f.maxTemp}℃` : ''}`);
         });
+        (bloodWeekly.recentChildGrowth || []).forEach((g) => {
+            const parts = [];
+            if (g.heightCm) parts.push(`키 ${g.heightCm}cm${g.heightPercentile !== null ? `(${g.heightPercentile}백분위)` : ''}`);
+            if (g.weightKg) parts.push(`몸무게 ${g.weightKg}kg${g.weightPercentile !== null ? `(${g.weightPercentile}백분위)` : ''}`);
+            if (parts.length) bLines.push(`- 아이 성장(${g.alias}, ${g.measuredDate}): ${parts.join(', ')}`);
+        });
+        (bloodWeekly.childUpcomingVaccines || []).forEach((v) => {
+            const dTxt = v.daysUntil === 0 ? 'D-Day' : (v.daysUntil > 0 ? `D-${v.daysUntil}` : `시작 ${Math.abs(v.daysUntil)}일 경과`);
+            bLines.push(`- 임박 접종·검진(${v.alias}): ${v.title} (${v.targetDate}, ${dTxt})`);
+        });
         if (bLines.length) lines.push(`\n[주간 건강·복약·병원]\n${bLines.join('\n')}`);
     }
 
@@ -229,11 +239,13 @@ function getPersonalSectionsSpec(agg) {
     const isWeekly = agg.reportType === 'weekly';
     const sections = [];
     if (isWeekly) {
-        if (agg.bloodWeekly && (agg.bloodWeekly.measureCount > 0 || agg.bloodWeekly.medDays > 0 || agg.bloodWeekly.upcomingHospitals?.length || agg.bloodWeekly.childFevers?.length)) {
+        if (agg.bloodWeekly && (agg.bloodWeekly.measureCount > 0 || agg.bloodWeekly.medDays > 0 || agg.bloodWeekly.upcomingHospitals?.length || agg.bloodWeekly.childFevers?.length || agg.bloodWeekly.childUpcomingVaccines?.length || agg.bloodWeekly.recentChildGrowth?.length)) {
             const parts = [];
             if (agg.bloodWeekly.measureCount > 0) parts.push('혈압 평균');
             if (agg.bloodWeekly.medDays > 0) parts.push('약 복용 일수');
             if (agg.bloodWeekly.childFevers?.length) parts.push('아이 체온');
+            if (agg.bloodWeekly.recentChildGrowth?.length) parts.push('아이 성장 기록');
+            if (agg.bloodWeekly.childUpcomingVaccines?.length) parts.push('예방접종·영유아 검진');
             if (agg.bloodWeekly.upcomingHospitals?.length) parts.push('예정 병원 일정');
             sections.push(`### 💚 주간 건강 · 복약\n- ${parts.join('·')}만 사실대로 간결 정리 (없는 항목은 언급 금지)`);
         }

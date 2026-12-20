@@ -146,7 +146,32 @@ async function fetchWeeklyBloodStats(user, todayKst, endDateKst) {
             childLabel: f.child_label || '아이',
             count: Number(f.cnt || 0),
             maxTemp: f.max_temp ? Number(f.max_temp) : null
-        }))
+        })),
+        ...(await (async () => {
+            try {
+                const { loadAllChildrenGrowthAndSchedule, maskChildLabelForAi } = require('../childHealthSchedule.util');
+                const childList = await loadAllChildrenGrowthAndSchedule(db, todayKst);
+                const childUpcomingVaccines = [];
+                const recentChildGrowth = [];
+                childList.forEach((c, idx) => {
+                    const alias = maskChildLabelForAi(c.childLabel, idx);
+                    if (c.latestMeasuredDate && (c.heightCm || c.weightKg)) {
+                        const ageDays = Math.round((Date.parse(`${todayKst}T12:00:00+09:00`) - Date.parse(`${c.latestMeasuredDate}T12:00:00+09:00`)) / 86400000);
+                        if (ageDays >= 0 && ageDays <= 30) {
+                            recentChildGrowth.push({ alias, heightCm: c.heightCm, heightPercentile: c.heightPercentile, weightKg: c.weightKg, weightPercentile: c.weightPercentile, measuredDate: c.latestMeasuredDate });
+                        }
+                    }
+                    (c.schedule || []).forEach((v) => {
+                        if (v.status === 'pending' && v.days_until !== null && v.days_until >= -7 && v.days_until <= 14) {
+                            childUpcomingVaccines.push({ alias, title: v.title, targetDate: v.target_date, daysUntil: v.days_until });
+                        }
+                    });
+                });
+                return { childUpcomingVaccines: childUpcomingVaccines.slice(0, 5), recentChildGrowth: recentChildGrowth.slice(0, 4) };
+            } catch (_) {
+                return { childUpcomingVaccines: [], recentChildGrowth: [] };
+            }
+        })())
     };
 }
 
@@ -355,7 +380,9 @@ function hasPersonalReportData(agg) {
             agg.bloodWeekly.measureCount > 0 ||
             agg.bloodWeekly.medDays > 0 ||
             agg.bloodWeekly.upcomingHospitals?.length ||
-            agg.bloodWeekly.childFevers?.length
+            agg.bloodWeekly.childFevers?.length ||
+            agg.bloodWeekly.childUpcomingVaccines?.length ||
+            agg.bloodWeekly.recentChildGrowth?.length
         )
     );
     const hasAsset = Boolean(agg.assetSummary && agg.assetSummary.available && Number(agg.assetSummary.totalValuationKrw || 0) > 0);

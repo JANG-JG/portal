@@ -234,8 +234,10 @@ router.get('/care-summary', (req, res) => {
         dbAll(`SELECT id, child_label, fever_temp, drug_subtype, drug_name, dosage_ml,
                       logged_by_user_id, taken_at, memo
                FROM health_fever_logs
-               ORDER BY taken_at DESC LIMIT 20`)
-    ]).then(([medications, todayMedLogs, hospitalVisits, childProfiles, feverLogs]) => {
+               ORDER BY taken_at DESC LIMIT 20`),
+        dbAll(`SELECT COUNT(*) AS cnt FROM health_child_growth_logs`).catch(() => [{ cnt: 0 }]),
+        dbAll(`SELECT COUNT(*) AS cnt FROM health_child_vaccines WHERE status = 'done'`).catch(() => [{ cnt: 0 }])
+    ]).then(([medications, todayMedLogs, hospitalVisits, childProfiles, feverLogs, growthCntRows, vaxCntRows]) => {
         const refillWarnings = medications.filter(
             (m) => m.remain_count !== null && m.remain_count !== undefined &&
                    Number(m.remain_count) <= Number(m.refill_warn_threshold || 3)
@@ -253,7 +255,9 @@ router.get('/care-summary', (req, res) => {
                 refillWarnings,
                 upcomingHospitals,
                 childCount: childProfiles.length,
-                recentFeverCount: feverLogs.length
+                recentFeverCount: feverLogs.length,
+                childGrowthLogCount: Number((growthCntRows && growthCntRows[0] && growthCntRows[0].cnt) || 0),
+                childVaccineDoneCount: Number((vaxCntRows && vaxCntRows[0] && vaxCntRows[0].cnt) || 0)
             },
             medications,
             todayMedLogs,

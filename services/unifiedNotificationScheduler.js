@@ -376,6 +376,12 @@ function initUnifiedNotificationScheduler(db, sendBroadcastPush, getLiveWeatherD
         // ======================================================================
         const { checkAndDispatchAssetEvents } = require('./scheduler/assetCalendar.scheduler');
         checkAndDispatchAssetEvents(kstDateStr, kstTimeStr, sentHistoryCache);
+
+        // ======================================================================
+        // [G] 💉 아이 국가예방접종(NIP)·영유아 검진 D-7/D-1 알림 (매일 09:00 KST)
+        // ======================================================================
+        const { checkAndDispatchChildVaccines } = require('./scheduler/childVaccine.scheduler');
+        checkAndDispatchChildVaccines(db, kstDateStr, kstTimeStr, sentHistoryCache);
     }
 
     // [트리거 1] node-cron 1분 스케줄러 (지연 허용 오차 120초 지정)

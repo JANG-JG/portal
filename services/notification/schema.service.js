@@ -90,6 +90,7 @@ const DEFAULT_RULES = [
     { event_type: 'health.med_shared_done', service_key: 'health', display_name: '가족 약 복용 완료 공유', default_severity: 'low', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 60 },
     { event_type: 'health.blood_pressure', service_key: 'health', display_name: '혈압 측정 시간 & 리마인드', default_severity: 'normal', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 0, save_in_app: 1, dedup_window_sec: 300 },
     { event_type: 'health.hospital', service_key: 'health', display_name: '병원 진료 예약 오픈 알림', default_severity: 'high', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 0, save_in_app: 1, dedup_window_sec: 3600 },
+    { event_type: 'health.child_vaccine_due', service_key: 'health', display_name: '아이 예방접종·영유아 검진 알림 (D-7·D-1)', default_severity: 'normal', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 43200 },
 
     // 가족 앨범
     { event_type: 'album.new_photo', service_key: 'album', display_name: '새 사진 등록 알림', default_severity: 'normal', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 60 },

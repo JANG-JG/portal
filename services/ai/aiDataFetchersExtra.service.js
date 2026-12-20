@@ -9,6 +9,7 @@ const { isServiceAllowed } = require('../moduleRegistry.service');
 const { listUserClipRecords, searchSavedClipsOnly } = require('../search/userClipStore.service');
 const { extractKeywords, buildFtsOrExpr } = require('../knowledge/unifiedKnowledgeRetriever.service');
 const kindergartenService = require('../kindergarten.service');
+const { loadAllChildrenGrowthAndSchedule, maskChildLabelForAi } = require('../childHealthSchedule.util');
 const { ADMIN_USERS } = require('../../config/constants');
 
 function isAdmin(user) {
@@ -229,10 +230,49 @@ async function fetchKindergartenStatus(user) {
     }
 }
 
+/**
+ * 📈 건강(blood) 권한자: 아이 성장(키·몸무게 백분위) 및 다가오는 예방접종·영유아 검진
+ * - [규칙 3.4] 외부 AI 전송 대비 원시 생년월일 제외, 일반 호칭 외 실명 마스킹
+ */
+async function fetchChildGrowthStatus(user) {
+    if (!hasBloodPermission(user)) return null;
+    const list = await loadAllChildrenGrowthAndSchedule(db);
+    if (!list.length) return { available: false, children: [] };
+
+    const children = list.map((c, idx) => {
+        const upcoming = (c.schedule || [])
+            .filter((item) => item.status === 'pending' && item.days_until !== null && item.days_until >= -30 && item.days_until <= 90)
+            .slice(0, 3)
+            .map((item) => ({
+                title: item.title,
+                type: item.type,
+                ageLabel: item.age_label,
+                targetDate: item.target_date,
+                daysUntil: item.days_until
+            }));
+        return {
+            alias: maskChildLabelForAi(c.childLabel, idx),
+            ageMonths: c.ageMonths,
+            ageLabel: c.ageLabel || '',
+            heightCm: c.heightCm,
+            heightPercentile: c.heightPercentile,
+            heightDelta: c.heightDelta,
+            weightKg: c.weightKg,
+            weightPercentile: c.weightPercentile,
+            weightDelta: c.weightDelta,
+            latestMeasuredDate: c.latestMeasuredDate,
+            upcomingVaccines: upcoming
+        };
+    });
+
+    return { available: children.length > 0, children };
+}
+
 module.exports = {
     hasBloodPermission,
     fetchMedicationAndHospital,
     fetchChildFeverStatus,
+    fetchChildGrowthStatus,
     fetchKidsStudySummary,
     fetchSavedClips,
     fetchKindergartenStatus

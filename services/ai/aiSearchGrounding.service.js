@@ -49,7 +49,7 @@ function shouldRunSearchGrounding(prompt, neededTools = []) {
     }
 
     const onlyInternalTools = neededTools.length > 0 && neededTools.every((t) =>
-        ['get_blood_records', 'get_medication_hospital', 'get_child_fever', 'get_asset_summary', 'get_system_status', 'get_kindergarten_status', 'get_kids_study', 'get_saved_clips', 'get_weather', 'get_personal_calendar', 'get_family_calendar', 'get_personal_memos'].includes(t)
+        ['get_blood_records', 'get_medication_hospital', 'get_child_fever', 'get_child_growth', 'get_asset_summary', 'get_system_status', 'get_kindergarten_status', 'get_kids_study', 'get_saved_clips', 'get_weather', 'get_personal_calendar', 'get_family_calendar', 'get_personal_memos'].includes(t)
     );
     const runInternal = hasLookupIntent || text.length >= 6;
     const runWeb = !isPrivate && !onlyInternalTools && hasLookupIntent;

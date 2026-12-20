@@ -123,6 +123,7 @@ const TOOL_DISPLAY_NAMES = {
     get_blood_records: '혈압·건강 관리 정보',
     get_medication_hospital: '약 챙겨먹기·병원 일정',
     get_child_fever: '아이 체온·해열 기록',
+    get_child_growth: '아이 성장·예방접종 현황',
     get_asset_summary: '금융 자산 현황',
     get_system_status: '서버 시스템 관제',
     get_kindergarten_status: '어린이집 사진 수집 현황',
@@ -346,6 +347,24 @@ function formatToolDataToContext(toolName, data) {
                 });
             } else {
                 text += `- 최근 기록된 체온·해열제 내역이 없습니다.\n`;
+            }
+            break;
+
+        case 'get_child_growth':
+            if (Array.isArray(data.children) && data.children.length > 0) {
+                data.children.forEach((c) => {
+                    const hStr = c.heightCm ? `키 ${c.heightCm}cm${c.heightPercentile !== null ? ` (${c.heightPercentile}백분위)` : ''}` : '키 미기록';
+                    const wStr = c.weightKg ? `몸무게 ${c.weightKg}kg${c.weightPercentile !== null ? ` (${c.weightPercentile}백분위)` : ''}` : '몸무게 미기록';
+                    text += `- ${c.alias}${c.ageLabel ? ` (${c.ageLabel})` : ''}: ${hStr} / ${wStr}${c.latestMeasuredDate ? ` [${c.latestMeasuredDate} 측정]` : ''}\n`;
+                    if (Array.isArray(c.upcomingVaccines) && c.upcomingVaccines.length > 0) {
+                        c.upcomingVaccines.forEach((v) => {
+                            const dTxt = v.daysUntil === 0 ? 'D-Day' : (v.daysUntil > 0 ? `D-${v.daysUntil}` : `권장 시작 ${Math.abs(v.daysUntil)}일 경과`);
+                            text += `  - 예정: ${v.title} (${v.targetDate}, ${dTxt})\n`;
+                        });
+                    }
+                });
+            } else {
+                text += `- 등록된 아이 성장·예방접종 정보가 없습니다.\n`;
             }
             break;
 
