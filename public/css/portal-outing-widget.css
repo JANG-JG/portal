@@ -1,0 +1,125 @@
+/* ==============================================================================
+ * 🗺️ 포털 메인 홈 '이번 주말 나들이·맛집' 미니 위젯 스타일
+ * - 규칙 3: 500줄 이하 모듈 분리
+ * - 규칙 6: 모바일 360px 무넘침, 차분한 화이트 서피스 + 1px 뉴트럴 테두리
+ * ============================================================================== */
+
+.portal-outing-mini-weather {
+    font-size: 0.78rem;
+    color: var(--hm-text-body, #475569);
+    background: var(--hm-bg-page, #f8fafc);
+    border: 1px solid var(--hm-border, #e2e8f0);
+    border-radius: 8px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    line-height: 1.4;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+.portal-outing-mini-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 8px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.portal-outing-mini-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 10px;
+    background: var(--hm-bg-card, #ffffff);
+    border: 1px solid var(--hm-border, #e2e8f0);
+    border-radius: var(--hm-radius-btn, 10px);
+    text-decoration: none;
+    color: inherit;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.portal-outing-mini-item:hover {
+    background: var(--hm-bg-page, #f8fafc);
+    border-color: var(--hm-border-strong, #cbd5e1);
+}
+
+.portal-outing-mini-body {
+    flex: 1;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.portal-outing-mini-name {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--hm-text-main, #0f172a);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.portal-outing-mini-meta {
+    font-size: 0.75rem;
+    color: var(--hm-text-muted, #64748b);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.portal-outing-mini-badge {
+    flex-shrink: 0;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--hm-text-body, #334155);
+    background: var(--hm-bg-subtle, #f1f5f9);
+    border: 1px solid var(--hm-border, #e2e8f0);
+    border-radius: 999px;
+    padding: 2px 7px;
+    white-space: nowrap;
+}
+
+.portal-outing-mini-empty {
+    font-size: 0.8rem;
+    color: var(--hm-text-muted, #64748b);
+    padding: 8px 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+@media (max-width: 380px) {
+    .portal-outing-mini-weather {
+        padding: 5px 8px;
+        font-size: 0.75rem;
+    }
+
+    .portal-outing-mini-item {
+        padding: 8px;
+        gap: 6px;
+    }
+
+    .portal-outing-mini-name {
+        font-size: 0.84rem;
+    }
+
+    .portal-outing-mini-badge {
+        padding: 2px 6px;
+        font-size: 0.68rem;
+    }
+}
