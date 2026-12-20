@@ -5,6 +5,95 @@
         let currentUsername = '';
         let currentUserRole = '';
 
+        const LAYER_PREFS_STORAGE_KEY = 'jg_calendar_layer_prefs_v1';
+        let calendarLayers = [];
+        let activeLayerMap = {};
+
+        function loadLayerPrefs() {
+            try {
+                const raw = localStorage.getItem(LAYER_PREFS_STORAGE_KEY);
+                if (!raw) return {};
+                const parsed = JSON.parse(raw);
+                return (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (_) {
+                return {};
+            }
+        }
+
+        function saveLayerPrefs() {
+            try {
+                localStorage.setItem(LAYER_PREFS_STORAGE_KEY, JSON.stringify(activeLayerMap));
+            } catch (_) {}
+        }
+
+        function initCalendarLayers(layers) {
+            if (!Array.isArray(layers)) return;
+            calendarLayers = layers;
+            const saved = loadLayerPrefs();
+            const nextMap = {};
+            layers.forEach(layer => {
+                if (!layer || !layer.key) return;
+                if (typeof saved[layer.key] === 'boolean') {
+                    nextMap[layer.key] = saved[layer.key];
+                } else {
+                    nextMap[layer.key] = layer.defaultOn !== false;
+                }
+            });
+            activeLayerMap = nextMap;
+        }
+
+        function getEventSourceKey(ev) {
+            if (ev && ev.source) return ev.source;
+            const t = (ev && ev.type) ? String(ev.type) : '';
+            if (t === 'holiday') return 'holiday';
+            if (t.startsWith('hospital')) return 'hospital';
+            if (t.startsWith('health')) return 'health';
+            return 'personal';
+        }
+
+        function getVisibleEvents() {
+            if (!Array.isArray(allEvents)) return [];
+            if (!calendarLayers || calendarLayers.length === 0) return allEvents;
+            return allEvents.filter(ev => activeLayerMap[getEventSourceKey(ev)] !== false);
+        }
+
+        function renderLayerBar() {
+            const bar = document.getElementById('calendarLayerBar');
+            if (!bar) return;
+            if (!Array.isArray(calendarLayers) || calendarLayers.length <= 1) {
+                bar.innerHTML = '';
+                bar.style.display = 'none';
+                return;
+            }
+            bar.style.display = '';
+            bar.innerHTML = calendarLayers.map(layer => {
+                const key = escapeHtml(layer.key);
+                const isActive = activeLayerMap[layer.key] !== false;
+                const dotColor = escapeHtml(layer.color || '#64748b');
+                const label = escapeHtml(`${layer.icon || ''} ${layer.label || layer.key}`.trim());
+                return `<button type="button" class="cal-layer-chip${isActive ? ' is-active' : ''}" data-layer="${key}" aria-pressed="${isActive ? 'true' : 'false'}" onclick="toggleCalendarLayer('${key}')"><span class="cal-layer-dot" style="background-color: ${dotColor};"></span><span>${label}</span></button>`;
+            }).join('');
+        }
+
+        function toggleCalendarLayer(key) {
+            if (!key) return;
+            activeLayerMap[key] = activeLayerMap[key] === false;
+            saveLayerPrefs();
+            const bar = document.getElementById('calendarLayerBar');
+            if (bar) {
+                const btn = bar.querySelector(`[data-layer="${key}"]`);
+                if (btn) {
+                    const isOn = activeLayerMap[key] !== false;
+                    btn.classList.toggle('is-active', isOn);
+                    btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+                } else {
+                    renderLayerBar();
+                }
+            }
+            renderCalendar();
+            renderSelectedDateEvents();
+        }
+
         // 3. 전체 일정 가져오기
         async function fetchEvents() {
             try {
@@ -12,6 +101,10 @@
                 const data = await res.json();
                 if (data.success && Array.isArray(data.events)) {
                     allEvents = data.events;
+                }
+                if (data.success && Array.isArray(data.layers)) {
+                    initCalendarLayers(data.layers);
+                    renderLayerBar();
                 }
                 if (data.routineBriefingTimes && Array.isArray(data.routineBriefingTimes)) {
                     const badge = document.getElementById('calRoutineBadge');
@@ -56,7 +149,7 @@
                 const dayOfWeek = (firstDayIndex + day - 1) % 7;
                 const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                 
-                const dayEvents = allEvents.filter(ev => ev.date === dateStr);
+                const dayEvents = getVisibleEvents().filter(ev => ev.date === dateStr);
                 const hasHoliday = dayEvents.some(ev => ev.type === 'holiday');
 
                 let cellClass = 'cal-cell';
@@ -228,7 +321,7 @@
                 dateInput.value = selectedDateStr;
             }
 
-            const dayEvents = allEvents.filter(ev => ev.date === selectedDateStr);
+            const dayEvents = getVisibleEvents().filter(ev => ev.date === selectedDateStr);
             if (subtext) {
                 subtext.textContent = dayEvents.length > 0
                     ? `총 ${dayEvents.length}건의 일정이 있습니다.`
@@ -309,6 +402,10 @@
                     actionBtn = `<a href="https://blood.j-jg.cc/dashboard.html#hospital" target="_blank" style="font-size:0.75rem; color:#059669; font-weight:700; text-decoration:none; padding:2px 6px; background:#ecfdf5; border-radius:4px; flex-shrink:0;">병원·진료 →</a>`;
                 } else if (ev.type && ev.type.startsWith('health')) {
                     actionBtn = `<a href="https://blood.j-jg.cc/dashboard.html" target="_blank" style="font-size:0.75rem; color:#e11d48; font-weight:700; text-decoration:none; padding:2px 6px; background:#fff1f2; border-radius:4px; flex-shrink:0;">건강관리 →</a>`;
+                } else if (ev.actionUrl && /^https:\/\/|^\/(?!\/)/.test(String(ev.actionUrl))) {
+                    const safeUrl = escapeHtml(ev.actionUrl);
+                    const safeLabel = escapeHtml(ev.actionLabel || '바로가기 →');
+                    actionBtn = `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="font-size:0.75rem; color:#334155; font-weight:700; text-decoration:none; padding:2px 6px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:4px; flex-shrink:0;">${safeLabel}</a>`;
                 }
 
                 // 대표 아이콘 결정

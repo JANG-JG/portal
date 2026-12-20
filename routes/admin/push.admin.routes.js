@@ -69,13 +69,22 @@ router.get('/overview', (req, res) => {
                     try {
                         dndUsers = await getAllUsersDndOverview();
                     } catch {}
-                    res.json({
-                        success: true,
-                        devices: enrichedDevices,
-                        services: (!sErr && Array.isArray(svcRows)) ? svcRows : [],
-                        dndUsers,
-                        iconPresets: ICON_PRESETS,
-                        recentEvents: getRecentPushDiagEvents()
+                    const rulesSql = `
+                        SELECT event_type, service_key, display_name, default_severity, default_channels,
+                               default_enabled_admin, default_enabled_family, dedup_window_sec, is_active
+                        FROM notification_rules
+                        ORDER BY service_key ASC, event_type ASC
+                    `;
+                    portalDb.all(rulesSql, [], (rErr, ruleRows) => {
+                        res.json({
+                            success: true,
+                            devices: enrichedDevices,
+                            services: (!sErr && Array.isArray(svcRows)) ? svcRows : [],
+                            rules: (!rErr && Array.isArray(ruleRows)) ? ruleRows : [],
+                            dndUsers,
+                            iconPresets: ICON_PRESETS,
+                            recentEvents: getRecentPushDiagEvents()
+                        });
                     });
                 }
             );
@@ -121,6 +130,53 @@ router.patch('/services/:serviceKey', (req, res) => {
                 return res.status(404).json({ success: false, message: '대상 서비스를 찾을 수 없습니다.' });
             }
             res.json({ success: true, message: '서비스 알림 정책이 저장되었습니다.' });
+        }
+    );
+});
+
+// 1-2. 세부 알림 이벤트 규칙(활성/비활성, 기본 쿨다운) 수정
+router.patch('/rules/:eventType', (req, res) => {
+    const eventType = String(req.params.eventType || '').trim();
+    if (!/^[a-z0-9_.-]{3,64}$/.test(eventType)) {
+        return res.status(400).json({ success: false, message: '유효하지 않은 알림 이벤트 유형입니다.' });
+    }
+
+    const { is_active, dedup_window_sec } = req.body || {};
+    let activeVal = null;
+    if (is_active !== undefined && is_active !== null) {
+        if (is_active === true || is_active === 1 || is_active === '1') activeVal = 1;
+        else if (is_active === false || is_active === 0 || is_active === '0') activeVal = 0;
+        else return res.status(400).json({ success: false, message: '활성 상태 값이 올바르지 않습니다.' });
+    }
+
+    let dedupVal = null;
+    if (dedup_window_sec !== undefined && dedup_window_sec !== null && dedup_window_sec !== '') {
+        const parsed = Number(dedup_window_sec);
+        if (!Number.isInteger(parsed) || parsed < 0 || parsed > 86400) {
+            return res.status(400).json({ success: false, message: '쿨다운(초)은 0~86400 사이의 정수여야 합니다.' });
+        }
+        dedupVal = parsed;
+    }
+
+    if (activeVal === null && dedupVal === null) {
+        return res.status(400).json({ success: false, message: '변경할 설정 값이 없습니다.' });
+    }
+
+    portalDb.run(
+        `UPDATE notification_rules
+         SET is_active = COALESCE(?, is_active),
+             dedup_window_sec = COALESCE(?, dedup_window_sec),
+             updated_at = datetime('now', 'localtime')
+         WHERE event_type = ?`,
+        [activeVal, dedupVal, eventType],
+        function (err) {
+            if (err) {
+                return res.status(500).json({ success: false, message: '세부 알림 규칙 저장에 실패했습니다.' });
+            }
+            if (!this || this.changes === 0) {
+                return res.status(404).json({ success: false, message: '대상 알림 규칙을 찾을 수 없습니다.' });
+            }
+            res.json({ success: true, message: '세부 알림 규칙이 저장되었습니다.' });
         }
     );
 });

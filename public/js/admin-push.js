@@ -66,6 +66,42 @@
         }).join('');
     }
 
+    function renderRulesTable(rules) {
+        const body = document.getElementById('adminNotifRulesTbody');
+        if (!body) return;
+
+        if (!Array.isArray(rules) || rules.length === 0) {
+            body.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.2rem; color:#94a3b8;">등록된 세부 알림 규칙이 없습니다.</td></tr>';
+            return;
+        }
+
+        body.innerHTML = rules.map((r, idx) => {
+            const eventType = String(r.event_type || '');
+            const safeEventType = esc(eventType);
+            const safeService = esc(r.service_key || '');
+            const safeName = esc(r.display_name || eventType);
+            const dedup = Number.isInteger(r.dedup_window_sec) ? r.dedup_window_sec : (Number(r.dedup_window_sec) || 0);
+            return `
+                <tr data-event-type="${safeEventType}">
+                    <td>
+                        <div style="font-weight:700; color:#0f172a; font-size:0.84rem;">${safeName}</div>
+                        <div style="font-size:0.72rem; color:#64748b; font-family:monospace;">${safeEventType}</div>
+                    </td>
+                    <td style="font-size:0.8rem; color:#334155;">${safeService}</td>
+                    <td>
+                        <input type="number" id="ruleDedup_${idx}" min="0" max="86400" step="1" value="${dedup}" style="width:92px; padding:4px 6px; font-size:0.78rem; border:1px solid #cbd5e1; border-radius:6px;" aria-label="기본 쿨다운 초">
+                    </td>
+                    <td>
+                        <input type="checkbox" id="ruleActive_${idx}" ${r.is_active ? 'checked' : ''} aria-label="규칙 활성">
+                    </td>
+                    <td style="text-align:right; white-space:nowrap;">
+                        <button type="button" class="btn-admin btn-admin-primary btn-admin-sm" onclick="window.saveAdminNotifRule('${safeEventType}', ${idx})" style="padding:3px 10px; font-size:0.75rem;">저장</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
     function renderDeviceStatusHtml(d, fmt) {
         const httpTxt = d.lastHttpCode ? ` (HTTP ${d.lastHttpCode})` : '';
         if (d.status === 'expired' || d.status === 'revoked') {
@@ -96,6 +132,7 @@
             const events = data.recentEvents || [];
 
             renderServicesTable(data.services || [], data.iconPresets || []);
+            renderRulesTable(data.rules || []);
 
             const dndBody = document.getElementById('adminPushDndTbody');
             if (dndBody) {
@@ -236,6 +273,37 @@
             }
         } catch (e) {
             alert('정책 저장 오류: ' + e.message);
+        }
+    };
+
+    window.saveAdminNotifRule = async function(eventType, idx) {
+        const isActive = Boolean(document.getElementById(`ruleActive_${idx}`)?.checked);
+        const dedupRaw = document.getElementById(`ruleDedup_${idx}`)?.value;
+        const dedupSec = Number(dedupRaw);
+        if (!Number.isInteger(dedupSec) || dedupSec < 0 || dedupSec > 86400) {
+            alert('쿨다운(초)은 0~86400 사이의 정수로 입력해주세요.');
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/admin/push/rules/${encodeURIComponent(eventType)}`, {
+                method: 'PATCH',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    is_active: isActive ? 1 : 0,
+                    dedup_window_sec: dedupSec
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                alert('✅ 세부 알림 규칙이 저장되었습니다.');
+                window.loadAdminPushSubscriptions();
+            } else {
+                alert('⚠️ 저장 실패: ' + (data.message || '오류'));
+            }
+        } catch (e) {
+            alert('규칙 저장 오류: ' + e.message);
         }
     };
 

@@ -95,6 +95,7 @@ const DEFAULT_RULES = [
     { event_type: 'album.new_photo', service_key: 'album', display_name: '새 사진 등록 알림', default_severity: 'normal', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 60 },
     { event_type: 'album.comment', service_key: 'album', display_name: '사진 댓글 알림', default_severity: 'normal', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 30 },
     { event_type: 'album.mention', service_key: 'album', display_name: '가족 멘션(@) 알림', default_severity: 'high', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 30 },
+    { event_type: 'album.kindergarten_synced', service_key: 'album', display_name: '유치원 새 사진 저장 완료', default_severity: 'normal', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 300 },
 
     // 어린이 학습실
     { event_type: 'study.worksheet_completed', service_key: 'study', display_name: '학습지 완료 알림', default_severity: 'normal', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 60 },
@@ -112,6 +113,8 @@ const DEFAULT_RULES = [
     // 자산·증시 (관리자 전용)
     { event_type: 'asset.market_open', service_key: 'asset', display_name: '국내 증시 개장 리포트', default_severity: 'normal', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 0, save_in_app: 1, dedup_window_sec: 3600 },
     { event_type: 'asset.market_close', service_key: 'asset', display_name: '국내 증시 마감 리포트', default_severity: 'normal', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 0, save_in_app: 1, dedup_window_sec: 3600 },
+    { event_type: 'asset.holding_breaking', service_key: 'asset', display_name: '보유 종목 주요 속보 알림', default_severity: 'high', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 0, save_in_app: 1, dedup_window_sec: 7200 },
+    { event_type: 'asset.dividend_upcoming', service_key: 'asset', display_name: '배당락·실적발표 D-1 알림', default_severity: 'normal', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 0, save_in_app: 1, dedup_window_sec: 3600 },
 
     // 시스템·서버
     { event_type: 'system.alert', service_key: 'system', display_name: '서버·프로세스 상태 경보', default_severity: 'critical', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 0, save_in_app: 1, dedup_window_sec: 300 },

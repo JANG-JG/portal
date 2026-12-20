@@ -732,6 +732,57 @@ html.hide-ops [data-service="ops"] {
     display: none !important;
 }
 
+/* 레이어 토글 필터 바 (절제된 뉴트럴 톤 + 모바일 360px 무넘침) */
+.cal-layer-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 0.65rem;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+.cal-layer-bar:empty {
+    display: none;
+}
+.cal-layer-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    color: #64748b;
+    border-radius: 9999px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.2;
+    padding: 0.25rem 0.6rem;
+    cursor: pointer;
+    box-sizing: border-box;
+    max-width: 100%;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.cal-layer-chip:hover {
+    border-color: #cbd5e1;
+    color: #334155;
+}
+.cal-layer-chip.is-active {
+    background: #f8fafc;
+    border-color: #334155;
+    color: #0f172a;
+    font-weight: 700;
+}
+.cal-layer-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    opacity: 0.45;
+}
+.cal-layer-chip.is-active .cal-layer-dot {
+    opacity: 1;
+}
+
 /* ==============================================================================
  * 🖥️ 데스크탑 고해상도 120% 스케일링 (모바일 360px 무결성 100% 보존)
  * - 사용자 브라우저 기본 100% 배율에서도 120% 수준의 시원한 가독성 제공
