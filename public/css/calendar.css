@@ -539,21 +539,24 @@ body {
     .cal-cell {
         min-height: 0;
         height: 100%;
-        padding: 0.25rem 0.1rem;
+        padding: 0.2rem 0.1rem 0.3rem;
         /* 도트를 날짜 아래 가로 한 줄로 배치 */
         flex-direction: row;
         flex-wrap: wrap;
         justify-content: center;
         align-content: flex-start;
-        gap: 3px;
+        align-items: center;
+        row-gap: 2px;
+        column-gap: 3px;
     }
 
     .cal-date-num {
-        font-size: 0.78rem;
-        width: 22px;
-        height: 22px;
+        font-size: 0.76rem;
+        width: 20px;
+        height: 20px;
         /* 날짜 번호가 첫 줄을 단독 점유하도록 좌우 여백으로 채움 */
-        margin: 0 calc(50% - 11px) 2px;
+        margin: 0 calc(50% - 10px) 1px;
+        flex-shrink: 0;
     }
 
     /* 🎯 모바일에서는 긴 텍스트 배지 대신 Google Calendar 식 도트(Dot)로 변환 */
@@ -740,6 +743,7 @@ html.hide-ops [data-service="ops"] {
     margin-bottom: 0.65rem;
     max-width: 100%;
     min-width: 0;
+    flex-shrink: 0;
     box-sizing: border-box;
 }
 .cal-layer-bar:empty {
@@ -781,6 +785,28 @@ html.hide-ops [data-service="ops"] {
 }
 .cal-layer-chip.is-active .cal-layer-dot {
     opacity: 1;
+}
+
+/* 모바일 레이어 토글 바: 단일 행 가로 스크롤 고정 (달력 세로 공간 잠식 방지) */
+@media (max-width: 1023px) {
+    .cal-layer-bar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        margin-bottom: 0.4rem;
+        padding-bottom: 2px;
+        flex-shrink: 0;
+    }
+    .cal-layer-bar::-webkit-scrollbar {
+        display: none;
+    }
+    .cal-layer-chip {
+        flex-shrink: 0;
+        white-space: nowrap;
+        font-size: 0.7rem;
+        padding: 0.2rem 0.5rem;
+    }
 }
 
 /* ==============================================================================
