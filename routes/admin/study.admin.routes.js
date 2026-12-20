@@ -449,7 +449,11 @@ router.get('/interactive-config', async (req, res) => {
             telegramAiEnabled: (await getSystemConfig('telegram_ai_enabled', '1')) !== '0',
             telegramBloodAlertEnabled: (await getSystemConfig('telegram_blood_alert_enabled', '1')) !== '0',
             telegramStudyNotifyEnabled: (await getSystemConfig('telegram_study_notify_enabled', '1')) !== '0',
-            portalStudyBuddyWidgetEnabled: (await getSystemConfig('portal_study_buddy_widget_enabled', '1')) !== '0'
+            portalStudyBuddyWidgetEnabled: (await getSystemConfig('portal_study_buddy_widget_enabled', '1')) !== '0',
+            telegramInboxPrescriptionEnabled: (await getSystemConfig('tg_inbox_photo_prescription', '1')) !== '0',
+            telegramInboxBpEnabled: (await getSystemConfig('tg_inbox_photo_bp', '1')) !== '0',
+            telegramInboxAlbumEnabled: (await getSystemConfig('tg_inbox_photo_album', '1')) !== '0',
+            telegramInboxUrlRouterEnabled: (await getSystemConfig('tg_inbox_url_router', '1')) !== '0'
         };
         res.json({ success: true, config: interactiveConfig });
     } catch (err) {
@@ -464,7 +468,11 @@ router.post('/interactive-config', async (req, res) => {
             ['telegramAiEnabled', 'telegram_ai_enabled'],
             ['telegramBloodAlertEnabled', 'telegram_blood_alert_enabled'],
             ['telegramStudyNotifyEnabled', 'telegram_study_notify_enabled'],
-            ['portalStudyBuddyWidgetEnabled', 'portal_study_buddy_widget_enabled']
+            ['portalStudyBuddyWidgetEnabled', 'portal_study_buddy_widget_enabled'],
+            ['telegramInboxPrescriptionEnabled', 'tg_inbox_photo_prescription'],
+            ['telegramInboxBpEnabled', 'tg_inbox_photo_bp'],
+            ['telegramInboxAlbumEnabled', 'tg_inbox_photo_album'],
+            ['telegramInboxUrlRouterEnabled', 'tg_inbox_url_router']
         ];
         const nextConfig = {};
         for (const [prop, dbKey] of pairs) {

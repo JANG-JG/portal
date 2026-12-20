@@ -24,6 +24,14 @@ const { getNotifyTimingDisplay } = require('../calendarTimingParser.util');
 const { getAiConfig } = require('../aiConfig.service');
 const { OLLAMA_HOST, ensureModelSlot } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
+const { getTelegramInboxConfig } = require('./telegramInboxConfig.service');
+const {
+    isInboxDocType,
+    sanitizeInboxExtraFields,
+    buildInboxCardHtml,
+    buildInboxReplyMarkup,
+    handleInboxVisionCallback
+} = require('./telegramVisionInbox.service');
 
 const VISION_MODEL = (process.env.OLLAMA_VISION_MODEL || '').trim() || 'qwen3-vl:2b-instruct';
 const VISION_NUM_CTX = 4096;
@@ -68,6 +76,13 @@ function pickOptimalTelegramPhoto(photos) {
     return preferred.length > 0 ? preferred[preferred.length - 1] : sorted[sorted.length - 1];
 }
 
+function pickHighResTelegramPhoto(photos) {
+    if (!Array.isArray(photos) || photos.length === 0) return null;
+    const sorted = [...photos].sort((a, b) => (Number(a.file_size || a.width) || 0) - (Number(b.file_size || b.width) || 0));
+    const underLimit = sorted.filter((p) => !p.file_size || Number(p.file_size) <= 9 * 1024 * 1024);
+    return underLimit.length > 0 ? underLimit[underLimit.length - 1] : sorted[0];
+}
+
 function sanitizeDateStr(val) {
     const s = String(val || '').trim();
     return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
@@ -98,16 +113,19 @@ function parseVisionJson(rawText) {
         ? parsed.items.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 5)
         : [];
 
+    const allowedTypes = ['notice', 'appointment', 'receipt', 'memo', 'prescription', 'bp_monitor', 'family_photo', 'other'];
+    const { prescription, bp } = sanitizeInboxExtraFields(parsed);
+
     return {
-        docType: ['notice', 'appointment', 'receipt', 'memo', 'other'].includes(parsed.docType)
-            ? parsed.docType
-            : 'other',
+        docType: allowedTypes.includes(parsed.docType) ? parsed.docType : 'other',
         title: String(parsed.title || '').trim().slice(0, 40) || '사진 안내문 정리',
         summary: String(parsed.summary || '').trim().slice(0, 260),
         eventDate: sanitizeDateStr(parsed.eventDate),
         eventTime: sanitizeTimeStr(parsed.eventTime),
         location: String(parsed.location || '').trim().slice(0, 60) || null,
-        items
+        items,
+        prescription,
+        bp
     };
 }
 
@@ -116,19 +134,21 @@ async function analyzePhotoWithGemma3(imageBuffer, caption = '') {
     const userHint = caption ? `\n사용자 추가 메모: "${caption.slice(0, 120)}"` : '';
     const prompt = [
         `오늘 날짜는 ${todayStr}입니다.`,
-        '첨부된 한국어 사진(가정통신문, 병원 예약증, 안내문, 영수증, 메모 등)을 정확히 읽고 핵심 정보를 JSON으로만 추출하세요.',
-        '사진에 없는 날짜나 시간은 절대 추측하지 말고 null로 두세요.',
+        '첨부된 한국어 사진(처방전/약봉투, 혈압계 액정, 가족·아이 일상 사진, 가정통신문, 병원 예약증, 안내문, 영수증, 메모 등)을 정확히 분류하고 핵심 정보를 JSON으로만 추출하세요.',
+        '사진에 없는 날짜·시간·수치는 절대 추측하지 말고 null로 두세요.',
         userHint,
         '',
         '반드시 아래 JSON 스키마만 출력하세요:',
         '{',
-        '  "docType": "notice | appointment | receipt | memo | other",',
+        '  "docType": "prescription | bp_monitor | family_photo | notice | appointment | receipt | memo | other",',
         '  "title": "짧고 명확한 한국어 제목 (최대 30자)",',
         '  "summary": "핵심 내용 2~3줄 한국어 요약",',
         '  "eventDate": "YYYY-MM-DD 또는 null",',
         '  "eventTime": "HH:MM (24시간제) 또는 null",',
         '  "location": "장소/병원명 또는 null",',
-        '  "items": ["준비물 또는 주요 확인사항 최대 5개"]',
+        '  "items": ["준비물 또는 주요 확인사항 최대 5개"],',
+        '  "prescription": { "targetLabel": "본인/첫째 등 또는 null", "hospitalName": "병원·약국명 또는 null", "prescriptionDays": 숫자_또는_null, "drugs": [{ "name": "약명", "dosageNote": "복용법", "timesPerDay": 1~4 }] },',
+        '  "bp": { "systolic": 수축기정수_또는_null, "diastolic": 이완기정수_또는_null, "pulse": 맥박정수_또는_null }',
         '}'
     ].join('\n');
 
@@ -165,6 +185,7 @@ async function analyzePhotoWithGemma3(imageBuffer, caption = '') {
 }
 
 function buildResultCardHtml(result) {
+    if (isInboxDocType(result.docType)) return buildInboxCardHtml(result);
     const typeLabelMap = {
         notice: '📄 안내문·통신문',
         appointment: '🏥 예약·방문 안내',
@@ -193,7 +214,8 @@ function buildResultCardHtml(result) {
     return lines.join('\n');
 }
 
-function buildResultReplyMarkup(draftToken, result) {
+function buildResultReplyMarkup(draftToken, result, inboxCfg = {}) {
+    if (isInboxDocType(result.docType)) return buildInboxReplyMarkup(draftToken, result, inboxCfg);
     const rows = [];
     if (result.eventDate) {
         rows.push([
@@ -205,6 +227,9 @@ function buildResultReplyMarkup(draftToken, result) {
         { text: '📝 메모로 저장', callback_data: `cb:vision:memo:${draftToken}` },
         { text: '✅ 가족 할일 추가', callback_data: `cb:vision:todo:${draftToken}` }
     ]);
+    if (inboxCfg.family_photo !== false) {
+        rows.push([{ text: '📸 가족 사진첩에 올리기', callback_data: `cb:vision:album_save:${draftToken}` }]);
+    }
     rows.push([{ text: '❌ 닫기', callback_data: `cb:vision:cancel:${draftToken}` }]);
     return { inline_keyboard: rows };
 }
@@ -242,16 +267,20 @@ async function handleTelegramPhotoMessage({ token, chatId, senderId, photos, cap
         clearInterval(typingInterval);
 
         pruneExpiredDrafts();
+        const highRes = pickHighResTelegramPhoto(photos);
         const draftToken = crypto.randomBytes(4).toString('hex');
         visionDraftStore.set(draftToken, {
             senderId: String(senderId),
+            analysisFileId: picked.file_id,
+            highResFileId: highRes ? highRes.file_id : picked.file_id,
             result,
             caption: String(caption || '').slice(0, 120),
             createdAt: Date.now()
         });
 
+        const inboxCfg = await getTelegramInboxConfig();
         const html = buildResultCardHtml(result);
-        const replyMarkup = buildResultReplyMarkup(draftToken, result);
+        const replyMarkup = buildResultReplyMarkup(draftToken, result, inboxCfg);
 
         if (placeholder && placeholder.message_id) {
             await editTelegramMessage(token, chatId, placeholder.message_id, html, { replyMarkup });
@@ -331,6 +360,12 @@ async function handleVisionCallback(token, cbQuery, action, draftToken, authUser
     }
 
     const userCtx = await resolveTelegramPortalUser(authUser);
+    if (action === 'rx_save' || action === 'bp_save' || action === 'album_save') {
+        const inboxRes = await handleInboxVisionCallback({
+            token, cbQuery, action, draftToken, draft, userCtx, visionDraftStore
+        });
+        if (inboxRes) return inboxRes;
+    }
     const cfg = getAiConfig() || {};
     const r = draft.result;
     const detailLines = [
@@ -440,5 +475,7 @@ async function handleVisionCallback(token, cbQuery, action, draftToken, authUser
 
 module.exports = {
     handleTelegramPhotoMessage,
-    handleVisionCallback
+    handleVisionCallback,
+    parseVisionJson,
+    buildResultReplyMarkup
 };

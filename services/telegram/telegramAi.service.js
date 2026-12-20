@@ -124,7 +124,7 @@ async function isTelegramAiEnabled() {
     }
 }
 
-async function tryFastShortcutIntent(text, portalUser) {
+async function tryFastShortcutIntent(text, portalUser, senderId = '') {
     const normalized = text.replace(/\s+/g, ' ').trim();
     const isAdminUser = portalUser?.role === 'admin';
     const hasBlood = isAdminUser || isServiceAllowed(portalUser, 'blood');
@@ -161,7 +161,14 @@ async function tryFastShortcutIntent(text, portalUser) {
         return { handled: true, text: res.text, replyMarkup: res.replyMarkup };
     }
 
-    // 🗺️ 네이버·카카오맵 링크 감지 시 나들이·맛집 위시리스트 자동 저장
+    // 🔗 명령어 없는 Bare URL 스마트 라우터 (1순위 추천 + 나들이/클립/메모/AI 3줄 요약)
+    const { tryHandleBareUrlSmartRouter } = require('./telegramUrlRouter.service');
+    const urlRoute = await tryHandleBareUrlSmartRouter(normalized, portalUser, senderId);
+    if (urlRoute.handled) {
+        return urlRoute;
+    }
+
+    // 🗺️ 네이버·카카오맵 링크 감지 시 나들이·맛집 위시리스트 자동 저장 (스마트 라우터 OFF 폴백)
     const { tryAutoDetectOutingUrl, handleWeekendRecommendCommand } = require('./telegramOuting.service');
     const urlDrop = await tryAutoDetectOutingUrl(normalized, portalUser);
     if (urlDrop.handled) {
@@ -189,7 +196,7 @@ async function handleNaturalTelegramMessage({ token, chatId, senderId, text, aut
     if (!clean) return;
 
     const userCtx = await resolveTelegramPortalUser(authUser);
-    const fast = await tryFastShortcutIntent(clean, userCtx);
+    const fast = await tryFastShortcutIntent(clean, userCtx, senderId);
     if (fast.handled) {
         await sendTelegramReply(token, chatId, fast.text, fast.replyMarkup ? { replyMarkup: fast.replyMarkup } : {});
         await logTelegramCommand({ senderId, command: 'natural_quick', status: 'ok', detail: clean.slice(0, 60) });

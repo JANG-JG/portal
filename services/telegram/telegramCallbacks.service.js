@@ -261,6 +261,9 @@ async function handleTelegramCallbackQuery(token, cbQuery) {
             outcome = await handleStudyCallback(token, cbQuery, action, arg1, arg2, authUser);
         } else if (domain === 'vision') {
             outcome = await handleVisionCallback(token, cbQuery, action, arg1, authUser);
+        } else if (domain === 'url') {
+            const { handleUrlRouterCallback } = require('./telegramUrlRouter.service');
+            outcome = await handleUrlRouterCallback(token, cbQuery, action, arg1, authUser);
         } else if (domain === 'clip') {
             const { handleClipCallback } = require('./telegramClip.service');
             outcome = await handleClipCallback(token, cbQuery, action, arg1, authUser, {

@@ -21,7 +21,11 @@
             ['studyInteractiveAiChk', 'telegramAiEnabled'],
             ['studyInteractiveBloodChk', 'telegramBloodAlertEnabled'],
             ['studyInteractiveStudyChk', 'telegramStudyNotifyEnabled'],
-            ['studyInteractiveWidgetChk', 'portalStudyBuddyWidgetEnabled']
+            ['studyInteractiveWidgetChk', 'portalStudyBuddyWidgetEnabled'],
+            ['studyInteractiveRxChk', 'telegramInboxPrescriptionEnabled'],
+            ['studyInteractiveBpChk', 'telegramInboxBpEnabled'],
+            ['studyInteractiveAlbumChk', 'telegramInboxAlbumEnabled'],
+            ['studyInteractiveUrlChk', 'telegramInboxUrlRouterEnabled']
         ];
         map.forEach(([id, key]) => {
             const el = document.getElementById(id);
@@ -58,7 +62,11 @@
             telegramAiEnabled: Boolean(document.getElementById('studyInteractiveAiChk')?.checked),
             telegramBloodAlertEnabled: Boolean(document.getElementById('studyInteractiveBloodChk')?.checked),
             telegramStudyNotifyEnabled: Boolean(document.getElementById('studyInteractiveStudyChk')?.checked),
-            portalStudyBuddyWidgetEnabled: Boolean(document.getElementById('studyInteractiveWidgetChk')?.checked)
+            portalStudyBuddyWidgetEnabled: Boolean(document.getElementById('studyInteractiveWidgetChk')?.checked),
+            telegramInboxPrescriptionEnabled: Boolean(document.getElementById('studyInteractiveRxChk')?.checked),
+            telegramInboxBpEnabled: Boolean(document.getElementById('studyInteractiveBpChk')?.checked),
+            telegramInboxAlbumEnabled: Boolean(document.getElementById('studyInteractiveAlbumChk')?.checked),
+            telegramInboxUrlRouterEnabled: Boolean(document.getElementById('studyInteractiveUrlChk')?.checked)
         };
         if (saveBtn) saveBtn.disabled = true;
         try {
