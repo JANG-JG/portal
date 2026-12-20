@@ -171,6 +171,7 @@ router.get('/go/:service', authenticateToken, (req, res) => {
                 role: req.user.role || 'family',
                 nickname: userNickname || req.user.nickname || req.user.username,
                 allowed_services: Array.isArray(allowedServices) ? allowedServices : [],
+                tv: Number(req.user.tv || 1),
                 aud: serviceKey,
                 jti,
                 purpose: 'sso_ticket'

@@ -11,7 +11,9 @@ const {
     checkLoginRateLimit,
     recordLoginFailure,
     recordLoginSuccess,
-    recordLoginLog
+    recordLoginLog,
+    invalidateTokenVersionCache,
+    bumpUserTokenVersion
 } = require('../middleware/auth');
 
 // 로그인 처리 API
@@ -67,7 +69,7 @@ router.post('/api/login', (req, res) => {
                 try { allowedServices = JSON.parse(user.allowed_services); } catch (e) {}
             }
             const token = jwt.sign(
-                { username: user.username, role: userRole, nickname: user.nickname || user.username, allowed_services: allowedServices },
+                { username: user.username, role: userRole, nickname: user.nickname || user.username, allowed_services: allowedServices, tv: Number(user.token_version || 1) },
                 JWT_SECRET,
                 { expiresIn }
             );
@@ -315,7 +317,8 @@ router.post('/api/auth/family-login', async (req, res) => {
                     username: user.username,
                     role: user.role || 'family',
                     nickname: user.nickname || user.username,
-                    allowed_services: allowedServices
+                    allowed_services: allowedServices,
+                    tv: Number(user.token_version || 1)
                 },
                 JWT_SECRET,
                 { expiresIn: '365d' }
@@ -376,12 +379,13 @@ router.post('/api/auth/change-pin', async (req, res) => {
             }
 
             db.run(
-                'UPDATE users SET pin = ?, pin_reset_required = 0, failed_pin_attempts = 0, locked_until = NULL WHERE username = ?',
+                'UPDATE users SET pin = ?, pin_reset_required = 0, failed_pin_attempts = 0, locked_until = NULL, token_version = COALESCE(token_version, 1) + 1 WHERE username = ?',
                 [newPinHash, username],
                 (upErr) => {
                     if (upErr) {
                         return res.status(500).json({ success: false, message: 'PIN 변경 실패' });
                     }
+                    invalidateTokenVersionCache(username);
 
                     let allowedServices = ['album', 'news'];
                     try {
@@ -389,12 +393,14 @@ router.post('/api/auth/change-pin', async (req, res) => {
                     } catch (e) {}
 
                     const userRole = user.role || 'family';
+                    const nextTv = Number(user.token_version || 1) + 1;
                     const token = jwt.sign(
                         {
                             username: user.username,
                             role: userRole,
                             nickname: user.nickname || user.username,
-                            allowed_services: allowedServices
+                            allowed_services: allowedServices,
+                            tv: nextTv
                         },
                         JWT_SECRET,
                         { expiresIn: '365d' }
@@ -467,6 +473,38 @@ router.post('/api/auth/unlink-device', (req, res) => {
     res.clearCookie('jg_family_device', clearOpts);
     res.clearCookie('jg_family_device', { path: '/' });
     res.json({ success: true, message: '이 기기에서 간편 입장이 해제되었습니다.' });
+});
+
+// 5-1. 모든 기기 로그아웃 API (token_version 증가로 전 기기/서브앱 세션 즉시 무효화)
+router.post('/api/auth/logout-all', authenticateToken, async (req, res) => {
+    try {
+        await bumpUserTokenVersion(req.user.username);
+        const authHeader = req.headers['authorization'];
+        const bearerToken = (authHeader && authHeader.startsWith('Bearer ')) ? authHeader.split(' ')[1] : null;
+        const tokensToRevoke = [req.cookies?.portal_token, bearerToken].filter(Boolean);
+        for (const token of tokensToRevoke) {
+            try {
+                const decoded = jwt.decode(token);
+                const expTime = (decoded && decoded.exp) ? decoded.exp * 1000 : Date.now() + 7 * 24 * 60 * 60 * 1000;
+                revokedTokens.set(token, expTime);
+            } catch (e) {
+                revokedTokens.set(token, Date.now() + 7 * 24 * 60 * 60 * 1000);
+            }
+        }
+        const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+        res.clearCookie('portal_token', { path: '/', domain: COOKIE_DOMAIN, secure: isHttps });
+        res.clearCookie('portal_token', { path: '/', secure: isHttps });
+        res.clearCookie('portal_token', { path: '/', domain: 'j-jg.cc', secure: isHttps });
+        res.clearCookie('jg_user_role', { path: '/', domain: COOKIE_DOMAIN, secure: isHttps });
+        res.clearCookie('jg_user_role', { path: '/', secure: isHttps });
+        res.clearCookie('jg_allowed_services', { path: '/', domain: COOKIE_DOMAIN, secure: isHttps });
+        res.clearCookie('jg_allowed_services', { path: '/', secure: isHttps });
+        recordLoginLog(req.user.username, getClientIp(req), 'LOGOUT_ALL');
+        return res.json({ success: true, message: '모든 기기에서 로그아웃되었습니다. 다시 로그인해 주세요.' });
+    } catch (err) {
+        console.error('[logout-all] 오류:', err);
+        return res.status(500).json({ success: false, message: '전체 로그아웃 처리 중 오류가 발생했습니다.' });
+    }
 });
 
 // 로그아웃 API

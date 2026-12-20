@@ -89,7 +89,7 @@ const revokedTokens = {
     }
 };
 
-// 30분마다 만료된 블랙리스트 토큰 정리
+// 30분마다 만료된 블랙리스트 토큰 및 token_version 캐시 정리
 setInterval(() => {
     const now = Date.now();
     let changed = false;
@@ -100,7 +100,71 @@ setInterval(() => {
         }
     }
     if (changed) persistRevokedTokensSync();
+    for (const [u, entry] of userAuthStateCache.entries()) {
+        if (!entry || now - entry.fetchedAt > USER_AUTH_CACHE_TTL_MS * 4) {
+            userAuthStateCache.delete(u);
+        }
+    }
 }, 30 * 60 * 1000).unref();
+
+// 🛡️ [AUD-05] token_version 전역 세션 무효화 15초 TTL 캐시
+const USER_AUTH_CACHE_TTL_MS = 15 * 1000;
+const USER_AUTH_CACHE_MAX = 200;
+const userAuthStateCache = new Map(); // username -> { exists, tokenVersion, fetchedAt }
+
+function invalidateTokenVersionCache(username) {
+    if (!username) return;
+    userAuthStateCache.delete(String(username));
+}
+
+function getUserTokenVersionState(username) {
+    const key = String(username || '');
+    if (!key) return Promise.resolve({ exists: false, tokenVersion: 0 });
+    const now = Date.now();
+    const cached = userAuthStateCache.get(key);
+    if (cached && now - cached.fetchedAt < USER_AUTH_CACHE_TTL_MS) {
+        return Promise.resolve({ exists: cached.exists, tokenVersion: cached.tokenVersion });
+    }
+    return new Promise((resolve) => {
+        db.get('SELECT token_version FROM users WHERE username = ?', [key], (err, row) => {
+            if (err) {
+                if (cached) return resolve({ exists: cached.exists, tokenVersion: cached.tokenVersion });
+                return resolve({ exists: true, tokenVersion: 1 });
+            }
+            const state = row
+                ? { exists: true, tokenVersion: Number(row.token_version || 1) }
+                : { exists: false, tokenVersion: 0 };
+            if (!userAuthStateCache.has(key) && userAuthStateCache.size >= USER_AUTH_CACHE_MAX) {
+                const oldestKey = userAuthStateCache.keys().next().value;
+                if (oldestKey) userAuthStateCache.delete(oldestKey);
+            }
+            userAuthStateCache.set(key, { ...state, fetchedAt: Date.now() });
+            resolve(state);
+        });
+    });
+}
+
+function bumpUserTokenVersion(username) {
+    const key = String(username || '');
+    if (!key) return Promise.resolve(null);
+    return new Promise((resolve, reject) => {
+        db.run(
+            'UPDATE users SET token_version = COALESCE(token_version, 1) + 1 WHERE username = ?',
+            [key],
+            function (err) {
+                invalidateTokenVersionCache(key);
+                if (err) return reject(err);
+                if (this.changes === 0) return resolve(null);
+                db.get('SELECT token_version FROM users WHERE username = ?', [key], (qErr, row) => {
+                    if (qErr || !row) return resolve(null);
+                    const nextTv = Number(row.token_version || 1);
+                    userAuthStateCache.set(key, { exists: true, tokenVersion: nextTv, fetchedAt: Date.now() });
+                    resolve(nextTv);
+                });
+            }
+        );
+    });
+}
 
 function buildLoginRedirect(req) {
     const origUrl = req.originalUrl || req.path || '';
@@ -161,31 +225,51 @@ function authenticateToken(req, res, next) {
         return res.redirect(buildLoginRedirect(req));
     }
 
-    // 🧒 어린이(kid) 계정은 오직 학습실(/study, /api/study/*)만 접근 가능
-    if (user.role === 'kid') {
-        const reqPath = (req.originalUrl || req.path || '').split('?')[0];
-        const isKidAllowed =
-            reqPath === '/study' ||
-            reqPath.startsWith('/study/') ||
-            reqPath === '/api/study' ||
-            reqPath.startsWith('/api/study/') ||
-            reqPath === '/api/me' ||
-            reqPath.startsWith('/api/auth/') ||
-            reqPath === '/api/jg-ui' ||
-            reqPath === '/logout' ||
-            reqPath === '/login' ||
-            reqPath.startsWith('/invite/');
-
-        if (!isKidAllowed) {
-            if (reqPath.startsWith('/api/')) {
-                return res.status(403).json({ success: false, message: '학습 전용 계정에서는 이용할 수 없습니다.' });
+    getUserTokenVersionState(user.username).then((state) => {
+        const tokenTv = Number(user.tv || 1);
+        if (!state.exists || tokenTv !== Number(state.tokenVersion || 1)) {
+            if (req.cookies && req.cookies.portal_token) {
+                res.clearCookie('portal_token', { path: '/', domain: COOKIE_DOMAIN });
+                res.clearCookie('portal_token', { path: '/' });
             }
-            return res.redirect('/study');
+            if (isApiPath(req)) {
+                return res.status(401).json({ success: false, message: '인증이 만료되었거나 로그아웃되었습니다. 다시 로그인해 주세요.' });
+            }
+            return res.redirect(buildLoginRedirect(req));
         }
-    }
 
-    req.user = user;
-    next();
+        // 🧒 어린이(kid) 계정은 오직 학습실(/study, /api/study/*)만 접근 가능
+        if (user.role === 'kid') {
+            const reqPath = (req.originalUrl || req.path || '').split('?')[0];
+            const isKidAllowed =
+                reqPath === '/study' ||
+                reqPath.startsWith('/study/') ||
+                reqPath === '/api/study' ||
+                reqPath.startsWith('/api/study/') ||
+                reqPath === '/api/me' ||
+                reqPath.startsWith('/api/auth/') ||
+                reqPath === '/api/jg-ui' ||
+                reqPath === '/logout' ||
+                reqPath === '/login' ||
+                reqPath.startsWith('/invite/');
+
+            if (!isKidAllowed) {
+                if (reqPath.startsWith('/api/')) {
+                    return res.status(403).json({ success: false, message: '학습 전용 계정에서는 이용할 수 없습니다.' });
+                }
+                return res.redirect('/study');
+            }
+        }
+
+        user.tv = state.tokenVersion;
+        req.user = user;
+        return next();
+    }).catch(() => {
+        if (isApiPath(req)) {
+            return res.status(401).json({ success: false, message: '인증 확인 중 오류가 발생했습니다.' });
+        }
+        return res.redirect(buildLoginRedirect(req));
+    });
 }
 
 // 🛡️ [보안 강화] 관리자 권한(RBAC) 검증 미들웨어
@@ -283,5 +367,8 @@ module.exports = {
     checkLoginRateLimit,
     recordLoginFailure,
     recordLoginSuccess,
-    recordLoginLog
+    recordLoginLog,
+    invalidateTokenVersionCache,
+    getUserTokenVersionState,
+    bumpUserTokenVersion
 };

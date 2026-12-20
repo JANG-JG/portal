@@ -26,6 +26,7 @@ const { recordAiAuditLog } = require('../services/aiAuditLog.service');
 const { undoRecentAction } = require('../services/ai/aiActionUndo.service');
 const { executeConfirmedAction } = require('../services/ai/aiOutingWikiActions.service');
 const { isServiceAllowed } = require('../services/moduleRegistry.service');
+const { detectPromptInjection } = require('../services/ai/aiGuardrails.service');
 
 // 🛡️ [보안 강화] AI 채팅 레이트 리미터 & 동시성 제어 (로컬 PC 과부하 및 DoS 방어)
 const chatRateLimitMap = new Map(); // key(user/ip) -> [timestamp]
@@ -289,8 +290,15 @@ router.post('/api/ai/memo-to-wiki', authenticateToken, async (req, res) => {
             return res.status(403).json({ success: false, message: '위키 접근 권한이 없습니다.' });
         }
         const { title, content } = req.body;
-        if (!content || !content.trim()) {
+        if (!content || typeof content !== 'string' || !content.trim()) {
             return res.status(400).json({ success: false, message: '정리할 메모 내용이 없습니다.' });
+        }
+        if ((title && String(title).length > 200) || content.length > 12000) {
+            return res.status(400).json({ success: false, message: '메모 입력 길이가 허용 범위(제목 200자, 본문 12,000자)를 초과했습니다.' });
+        }
+        const memoInj = detectPromptInjection(`${title || ''}\n${content}`);
+        if (memoInj.blocked) {
+            return res.status(400).json({ success: false, message: memoInj.message });
         }
 
         const rateKey = req.user?.username || getClientIp(req);
@@ -331,8 +339,15 @@ router.post('/api/ai/memo-to-wiki', authenticateToken, async (req, res) => {
 router.post('/api/ai/extract-routine', authenticateToken, async (req, res) => {
     try {
         const { title, content } = req.body;
-        if (!content || !content.trim()) {
+        if (!content || typeof content !== 'string' || !content.trim()) {
             return res.status(400).json({ success: false, message: '분석할 메모 내용이 없습니다.' });
+        }
+        if ((title && String(title).length > 200) || content.length > 12000) {
+            return res.status(400).json({ success: false, message: '메모 입력 길이가 허용 범위(제목 200자, 본문 12,000자)를 초과했습니다.' });
+        }
+        const routineInj = detectPromptInjection(`${title || ''}\n${content}`);
+        if (routineInj.blocked) {
+            return res.status(400).json({ success: false, message: routineInj.message });
         }
 
         const rateKey = req.user?.username || getClientIp(req);
@@ -372,8 +387,15 @@ router.post('/api/ai/extract-routine', authenticateToken, async (req, res) => {
 router.post('/api/ai/summarize', authenticateToken, async (req, res) => {
     try {
         const { text, maxLines = 3 } = req.body;
-        if (!text || !text.trim()) {
+        if (!text || typeof text !== 'string' || !text.trim()) {
             return res.status(400).json({ success: false, message: '요약할 본문 내용이 없습니다.' });
+        }
+        if (text.length > 15000) {
+            return res.status(400).json({ success: false, message: '요약할 본문이 너무 깁니다. 15,000자 이하로 입력해 주세요.' });
+        }
+        const sumInj = detectPromptInjection(text);
+        if (sumInj.blocked) {
+            return res.status(400).json({ success: false, message: sumInj.message });
         }
 
         const rateKey = req.user?.username || getClientIp(req);
@@ -416,8 +438,15 @@ router.post('/api/ai/wiki-draft', authenticateToken, async (req, res) => {
             return res.status(403).json({ success: false, message: '위키 접근 권한이 없습니다.' });
         }
         const { prompt, category = '생활' } = req.body;
-        if (!prompt || !prompt.trim()) {
+        if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
             return res.status(400).json({ success: false, message: '작성할 주제를 입력해 주세요.' });
+        }
+        if (prompt.length > 1500 || String(category || '').length > 50) {
+            return res.status(400).json({ success: false, message: '입력 길이가 허용 범위(주제 1,500자, 분류 50자)를 초과했습니다.' });
+        }
+        const draftInj = detectPromptInjection(`${prompt}\n${category || ''}`);
+        if (draftInj.blocked) {
+            return res.status(400).json({ success: false, message: draftInj.message });
         }
 
         const rateKey = req.user?.username || getClientIp(req);
@@ -460,8 +489,15 @@ router.post('/api/ai/publish-to-wiki', authenticateToken, async (req, res) => {
             return res.status(403).json({ success: false, message: '위키 서비스 접근 권한이 없습니다.' });
         }
         const { title = '', content, category = '생활', forceNew = false } = req.body;
-        if (!content || !content.trim()) {
+        if (!content || typeof content !== 'string' || !content.trim()) {
             return res.status(400).json({ success: false, message: '위키로 등록할 내용이 없습니다.' });
+        }
+        if ((title && String(title).length > 200) || content.length > 15000) {
+            return res.status(400).json({ success: false, message: '위키 발행 입력 길이가 허용 범위(제목 200자, 본문 15,000자)를 초과했습니다.' });
+        }
+        const pubInj = detectPromptInjection(`${title || ''}\n${content}`);
+        if (pubInj.blocked) {
+            return res.status(400).json({ success: false, message: pubInj.message });
         }
 
         const rateKey = req.user?.username || getClientIp(req);

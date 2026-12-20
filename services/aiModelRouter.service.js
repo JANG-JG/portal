@@ -73,10 +73,33 @@ function isDualMode() {
  * - gemma4 / qwen3 등 중형 모델 전환 시 다른 상주 모델이 남아 있으면 Ollama 2슬롯 스케줄러 대기가 발생하므로
  *   대상 외 모델을 keep_alive: 0으로 즉시 언로드해 VRAM 자리를 확보
  */
+// 🛡️ [AUD-11] Ollama 오프라인 회로 차단기 (HP 17 절전/종료 시 워커 블로킹 방지)
+const OLLAMA_OFFLINE_COOLDOWN_MS = 20 * 1000;
+let ollamaOfflineUntil = 0;
+
+function isOllamaCircuitOpen() {
+    return Date.now() < ollamaOfflineUntil;
+}
+
+function markOllamaOffline(reason = '') {
+    ollamaOfflineUntil = Date.now() + OLLAMA_OFFLINE_COOLDOWN_MS;
+    if (reason) {
+        console.warn(`[AI 라우터] Ollama 회로 차단기 작동 (20초): ${reason}`);
+    }
+}
+
+function markOllamaOnline() {
+    ollamaOfflineUntil = 0;
+}
+
 async function ensureModelSlot(targetModel) {
     if (!targetModel || typeof fetch !== 'function') return { isAlreadyLoaded: true };
+    if (isOllamaCircuitOpen()) {
+        return { isAlreadyLoaded: false, offline: true };
+    }
     try {
-        const psRes = await fetch(new URL('/api/ps', OLLAMA_HOST), { signal: AbortSignal.timeout(5000) });
+        const psRes = await fetch(new URL('/api/ps', OLLAMA_HOST), { signal: AbortSignal.timeout(3500) });
+        markOllamaOnline();
         const loaded = ((await psRes.json()).models || []).map(m => m.name || m.model).filter(Boolean);
         const isMatch = (name, target) => {
             if (!name || !target) return false;
@@ -105,8 +128,9 @@ async function ensureModelSlot(targetModel) {
         }
         return { isAlreadyLoaded };
     } catch (e) {
+        markOllamaOffline(e.message);
         console.warn('[AI 라우터] 모델 적재 상태 확인 실패(무시):', e.message);
-        return { isAlreadyLoaded: true };
+        return { isAlreadyLoaded: false, offline: true };
     }
 }
 
@@ -160,5 +184,8 @@ module.exports = {
     getBalancedModel,
     getGemma4bModel,
     getReasoningModel,
-    ensureModelSlot
+    ensureModelSlot,
+    isOllamaCircuitOpen,
+    markOllamaOffline,
+    markOllamaOnline
 };

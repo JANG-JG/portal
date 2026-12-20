@@ -86,6 +86,7 @@ function renderFamilyMembersTable(members) {
             if (action === 'unlock' && typeof unlockFamilyMember === 'function') unlockFamilyMember(username);
             else if (action === 'copy-invite' && typeof copyFamilyInviteUrl === 'function') copyFamilyInviteUrl(inviteUrl, nickname);
             else if (action === 'reset-pin' && typeof openResetPinModal === 'function') openResetPinModal(username, nickname);
+            else if (action === 'revoke-sessions' && typeof revokeFamilySessions === 'function') revokeFamilySessions(username, nickname);
             else if (action === 'edit' && typeof openEditFamilyModal === 'function') openEditFamilyModal(username);
             else if (action === 'delete' && typeof deleteFamilyMember === 'function') deleteFamilyMember(username, nickname);
         });
@@ -134,6 +135,12 @@ function renderFamilyMembersTable(members) {
                 🔑 PIN 재설정
             </button>
         ` : '';
+
+        const revokeBtn = `
+            <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" title="모든 기기 로그아웃" data-family-action="revoke-sessions" data-username="${safeUsernameAttr}" data-nickname="${safeNicknameAttr}">
+                🔒 세션 해제
+            </button>
+        `;
 
         const editBtn = `
             <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" data-family-action="edit" data-username="${safeUsernameAttr}">
@@ -193,6 +200,7 @@ function renderFamilyMembersTable(members) {
                     <div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;">
                         ${inviteBtn}
                         ${resetPinBtn}
+                        ${revokeBtn}
                         ${editBtn}
                         ${deleteBtn}
                     </div>
@@ -471,6 +479,25 @@ async function unlockFamilyMember(username) {
 }
 
 /**
+ * 6-1. 모든 기기 세션 강제 해제
+ */
+async function revokeFamilySessions(username, nickname) {
+    if (!confirm(`'${nickname}' (${username}) 계정의 모든 기기 로그인 세션을 즉시 해제할까요?\n해당 계정은 모든 서비스에서 다시 로그인해야 합니다.`)) return;
+
+    try {
+        const res = await fetch(`/api/admin/family/members/${encodeURIComponent(username)}/revoke-sessions`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message || '모든 기기 세션이 해제되었습니다.');
+        } else {
+            alert(data.message || '세션 해제 실패');
+        }
+    } catch (err) {
+        alert('세션 해제 처리 중 오류가 발생했습니다.');
+    }
+}
+
+/**
  * 7. 가족 구성원 삭제
  */
 async function deleteFamilyMember(username, nickname) {
@@ -512,4 +539,5 @@ window.openResetPinModal = openResetPinModal;
 window.closeResetPinModal = closeResetPinModal;
 window.submitResetPin = submitResetPin;
 window.unlockFamilyMember = unlockFamilyMember;
+window.revokeFamilySessions = revokeFamilySessions;
 window.deleteFamilyMember = deleteFamilyMember;

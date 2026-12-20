@@ -15,7 +15,7 @@ const bcrypt = require('bcrypt');
 const nodemailer = require('nodemailer');
 const { db } = require('../services/db');
 const { ADMIN_USERS } = require('../config/constants');
-const { getClientIp } = require('../middleware/auth');
+const { getClientIp, invalidateTokenVersionCache } = require('../middleware/auth');
 
 // 🛡️ 비밀번호 재설정 전용 인메모리 레이트 리미터 (IP당 15분 내 5회 제한)
 const resetAttemptsMap = new Map();
@@ -252,7 +252,7 @@ router.post('/api/reset-password/confirm', async (req, res) => {
     const hashedTemp = await bcrypt.hash(tempPassword, 10);
 
     db.run(
-        'UPDATE users SET password = ? WHERE username = ?',
+        'UPDATE users SET password = ?, token_version = COALESCE(token_version, 1) + 1 WHERE username = ?',
         [hashedTemp, entry.username],
         (dbErr) => {
             if (dbErr) {
@@ -262,6 +262,7 @@ router.post('/api/reset-password/confirm', async (req, res) => {
                     <a href="/login" class="btn" style="background:#27272a; margin-top:12px;">로그인 화면으로 이동</a>
                 `));
             }
+            invalidateTokenVersionCache(entry.username);
             res.send(renderResetPage('임시 비밀번호 발급 완료', `
                 <h2 style="margin-top:0;">✅ 임시 비밀번호 발급 완료</h2>
                 <p style="color:#a1a1aa; font-size:0.9rem;">아래 임시 비밀번호로 로그인한 뒤 비밀번호를 변경해 주세요.</p>

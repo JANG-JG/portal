@@ -15,6 +15,12 @@ const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const { db } = require('../../services/db');
 const { JWT_SECRET, ALBUM_DB_PATH, ADMIN_USERS } = require('../../config/constants');
+const {
+    invalidateTokenVersionCache,
+    bumpUserTokenVersion,
+    getClientIp,
+    recordLoginLog
+} = require('../../middleware/auth');
 
 // 전화번호 단방향 해시 헬퍼 (평문 전화번호 서버 미저장)
 function hashPhoneNumber(phone) {
@@ -181,37 +187,46 @@ router.put('/members/:username', (req, res) => {
 
     const servicesJson = Array.isArray(allowedServices) ? JSON.stringify(allowedServices) : JSON.stringify(['album', 'news']);
 
-    db.run(
-        'UPDATE users SET admin_memo = ?, nickname = ?, email = ?, birthdate = ?, allowed_services = ? WHERE username = ?',
-        [adminMemo, nickname, email, birthdate, servicesJson, targetUsername],
-        function (err) {
-            if (err) return res.status(500).json({ success: false, message: '정보 수정 실패: ' + err.message });
+    db.get('SELECT allowed_services FROM users WHERE username = ?', [targetUsername], (prevErr, prevRow) => {
+        if (prevErr) return res.status(500).json({ success: false, message: '기존 권한 조회 실패' });
+        const servicesChanged = String(prevRow?.allowed_services || '') !== servicesJson;
+        const updateSql = servicesChanged
+            ? 'UPDATE users SET admin_memo = ?, nickname = ?, email = ?, birthdate = ?, allowed_services = ?, token_version = COALESCE(token_version, 1) + 1 WHERE username = ?'
+            : 'UPDATE users SET admin_memo = ?, nickname = ?, email = ?, birthdate = ?, allowed_services = ? WHERE username = ?';
 
-            // 가족 앨범 DB(family_members)도 실시간 닉네임 동기화
-            if (fs.existsSync(ALBUM_DB_PATH)) {
-                const sqlite3 = require('sqlite3').verbose();
-                const albumDb = new sqlite3.Database(ALBUM_DB_PATH, (aErr) => {
-                    if (!aErr) {
-                        albumDb.serialize(() => {
-                            albumDb.run('PRAGMA journal_mode = WAL;');
-                            albumDb.run('PRAGMA synchronous = NORMAL;');
-                            albumDb.run('PRAGMA busy_timeout = 5000;');
-                            albumDb.run(
-                                'UPDATE family_members SET nickname = ? WHERE user_id = ?',
-                                [nickname, targetUsername],
-                                () => { albumDb.close(); }
-                            );
-                        });
-                    }
-                });
-                albumDb.on('error', (aDbErr) => {
-                    console.warn('family.admin albumDb 경고:', aDbErr.message);
-                });
+        db.run(
+            updateSql,
+            [adminMemo, nickname, email, birthdate, servicesJson, targetUsername],
+            function (err) {
+                if (err) return res.status(500).json({ success: false, message: '정보 수정 실패: ' + err.message });
+                if (servicesChanged) invalidateTokenVersionCache(targetUsername);
+
+                // 가족 앨범 DB(family_members)도 실시간 닉네임 동기화
+                if (fs.existsSync(ALBUM_DB_PATH)) {
+                    const sqlite3 = require('sqlite3').verbose();
+                    const albumDb = new sqlite3.Database(ALBUM_DB_PATH, (aErr) => {
+                        if (!aErr) {
+                            albumDb.serialize(() => {
+                                albumDb.run('PRAGMA journal_mode = WAL;');
+                                albumDb.run('PRAGMA synchronous = NORMAL;');
+                                albumDb.run('PRAGMA busy_timeout = 5000;');
+                                albumDb.run(
+                                    'UPDATE family_members SET nickname = ? WHERE user_id = ?',
+                                    [nickname, targetUsername],
+                                    () => { albumDb.close(); }
+                                );
+                            });
+                        }
+                    });
+                    albumDb.on('error', (aDbErr) => {
+                        console.warn('family.admin albumDb 경고:', aDbErr.message);
+                    });
+                }
+
+                res.json({ success: true, message: '가족 정보가 성공적으로 수정되었습니다.' });
             }
-
-            res.json({ success: true, message: '가족 정보가 성공적으로 수정되었습니다.' });
-        }
-    );
+        );
+    });
 });
 
 /**
@@ -238,7 +253,8 @@ router.post('/members/:username/reset-pin', async (req, res) => {
                 password = ?, 
                 pin_reset_required = 1, 
                 failed_pin_attempts = 0, 
-                locked_until = NULL 
+                locked_until = NULL,
+                token_version = COALESCE(token_version, 1) + 1
             WHERE username = ? AND (role IS NULL OR role != 'admin')
         `;
 
@@ -247,6 +263,7 @@ router.post('/members/:username/reset-pin', async (req, res) => {
             if (this.changes === 0) {
                 return res.status(403).json({ success: false, message: '대상 가족 회원을 찾을 수 없거나 관리자 계정은 변경할 수 없습니다.' });
             }
+            invalidateTokenVersionCache(targetUsername);
             res.json({
                 success: true,
                 message: `임시 PIN이 [${newPin}]으로 재설정되었습니다. (최초 접속 시 변경 필수)`
@@ -274,6 +291,29 @@ router.post('/members/:username/unlock', (req, res) => {
 });
 
 /**
+ * 5-1. 전체 기기 세션 강제 해제 API (token_version 증가)
+ * POST /api/admin/family/members/:username/revoke-sessions
+ */
+router.post('/members/:username/revoke-sessions', async (req, res) => {
+    try {
+        const targetUsername = req.params.username;
+        const nextTv = await bumpUserTokenVersion(targetUsername);
+        if (nextTv === null) {
+            return res.status(404).json({ success: false, message: '대상 계정을 찾을 수 없습니다.' });
+        }
+        recordLoginLog(targetUsername, getClientIp(req), 'ADMIN_REVOKE_SESSIONS');
+        return res.json({
+            success: true,
+            tokenVersion: nextTv,
+            message: `[${targetUsername}] 계정의 모든 기기 세션이 해제되었습니다.`
+        });
+    } catch (err) {
+        console.error('전체 세션 해제 실패:', err);
+        return res.status(500).json({ success: false, message: '세션 해제 처리 중 오류가 발생했습니다.' });
+    }
+});
+
+/**
  * 6. 가족 구성원 삭제 API
  * DELETE /api/admin/family/members/:username
  */
@@ -289,6 +329,7 @@ router.delete('/members/:username', (req, res) => {
 
         db.run('DELETE FROM users WHERE username = ?', [targetUsername], (delErr) => {
             if (delErr) return res.status(500).json({ success: false, message: '계정 삭제 실패' });
+            invalidateTokenVersionCache(targetUsername);
             res.json({ success: true, message: '가족 구성원 계정이 삭제되었습니다.' });
         });
     });
