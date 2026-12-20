@@ -10,7 +10,7 @@ const https = require('https');
 const { portalDb } = require('../db');
 const { getCachedSearchContext, buildPublicContextText, resolveGeminiKey, maskSensitiveInfo } = require('./searchAiBriefing.service');
 const { searchExternal, isEngineEnabled, incrementUsage } = require('./externalSearch.service');
-const { OLLAMA_HOST, getBalancedModel, getChatModel, getGemma4bModel } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, getBalancedModel, getChatModel, getGemma4bModel, isOllamaFallbackForced } = require('../aiModelRouter.service');
 const { ensureModelSlot } = require('../ai/aiModelWarmup.service');
 const { getAiConfig } = require('../aiConfig.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
@@ -149,6 +149,9 @@ function saveCardToDb(queryKey, queryDisplay, category, card, ttlMs) {
 
 async function callOllamaJson(systemPrompt, userPrompt, opts = {}) {
     const model = opts.modelOverride || getBalancedModel() || getChatModel() || 'gemma4:e2b-it-qat';
+    if (isOllamaFallbackForced()) {
+        return { ok: false, model, aborted: false, forcedFallback: true };
+    }
     const keepAlive = opts.keepAlive || '24h';
     const timeoutMs = opts.timeoutMs || 55000;
     const controller = new AbortController();

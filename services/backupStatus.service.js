@@ -225,5 +225,6 @@ module.exports = {
     getScriptFilePath,
     getBackupDirCandidates,
     getExistingBackupDir,
-    getBackupStatusSnapshot
+    getBackupStatusSnapshot,
+    collectArchives
 };

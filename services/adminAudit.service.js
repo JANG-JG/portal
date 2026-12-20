@@ -29,6 +29,8 @@ function resolveActionLabel(method, reqPath) {
     if (p.startsWith('/family')) return method === 'DELETE' ? '가족 계정 삭제' : '가족 계정·권한 변경';
     if (p.startsWith('/notice')) return '가족 한 줄 공지 배너 변경';
     if (p.startsWith('/schedulers')) return '백그라운드 스케줄러 제어';
+    if (p.startsWith('/backup/verify')) return '백업 복구 리허설 검증';
+    if (p.startsWith('/backup/restore')) return '백업 DB 실운영 복구';
     if (p.startsWith('/backup')) return '통합 백업 실행·설정';
     if (p.startsWith('/db')) return '데이터베이스 관리·쿼리 실행';
     if (p.startsWith('/blood')) return '건강 관리 설정·데이터 변경';
@@ -37,6 +39,9 @@ function resolveActionLabel(method, reqPath) {
     if (p.startsWith('/album')) return '가족 사진첩 관리 작업';
     if (p.startsWith('/wiki')) return '가족 위키 관리 작업';
     if (p.startsWith('/study')) return '아이 학습실 설정·관리';
+    if (p.startsWith('/ai/ops/warmup')) return 'HP17 Ollama 모델 워밍업';
+    if (p.startsWith('/ai/ops/unload')) return 'HP17 Ollama 모델 메모리 해제';
+    if (p.startsWith('/ai/ops/fallback')) return 'HP17 Ollama 즉시 폴백 모드 전환';
     if (p.startsWith('/ai/ops')) return '로컬 AI 자동화 설정 변경';
     if (p.startsWith('/ai')) return 'AI 비서 운영 설정 변경';
     if (p.startsWith('/search') || p.includes('webbot')) return '통합 검색·웹봇 설정 변경';

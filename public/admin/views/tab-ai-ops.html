@@ -1,5 +1,88 @@
     <!-- 서브 3-2: ⚡ 로컬 AI 자동화 제어 및 실행 이력 -->
     <div id="subpane-ai-ops" class="admin-sub-pane hidden-pane">
+        <!-- 카드 0: HP17 Ollama 실시간 제어 패널 -->
+        <div class="admin-card">
+            <div class="admin-card-header" style="flex-wrap:wrap; gap:0.65rem;">
+                <div style="min-width:0;">
+                    <h3>🖥️ HP17 Ollama 실시간 제어</h3>
+                    <p style="font-size:0.8rem; color:#64748b; margin:0.25rem 0 0;">
+                        HP17 로컬 AI 서버의 상주 모델과 VRAM 사용량을 확인하고 바로 제어합니다.
+                    </p>
+                </div>
+                <div class="ai-ops-actions">
+                    <button
+                        type="button"
+                        id="ollamaFallbackSwitchBtn"
+                        class="btn-admin btn-admin-outline btn-admin-sm ai-ops-toggle-btn"
+                        role="switch"
+                        aria-checked="false"
+                    >
+                        즉시 폴백: 꺼짐
+                    </button>
+                    <button type="button" id="ollamaLiveRefreshBtn" class="btn-admin btn-admin-outline btn-admin-sm">
+                        🔄 상태 새로고침
+                    </button>
+                </div>
+            </div>
+
+            <div id="ollamaFallbackNotice" class="ai-ops-notice" hidden>
+                즉시 폴백 모드가 켜져 있습니다. HP17이 꺼져 있거나 바쁠 때 연결 대기 없이 바로 대체 응답을 사용합니다.
+            </div>
+
+            <div class="stat-summary-grid" style="margin-top:0.85rem;">
+                <div class="stat-summary-box">
+                    <span class="stat-summary-label">연결 상태</span>
+                    <span id="ollamaLiveStatus" class="stat-summary-value">확인 중</span>
+                    <span id="ollamaLiveLatency" class="ai-ops-sub">-</span>
+                </div>
+                <div class="stat-summary-box">
+                    <span class="stat-summary-label">VRAM 상주 모델</span>
+                    <span id="ollamaLiveLoadedCount" class="stat-summary-value">-</span>
+                    <span id="ollamaLiveCheckedAt" class="ai-ops-sub">-</span>
+                </div>
+                <div class="stat-summary-box">
+                    <span class="stat-summary-label">VRAM 사용량</span>
+                    <span id="ollamaLiveVramTotal" class="stat-summary-value">-</span>
+                    <span class="ai-ops-sub">현재 적재 합계</span>
+                </div>
+                <div class="stat-summary-box">
+                    <span class="stat-summary-label">설치된 모델</span>
+                    <span id="ollamaLiveInstalledCount" class="stat-summary-value">-</span>
+                    <span id="ollamaLiveHost" class="ai-ops-sub">-</span>
+                </div>
+            </div>
+
+            <div class="ollama-control-section">
+                <div class="ollama-section-title">현재 메모리에 올라온 모델</div>
+                <div id="ollamaLoadedModelsList" class="ollama-loaded-list">
+                    <div class="ai-ops-sub">상태를 불러오는 중...</div>
+                </div>
+            </div>
+
+            <form id="ollamaWarmupForm" class="ollama-warmup-bar">
+                <div class="ollama-warmup-field">
+                    <label for="ollamaWarmupModelSelect" class="ollama-warmup-label">모델 워밍업</label>
+                    <select id="ollamaWarmupModelSelect" name="model" class="admin-input">
+                        <option value="">설치된 모델 조회 중...</option>
+                    </select>
+                </div>
+                <div class="ollama-warmup-field ollama-warmup-keepalive">
+                    <label for="ollamaWarmupKeepAlive" class="ollama-warmup-label">유지 시간</label>
+                    <select id="ollamaWarmupKeepAlive" name="keepAlive" class="admin-input">
+                        <option value="5m">5분</option>
+                        <option value="15m" selected>15분</option>
+                        <option value="30m">30분</option>
+                        <option value="1h">1시간</option>
+                    </select>
+                </div>
+                <button type="submit" id="ollamaWarmupSubmitBtn" class="btn-admin btn-admin-primary btn-admin-sm ollama-warmup-btn">
+                    🔥 모델 워밍업
+                </button>
+            </form>
+
+            <div id="ollamaControlStatus" class="ai-ops-sub" role="status" aria-live="polite" style="margin-top:0.55rem;"></div>
+        </div>
+
         <!-- 카드 1: ON/OFF 제어 및 요약 -->
         <div class="admin-card">
             <div class="admin-card-header" style="flex-wrap:wrap; gap:0.65rem;">

@@ -434,3 +434,64 @@
     .ai-ops-actions > .btn-admin, .ai-ops-filter-bar > .admin-input { flex: 1 1 100%; width: 100%; }
 }
 
+/* 🔍 백업 복구 리허설 & 네이티브 확인 다이얼로그 */
+.backup-row-actions { display: inline-flex; gap: 0.35rem; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.backup-verify-meta-row { display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap; }
+.backup-verify-details {
+    margin-top: 0.85rem; padding: 0.8rem; border: 1px solid #e2e8f0;
+    border-radius: 0.6rem; background: #f8fafc;
+}
+.backup-detail-header { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; align-items: baseline; }
+.admin-native-dialog {
+    width: min(480px, calc(100% - 1.5rem)); max-width: 100%;
+    padding: 0; border: 1px solid #e2e8f0; border-radius: 0.9rem;
+    background: #ffffff; color: #0f172a; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+    box-sizing: border-box;
+}
+.admin-native-dialog:modal { overscroll-behavior: contain; }
+.admin-native-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.45);
+    overflow: hidden; overscroll-behavior: contain;
+}
+.admin-native-dialog[open] { display: block; }
+.admin-dialog-inner { padding: 1.25rem; box-sizing: border-box; }
+.admin-dialog-title { font-size: 1.1rem; font-weight: 700; margin: 0 0 0.5rem; color: #0f172a; }
+.admin-dialog-desc { font-size: 0.86rem; color: #475569; line-height: 1.5; margin: 0 0 0.85rem; }
+.admin-dialog-summary {
+    border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 0.6rem;
+    padding: 0.7rem 0.85rem; font-size: 0.82rem; line-height: 1.55; margin-bottom: 0.95rem;
+    word-break: break-word;
+}
+.admin-form-field { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 1rem; }
+.admin-form-field label { font-size: 0.85rem; font-weight: 700; color: #1e293b; }
+.admin-dialog-input { font: inherit; font-size: max(1rem, 1em); min-height: 48px; width: 100%; box-sizing: border-box; }
+.form-field-error { min-height: 1.2rem; margin: 0; font-size: 0.8rem; color: #b91c1c; font-weight: 600; }
+.admin-dialog-actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; }
+.admin-dialog-actions > .btn-admin { min-height: 44px; }
+
+/* 🖥️ HP17 Ollama 실시간 제어 */
+.ai-ops-toggle-btn.is-fallback-on { background: #fefce8; border-color: #fde047; color: #854d0e; }
+.ollama-control-section { margin-top: 0.9rem; }
+.ollama-section-title { font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.45rem; }
+.ollama-loaded-list { display: flex; flex-direction: column; gap: 0.45rem; }
+.ollama-model-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+    padding: 0.6rem 0.8rem; border: 1px solid #e2e8f0; border-radius: 0.6rem; background: #f8fafc;
+}
+.ollama-model-info { min-width: 0; flex: 1 1 180px; }
+.ollama-model-name { font-size: 0.84rem; font-weight: 700; color: #0f172a; word-break: break-all; }
+.ollama-warmup-bar {
+    display: flex; gap: 0.55rem; align-items: flex-end; flex-wrap: wrap;
+    margin-top: 0.9rem; padding-top: 0.85rem; border-top: 1px solid #e2e8f0;
+}
+.ollama-warmup-field { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 200px; min-width: 0; }
+.ollama-warmup-keepalive { flex: 0 1 110px; }
+.ollama-warmup-label { font-size: 0.78rem; font-weight: 700; color: #475569; }
+.ollama-warmup-bar .admin-input { font-size: max(1rem, 1em); min-height: 44px; width: 100%; box-sizing: border-box; }
+.ollama-warmup-btn { min-height: 44px; flex: 0 0 auto; }
+@media (max-width: 480px) {
+    .ollama-warmup-field, .ollama-warmup-keepalive, .ollama-warmup-btn { flex: 1 1 100%; width: 100%; }
+    .admin-dialog-actions > .btn-admin { flex: 1 1 100%; width: 100%; }
+}
+
+

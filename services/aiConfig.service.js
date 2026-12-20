@@ -39,7 +39,9 @@ const DEFAULT_AI_CONFIG = {
     actionWikiEnabled: true,
     actionOutingEnabled: true,
     // 검색 스마트 지식 카드 AI 프로바이더 모드 ('gemini_first' | 'local_first' | 'local_only')
-    smartCardProvider: 'gemini_first'
+    smartCardProvider: 'gemini_first',
+    // HP17 Ollama 즉시 폴백 모드 (활성 시 대기 타임아웃 없이 즉시 폴백/대체 응답)
+    ollamaForceFallback: false
 };
 
 const MODEL_NAME_REGEX = /^[A-Za-z0-9._:\/-]{1,100}$/;
@@ -124,6 +126,9 @@ function initAiConfigDb() {
                 });
                 if (dbMap.smartCardProvider && PROVIDER_MODES.has(String(dbMap.smartCardProvider).trim())) {
                     merged.smartCardProvider = String(dbMap.smartCardProvider).trim();
+                }
+                if (dbMap.ollamaForceFallback !== undefined) {
+                    merged.ollamaForceFallback = (dbMap.ollamaForceFallback === 'true' || dbMap.ollamaForceFallback === '1' || dbMap.ollamaForceFallback === true);
                 }
 
                 // 옛 기본 문구의 모델명 브랜딩 → JG 포털로 치환 (나머지 사용자 문구는 보존)
@@ -222,6 +227,17 @@ function sanitizeConfig(input = {}) {
         output.smartCardProvider = PROVIDER_MODES.has(cachedConfig.smartCardProvider)
             ? cachedConfig.smartCardProvider
             : DEFAULT_AI_CONFIG.smartCardProvider;
+    }
+
+    if (input.ollamaForceFallback !== undefined) {
+        output.ollamaForceFallback = Boolean(
+            input.ollamaForceFallback === true ||
+            input.ollamaForceFallback === 'true' ||
+            input.ollamaForceFallback === '1' ||
+            input.ollamaForceFallback === 1
+        );
+    } else {
+        output.ollamaForceFallback = Boolean(cachedConfig.ollamaForceFallback);
     }
 
     return output;

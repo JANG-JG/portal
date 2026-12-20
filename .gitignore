@@ -13,6 +13,8 @@ __pycache__/
 !routes/**
 !public/**
 !services/backupStatus.service.js
+!services/backupRestore.service.js
+!services/backupSqliteHelpers.js
 *_bak*
 *.pem
 *.key

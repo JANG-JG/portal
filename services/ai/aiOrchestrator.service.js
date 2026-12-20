@@ -16,7 +16,7 @@ const {
     splitThinkStream,
     ollamaDispatcher
 } = require('./aiStreamClient.service');
-const { getChatModel, selectChatModel, ensureModelSlot } = require('../aiModelRouter.service');
+const { getChatModel, selectChatModel, ensureModelSlot, isOllamaFallbackForced } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 const { detectPromptInjection, scrubPromptPii } = require('./aiGuardrails.service');
 const { handleActionIntent } = require('../aiActionAgent.service');
@@ -460,6 +460,9 @@ async function runChatCompletion({
 
     try {
         const slotResult = await ensureModelSlot(activeModel).catch(() => ({ isAlreadyLoaded: true }));
+        if (isOllamaFallbackForced() || (slotResult && slotResult.forcedFallback)) {
+            throw new Error('OLLAMA_FORCED_FALLBACK');
+        }
         if (slotResult && slotResult.isAlreadyLoaded === false && typeof onStatus === 'function') {
             Promise.resolve(onStatus({ type: 'model_loading', model: activeModel, mode: picked?.mode })).catch(() => {});
         }

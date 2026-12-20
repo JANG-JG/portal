@@ -11,7 +11,7 @@ const { resolveSmartWidget } = require('./smartWidget.service');
 const { searchAllInternal } = require('./internalSearch.service');
 const { searchExternal } = require('./externalSearch.service');
 const { enrichBriefingContextWithLiveBody } = require('./webBotLiveReader.service');
-const { OLLAMA_HOST, getBalancedModel, getChatModel, getGemma4bModel, ensureModelSlot } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, getBalancedModel, getChatModel, getGemma4bModel, ensureModelSlot, isOllamaFallbackForced } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 
 const CONTEXT_CACHE_TTL_MS = 3 * 60 * 1000;
@@ -259,7 +259,7 @@ function sanitizeLocalToken(tok) {
 }
 
 async function checkOllamaReachable(signal, timeoutMs = 2500) {
-    if (signal?.aborted) return false;
+    if (signal?.aborted || isOllamaFallbackForced()) return false;
     const ctrl = new AbortController();
     const onParentAbort = () => ctrl.abort();
     if (signal) signal.addEventListener('abort', onParentAbort, { once: true });

@@ -407,9 +407,14 @@ async function loadBackupAdminStatus() {
                                 <td class="font-mono text-muted">${a.size_mb}</td>
                                 <td class="text-muted" style="font-size:0.82rem;">${dateStr}</td>
                                 <td style="text-align:right;">
-                                    <a href="/api/admin/backup/download/${encodeURIComponent(a.filename)}" class="btn-admin btn-admin-outline btn-admin-xs" style="text-decoration:none;" download>
-                                        ⬇️ 다운로드
-                                    </a>
+                                    <div class="backup-row-actions">
+                                        ${a.filename.toLowerCase().endsWith('.age')
+                                            ? '<span class="admin-badge admin-badge-warning" title="암호화 백업은 HP17에서 복호화 후 검증합니다.">암호화됨</span>'
+                                            : `<button type="button" class="btn-admin btn-admin-outline btn-admin-xs" data-backup-verify="${escapeHtml(a.filename)}">🔍 검증</button>`}
+                                        <a href="/api/admin/backup/download/${encodeURIComponent(a.filename)}" class="btn-admin btn-admin-outline btn-admin-xs" style="text-decoration:none;" download>
+                                            ⬇️ 다운로드
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                         `;

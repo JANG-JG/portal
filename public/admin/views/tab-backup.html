@@ -70,7 +70,7 @@
                                         <th>파일명</th>
                                         <th>용량</th>
                                         <th>생성 일시</th>
-                                        <th style="text-align:right;">다운로드</th>
+                                        <th style="text-align:right;">검증 · 다운로드</th>
                                     </tr>
                                 </thead>
                                 <tbody id="backupArchivesTableBody">
@@ -80,6 +80,74 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- 🔍 복구 리허설(Dry-Run) 검증 결과 카드 -->
+                <div id="backupVerifyReportCard" class="admin-card backup-verify-card" style="margin-top:1rem;" hidden>
+                    <div class="admin-card-header" style="flex-wrap:wrap; gap:0.5rem;">
+                        <div class="admin-card-title">
+                            <span>🔍</span>
+                            <span>백업 복구 리허설 검증 결과</span>
+                        </div>
+                        <button type="button" id="backupVerifyCloseBtn" class="btn-admin btn-admin-outline btn-admin-xs">닫기</button>
+                    </div>
+                    <div class="admin-card-body">
+                        <div id="backupVerifyReportMeta" class="backup-verify-meta" role="status" aria-live="polite"></div>
+                        <div class="table-responsive" style="margin-top:0.75rem;">
+                            <table class="admin-table backup-verify-table">
+                                <thead>
+                                    <tr>
+                                        <th>대상 DB</th>
+                                        <th>위치</th>
+                                        <th>무결성</th>
+                                        <th>백업 행 수</th>
+                                        <th>운영 행 수</th>
+                                        <th>차이</th>
+                                        <th style="text-align:right;">상세 · 복구</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="backupVerifyTableBody"></tbody>
+                            </table>
+                        </div>
+                        <div id="backupVerifyDetailsArea" class="backup-verify-details" hidden></div>
+                    </div>
+                </div>
+
+                <!-- ♻️ 실운영 DB 복구 2차 확인 모달 (네이티브 dialog) -->
+                <dialog id="backupRestoreConfirmDialog" class="admin-native-dialog" aria-labelledby="backupRestoreDialogTitle">
+                    <div class="admin-dialog-inner">
+                        <h1 id="backupRestoreDialogTitle" class="admin-dialog-title">백업 DB 실운영 복구 확인</h1>
+                        <p class="admin-dialog-desc">
+                            선택한 백업으로 <strong>실운영 DB를 교체</strong>합니다. 실행 직전에 현재 운영 DB의 안전 스냅샷을 자동으로 저장한 뒤 교체하며, 해당 서비스만 재기동됩니다.
+                        </p>
+                        <div id="backupRestoreSummaryBox" class="admin-dialog-summary"></div>
+                        <form id="backupRestoreForm" class="admin-dialog-form" novalidate>
+                            <div class="admin-form-field">
+                                <label for="backupRestoreConfirmInput">
+                                    확인 입력 (<code id="backupRestoreExpectedId"></code>)
+                                </label>
+                                <input
+                                    id="backupRestoreConfirmInput"
+                                    name="confirmTargetId"
+                                    type="text"
+                                    class="admin-input admin-dialog-input"
+                                    required
+                                    autocomplete="off"
+                                    autocorrect="off"
+                                    autocapitalize="none"
+                                    spellcheck="false"
+                                    enterkeyhint="done"
+                                    aria-describedby="backupRestoreConfirmHelp backupRestoreConfirmError"
+                                >
+                                <span id="backupRestoreConfirmHelp" class="ai-ops-sub">실수를 방지하기 위해 위 대상 ID를 똑같이 입력해 주세요.</span>
+                                <p id="backupRestoreConfirmError" class="form-field-error" role="status" aria-live="polite"></p>
+                            </div>
+                            <div class="admin-dialog-actions">
+                                <button type="button" id="backupRestoreCancelBtn" class="btn-admin btn-admin-outline" autofocus>취소</button>
+                                <button type="submit" id="backupRestoreSubmitBtn" class="btn-admin btn-admin-danger">♻️ 스냅샷 저장 후 복구 실행</button>
+                            </div>
+                        </form>
+                    </div>
+                </dialog>
             </div>
 
             <div id="subpane-backup-logs" class="admin-sub-pane hidden-pane">

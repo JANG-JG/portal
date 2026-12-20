@@ -141,6 +141,9 @@
     }
 
     async function loadAdminAiOps() {
+        if (typeof window.loadOllamaLiveStatus === 'function') {
+            window.loadOllamaLiveStatus();
+        }
         const sourceEl = document.getElementById('aiOpsFilterSource');
         const statusEl = document.getElementById('aiOpsFilterStatus');
         const source = sourceEl ? sourceEl.value : 'all';

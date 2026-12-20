@@ -314,6 +314,11 @@ app.get(['/notifications', '/notifications.html'], authenticateToken, (req, res)
     sendHtml(res, 'notifications.html');
 });
 
+// 1-4-3. PWA 모바일 공유 받기(Share Target) 빠른 저장 페이지
+app.get(['/share-target', '/share-target.html'], authenticateToken, (req, res) => {
+    sendHtml(res, 'share-target.html');
+});
+
 // 1-4. 오프라인 대체 화면
 app.get('/offline.html', (req, res) => {
     sendHtml(res, 'offline.html');

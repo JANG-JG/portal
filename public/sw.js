@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jg-portal-v20261220_215445';
+const CACHE_NAME = 'jg-portal-v20261220_221621';
 
 // 오프라인 및 고속 로딩을 위한 필수 정적 에셋 프리캐시 목록
 const PRECACHE_ASSETS = [
@@ -76,12 +76,12 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 2. HTML 문서: 항상 최신 버전 우선 (Network-First)
+    // 2. HTML 문서: 항상 최신 버전 우선 (Network-First, /share-target 캐싱 제외)
     if (req.mode === 'navigate') {
         event.respondWith(
             fetch(req)
                 .then((res) => {
-                    if (res && res.status === 200) {
+                    if (res && res.status === 200 && url.pathname !== '/share-target' && url.pathname !== '/share-target.html') {
                         const clone = res.clone();
                         caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
                     }

@@ -226,5 +226,40 @@
     color: #fca5a5;
 }
 
+[data-admin-theme="dark"] .backup-verify-details,
+[data-admin-theme="dark"] .ollama-model-row,
+[data-admin-theme="dark"] .admin-dialog-summary {
+    background: rgba(30, 41, 59, 0.72);
+    border-color: rgba(148, 163, 184, 0.22);
+}
+
+[data-admin-theme="dark"] .admin-native-dialog {
+    background: #0f172a;
+    border-color: rgba(148, 163, 184, 0.28);
+    color: #e2e8f0;
+}
+
+[data-admin-theme="dark"] .admin-dialog-title,
+[data-admin-theme="dark"] .ollama-model-name,
+[data-admin-theme="dark"] .admin-form-field label {
+    color: #f1f5f9;
+}
+
+[data-admin-theme="dark"] .admin-dialog-desc,
+[data-admin-theme="dark"] .ollama-section-title,
+[data-admin-theme="dark"] .ollama-warmup-label {
+    color: #cbd5e1;
+}
+
+[data-admin-theme="dark"] .ollama-warmup-bar {
+    border-top-color: rgba(148, 163, 184, 0.2);
+}
+
+[data-admin-theme="dark"] .btn-admin-outline.ai-ops-toggle-btn.is-fallback-on {
+    background: rgba(161, 98, 7, 0.25) !important;
+    border-color: rgba(250, 204, 21, 0.45) !important;
+    color: #fde68a !important;
+}
+
 
 

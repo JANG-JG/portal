@@ -11,6 +11,12 @@ const {
     getExistingBackupDir,
     getBackupStatusSnapshot
 } = require('../../services/backupStatus.service');
+const {
+    listRestoreTargets,
+    getRestoreLockState,
+    verifyBackupArchive,
+    restoreBackupTarget
+} = require('../../services/backupRestore.service');
 
 // 백업 중복 실행 방지 잠금 플래그
 let isBackupRunning = false;
@@ -130,7 +136,77 @@ router.get('/logs', (req, res) => {
 });
 
 /**
- * 4. 백업 아카이브 직접 다운로드
+ * 4. 복구 가능 대상 목록 및 작업 잠금 상태 조회
+ * GET /api/admin/backup/targets
+ */
+router.get('/targets', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+        success: true,
+        targets: listRestoreTargets(),
+        lock: getRestoreLockState()
+    });
+});
+
+/**
+ * 5. 백업 아카이브 복구 리허설 (Dry-Run 무결성 및 테이블 행 수 비교)
+ * POST /api/admin/backup/verify
+ */
+router.post('/verify', async (req, res) => {
+    const filename = req.body && typeof req.body.filename === 'string' ? req.body.filename : '';
+    if (!filename.trim()) {
+        return res.status(400).json({ success: false, message: '검증할 백업 파일명을 선택해 주세요.' });
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+        const report = await verifyBackupArchive(filename);
+        return res.json({ success: true, report });
+    } catch (err) {
+        if (err && err.statusCode >= 400 && err.statusCode < 500) {
+            return res.status(err.statusCode).json({
+                success: false,
+                code: err.code || 'VERIFY_FAILED',
+                message: err.message
+            });
+        }
+        console.error('[backup.admin] 복구 리허설 검증 실패:', err && err.message);
+        return res.status(500).json({ success: false, message: '백업 검증 중 오류가 발생했습니다.' });
+    }
+});
+
+/**
+ * 6. 백업 DB 실운영 안전 복구 (2차 확인 ID + 무결성 통과 + 사전 스냅샷 필수)
+ * POST /api/admin/backup/restore
+ */
+router.post('/restore', async (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const filename = typeof body.filename === 'string' ? body.filename : '';
+    const targetId = typeof body.targetId === 'string' ? body.targetId : '';
+    const confirmTargetId = typeof body.confirmTargetId === 'string' ? body.confirmTargetId : '';
+    const actor = req.user && req.user.username ? String(req.user.username) : 'admin';
+
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+        const result = await restoreBackupTarget({ filename, targetId, confirmTargetId, actor });
+        const msg = result.delayedReload
+            ? `${result.targetLabel} DB 복구가 완료되었습니다. 잠시 후 포털이 자동으로 다시 시작됩니다.`
+            : `${result.targetLabel} (${result.hostLabel}) DB 복구 및 서비스 재기동이 완료되었습니다.`;
+        return res.json({ success: true, result, message: msg });
+    } catch (err) {
+        if (err && err.statusCode >= 400 && err.statusCode < 500) {
+            return res.status(err.statusCode).json({
+                success: false,
+                code: err.code || 'RESTORE_FAILED',
+                message: err.message
+            });
+        }
+        console.error('[backup.admin] 백업 복구 실패:', err && err.message);
+        return res.status(500).json({ success: false, message: '백업 복구 중 오류가 발생했습니다. 사전 스냅샷은 보존되어 있습니다.' });
+    }
+});
+
+/**
+ * 7. 백업 아카이브 직접 다운로드
  * GET /api/admin/backup/download/:filename
  */
 router.get('/download/:filename', (req, res) => {

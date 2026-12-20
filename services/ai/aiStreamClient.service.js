@@ -6,7 +6,7 @@
  * - [규칙 2] 100% 한국어 인터페이스 | [규칙 3] 500줄 이하 모듈화
  */
 
-const { OLLAMA_HOST } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, isOllamaFallbackForced } = require('../aiModelRouter.service');
 const DEFAULT_OLLAMA_HOST = (process.env.OLLAMA_HOST || OLLAMA_HOST || 'http://localhost:11434').trim();
 
 let ollamaDispatcher = undefined;
@@ -25,6 +25,9 @@ try {
  * 🌐 Ollama 서버 상태 및 모델 가용성 헬스체크
  */
 async function checkOllamaHealth(host = DEFAULT_OLLAMA_HOST) {
+    if (isOllamaFallbackForced()) {
+        return { online: false, forcedFallback: true, error: '즉시 폴백 모드 활성화' };
+    }
     try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 2000);
@@ -501,6 +504,10 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
             payload.think = Boolean(isReasoningMode);
         }
 
+        if (isOllamaFallbackForced()) {
+            clearTimeout(connectTimer);
+            throw new Error('OLLAMA_FORCED_FALLBACK');
+        }
         const ollamaRes = await fetch(`${DEFAULT_OLLAMA_HOST}/api/chat`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

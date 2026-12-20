@@ -77,8 +77,12 @@ function isDualMode() {
 const OLLAMA_OFFLINE_COOLDOWN_MS = 20 * 1000;
 let ollamaOfflineUntil = 0;
 
+function isOllamaFallbackForced() {
+    return Boolean(adminCfg().ollamaForceFallback);
+}
+
 function isOllamaCircuitOpen() {
-    return Date.now() < ollamaOfflineUntil;
+    return isOllamaFallbackForced() || Date.now() < ollamaOfflineUntil;
 }
 
 function markOllamaOffline(reason = '') {
@@ -94,6 +98,9 @@ function markOllamaOnline() {
 
 async function ensureModelSlot(targetModel) {
     if (!targetModel || typeof fetch !== 'function') return { isAlreadyLoaded: true };
+    if (isOllamaFallbackForced()) {
+        return { isAlreadyLoaded: false, offline: true, forcedFallback: true };
+    }
     if (isOllamaCircuitOpen()) {
         return { isAlreadyLoaded: false, offline: true };
     }
@@ -185,6 +192,7 @@ module.exports = {
     getGemma4bModel,
     getReasoningModel,
     ensureModelSlot,
+    isOllamaFallbackForced,
     isOllamaCircuitOpen,
     markOllamaOffline,
     markOllamaOnline
