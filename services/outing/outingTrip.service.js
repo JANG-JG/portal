@@ -9,7 +9,7 @@ const { encryptCalendarText } = require('../crypto.service');
 const { invalidateSummaryCache } = require('../portalSummary.service');
 const { OLLAMA_HOST, getChatModel, getBalancedModel } = require('../aiModelRouter.service');
 const { CITY_COORDS, getDefaultWeatherCity } = require('../weather.service');
-const { JWT_SECRET } = require('../../config/constants');
+const { INTERNAL_API_SECRET } = require('../../config/constants');
 const { dbRun, dbGet, dbAll, writeOutingLog } = require('./outingDb.service');
 const { searchKakaoRegionCandidates } = require('./outingParser.service');
 
@@ -41,7 +41,7 @@ function calcDaysCount(startDate, endDate, tripType) {
  * 출발일~종료일이 7일 이내면 기상청 단기+중기 통합 예보 조회
  */
 async function fetchTripWeatherBrief(startDate, endDate) {
-    if (!JWT_SECRET || !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return null;
+    if (!INTERNAL_API_SECRET || !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return null;
     try {
         let cityCode = 'Seoul';
         try { cityCode = (await getDefaultWeatherCity()) || 'Seoul'; } catch (_) {}
@@ -54,7 +54,7 @@ async function fetchTripWeatherBrief(startDate, endDate) {
         });
         const resp = await fetch(`${base}/api/internal/weather/mid?${qs.toString()}`, {
             method: 'GET',
-            headers: { 'X-Internal-Secret': JWT_SECRET },
+            headers: { 'X-Internal-Secret': INTERNAL_API_SECRET },
             signal: AbortSignal.timeout(5000)
         });
         if (!resp.ok) return null;

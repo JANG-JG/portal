@@ -3,7 +3,7 @@
  * 뉴스룸(news-dashboard)에 백그라운드 갱신을 요청한다. (1분 쿨다운 → 외부 API 한도 보호)
  * 실제 외부 API 호출 여부는 뉴스룸 SWR 캐시(10분)가 최종 판단한다.
  */
-const { JWT_SECRET } = require('../config/constants');
+const { INTERNAL_API_SECRET } = require('../config/constants');
 
 const KMA_STALE_MS = 10 * 60 * 1000;
 const KICK_COOLDOWN_MS = 60 * 1000;
@@ -19,14 +19,14 @@ function kickNewsWeatherRefreshIfStale(updatedAt) {
     const base = process.env.NEWS_INTERNAL_URL || 'http://127.0.0.1:5050';
     fetch(`${base}/api/internal/weather/refresh`, {
         method: 'POST',
-        headers: JWT_SECRET ? { 'X-Internal-Secret': JWT_SECRET } : {},
+        headers: INTERNAL_API_SECRET ? { 'X-Internal-Secret': INTERNAL_API_SECRET } : {},
         signal: AbortSignal.timeout(4000)
     }).catch(() => {});
     return true;
 }
 
 async function fetchNewsKmaCityWeather(cityCode, lat, lon, displayName = '') {
-    if (!JWT_SECRET) return null;
+    if (!INTERNAL_API_SECRET) return null;
     const base = process.env.NEWS_INTERNAL_URL || 'http://127.0.0.1:5050';
     const qs = new URLSearchParams({ city: String(cityCode || 'Seoul').slice(0, 40) });
     if (Number.isFinite(lat) && Number.isFinite(lon)) {
@@ -36,7 +36,7 @@ async function fetchNewsKmaCityWeather(cityCode, lat, lon, displayName = '') {
     try {
         const resp = await fetch(`${base}/api/internal/weather/city?${qs.toString()}`, {
             method: 'GET',
-            headers: { 'X-Internal-Secret': JWT_SECRET },
+            headers: { 'X-Internal-Secret': INTERNAL_API_SECRET },
             signal: AbortSignal.timeout(8500)
         });
         if (!resp.ok) return null;

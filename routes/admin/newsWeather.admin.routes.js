@@ -10,7 +10,7 @@
 const express = require('express');
 const router = express.Router();
 const { newsDb } = require('../../services/db');
-const { JWT_SECRET } = require('../../config/constants');
+const { INTERNAL_API_SECRET } = require('../../config/constants');
 
 const newsAll = (sql, params = []) => new Promise((resolve) => {
     newsDb.all(sql, params, (err, rows) => resolve(err ? [] : (rows || [])));
@@ -132,7 +132,7 @@ router.post('/weather-refresh', async (req, res) => {
         const base = process.env.NEWS_INTERNAL_URL || 'http://127.0.0.1:5050';
         const resp = await fetch(`${base}/api/weather/ai-context`, {
             method: 'GET',
-            headers: JWT_SECRET ? { 'X-Internal-Secret': JWT_SECRET } : {},
+            headers: INTERNAL_API_SECRET ? { 'X-Internal-Secret': INTERNAL_API_SECRET } : {},
             signal: AbortSignal.timeout(12000)
         });
         const data = await resp.json().catch(() => ({}));

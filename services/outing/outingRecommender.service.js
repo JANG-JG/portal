@@ -84,7 +84,7 @@ function isRainyCondition(cond, rainProb) {
 }
 
 async function fetchWeekendWeather(satDate, sunDate) {
-    const { JWT_SECRET } = require('../../config/constants');
+    const { INTERNAL_API_SECRET } = require('../../config/constants');
     let cityCode = 'Seoul';
     try {
         cityCode = (await getDefaultWeatherCity()) || 'Seoul';
@@ -114,7 +114,7 @@ async function fetchWeekendWeather(satDate, sunDate) {
     // 1순위: 기상청 공식 단기(0~2일) + 중기(3~7일) 통합 예보 (news-dashboard 내부 API)
     let kmaSat = null;
     let kmaSun = null;
-    if (JWT_SECRET) {
+    if (INTERNAL_API_SECRET) {
         try {
             const base = process.env.NEWS_INTERNAL_URL || 'http://127.0.0.1:5050';
             const qs = new URLSearchParams({
@@ -124,7 +124,7 @@ async function fetchWeekendWeather(satDate, sunDate) {
             });
             const resp = await fetch(`${base}/api/internal/weather/mid?${qs.toString()}`, {
                 method: 'GET',
-                headers: { 'X-Internal-Secret': JWT_SECRET },
+                headers: { 'X-Internal-Secret': INTERNAL_API_SECRET },
                 signal: AbortSignal.timeout(7000)
             });
             if (resp.ok) {

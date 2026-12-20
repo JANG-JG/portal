@@ -4,13 +4,13 @@ const fs = require('fs');
 const os = require('os');
 
 const PORT = process.env.PORT || 3004;
-const STATIC_ASSET_VERSION = process.env.STATIC_ASSET_VERSION || '20261220_185330';
+const STATIC_ASSET_VERSION = process.env.STATIC_ASSET_VERSION || '20261220_202030';
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
     console.error('🚨 [보안 오류] JWT_SECRET 환경변수가 누락되었습니다. .env 설정을 확인하세요.');
     process.exit(1);
 }
-const INTERNAL_API_SECRET = process.env.INTERNAL_API_SECRET || JWT_SECRET;
+const INTERNAL_API_SECRET = (process.env.INTERNAL_API_SECRET || '').trim();
 const COOKIE_DOMAIN = process.env.COOKIE_DOMAIN || '.j-jg.cc';
 
 // 서브 프로젝트 기본 경로 자동 탐색 (환경 변수 -> 상위 폴더 상대경로 -> 홈 workspace)

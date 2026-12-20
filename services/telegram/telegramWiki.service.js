@@ -12,7 +12,7 @@
  */
 
 const http = require('http');
-const { WIKI_BASE_URL, JWT_SECRET } = require('../../config/constants');
+const { WIKI_BASE_URL, INTERNAL_API_SECRET } = require('../../config/constants');
 const { wikiDb } = require('../db');
 const { searchWikiContent, createWikiPage, getWikiSummary } = require('../wikiSummary.service');
 
@@ -61,7 +61,7 @@ function wikiApiRequest(method, apiPath, bodyObj = null, timeoutMs = 4500) {
         }
         const payload = bodyObj ? JSON.stringify(bodyObj) : '';
         const headers = {
-            ...(JWT_SECRET ? { 'X-Internal-Secret': JWT_SECRET } : {})
+            ...(INTERNAL_API_SECRET ? { 'X-Internal-Secret': INTERNAL_API_SECRET } : {})
         };
         if (bodyObj) {
             headers['Content-Type'] = 'application/json';
