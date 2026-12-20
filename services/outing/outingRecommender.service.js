@@ -21,6 +21,7 @@ const {
     setOutingSetting,
     writeOutingLog
 } = require('./outingDb.service');
+const { discoverWeekendSuggestions } = require('./outingDiscovery.service');
 
 const WMO_KO = {
     0: '맑음', 1: '대체로 맑음', 2: '구름 조금', 3: '흐림',
@@ -303,10 +304,14 @@ function buildFallbackBriefing(candidates, weather, calInfo) {
         : '주말 날씨가 무난해 가족과 나들이·맛집 다녀오기 좋아요.';
 
     if (candidates.length === 0) {
-        return `${weatherText} ${freeText} 먼저 가고 싶은 장소를 1~2곳 등록해 두면 매주 주말 딱 맞게 추천해 드릴게요.`;
+        return `${weatherText} ${freeText} 오늘 뭐 하지 탭에서 우리 동네·근교 추천 장소를 둘러보고 1탭으로 찜해 보세요.`;
     }
     const names = candidates.map((c) => c.name).join(', ');
-    return `${weatherText} ${freeText} 이번 주 추천 후보는 ${names}입니다. 가족 투표로 가고 싶은 곳을 골라보세요!`;
+    const hasDiscovered = candidates.some((c) => c.is_discovered);
+    const tail = hasDiscovered
+        ? '내 찜과 근교 신규 추천 장소를 함께 골랐어요. 마음에 드는 곳은 바로 찜해 보세요!'
+        : '가족 투표로 가고 싶은 곳을 골라보세요!';
+    return `${weatherText} ${freeText} 이번 주 추천 후보는 ${names}입니다. ${tail}`;
 }
 
 async function generateAiBriefing(candidates, weather, calInfo) {
@@ -351,6 +356,7 @@ async function generateAiBriefing(candidates, weather, calInfo) {
 
 async function hydrateWeeklyPick(row, currentUserId = '') {
     const candidateIds = parseJsonSafe(row.candidate_ids_json, []);
+    const discoveredRaw = parseJsonSafe(row.discovered_candidates_json, []);
     const weather = parseJsonSafe(row.weather_json, {});
     const calInfo = parseJsonSafe(row.free_days_json, { freeDays: [], satEvents: [], sunEvents: [] });
 
@@ -381,8 +387,46 @@ async function hydrateWeeklyPick(row, currentUserId = '') {
                 ai_summary: p.ai_summary,
                 estimated_cost: p.estimated_cost || 0,
                 weekly_votes: p.weekly_votes || 0,
-                user_weekly_voted: Boolean(p.user_weekly_voted)
+                user_weekly_voted: Boolean(p.user_weekly_voted),
+                is_discovered: false
             }));
+    }
+
+    // 부족 슬롯에 채워진 근교 신규 추천 후보 병합 (이미 찜한 이름이면 saved_place_id 연결)
+    if (Array.isArray(discoveredRaw) && discoveredRaw.length > 0 && candidates.length < 3) {
+        const savedRows = await dbAll('SELECT id, name FROM outing_places ORDER BY id DESC LIMIT 300');
+        const savedByName = new Map(
+            savedRows.map((s) => [String(s.name || '').toLowerCase().replace(/[^a-z0-9가-힣]/g, ''), s.id])
+        );
+        for (const d of discoveredRaw) {
+            if (candidates.length >= 3) break;
+            if (!d || !d.name) continue;
+            const norm = String(d.name).toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
+            candidates.push({
+                id: null,
+                saved_place_id: savedByName.get(norm) || null,
+                external_id: d.external_id || '',
+                name: d.name,
+                category: d.category || '나들이',
+                status: 'discovered',
+                region: d.region || '',
+                address: d.address || '',
+                lat: Number.isFinite(Number(d.lat)) ? Number(d.lat) : null,
+                lng: Number.isFinite(Number(d.lng)) ? Number(d.lng) : null,
+                indoor_outdoor: d.indoor_outdoor || 'both',
+                tags: Array.isArray(d.hints) ? d.hints : [],
+                ai_summary: d.ai_summary || '',
+                thumbnail: d.thumbnail || '',
+                distance_km: d.distance_km ?? null,
+                drive_min: d.drive_min ?? null,
+                kakao_url: d.kakao_url || '',
+                naver_map_url: d.naver_map_url || '',
+                naver_review_url: d.naver_review_url || '',
+                weekly_votes: 0,
+                user_weekly_voted: false,
+                is_discovered: true
+            });
+        }
     }
 
     return {
@@ -426,20 +470,31 @@ async function getOrCreateWeekendRecommendation({ forceRefresh = false, actor = 
         `)
     ]);
 
-    const candidates = selectWeekendCandidates(allPlaces, weather);
-    const { briefing, aiMode } = await generateAiBriefing(candidates, weather, calInfo);
-    const candidateIds = candidates.map((c) => c.id);
+    const savedCandidates = selectWeekendCandidates(allPlaces, weather);
+    let discoveredCandidates = [];
+    if (savedCandidates.length < 3) {
+        const excludeNames = allPlaces.map((p) => p.name);
+        discoveredCandidates = await discoverWeekendSuggestions({
+            preferIndoor: Boolean(weather && weather.preferIndoor),
+            excludeNames,
+            limit: 3 - savedCandidates.length
+        });
+    }
+    const combinedCandidates = [...savedCandidates, ...discoveredCandidates];
+    const { briefing, aiMode } = await generateAiBriefing(combinedCandidates, weather, calInfo);
+    const candidateIds = savedCandidates.map((c) => c.id);
 
     await dbRun(
         `INSERT INTO outing_weekly_picks
-         (week_key, weekend_sat, weekend_sun, weather_json, free_days_json, candidate_ids_json, ai_briefing, ai_mode, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
+         (week_key, weekend_sat, weekend_sun, weather_json, free_days_json, candidate_ids_json, discovered_candidates_json, ai_briefing, ai_mode, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
          ON CONFLICT(week_key) DO UPDATE SET
             weekend_sat = excluded.weekend_sat,
             weekend_sun = excluded.weekend_sun,
             weather_json = excluded.weather_json,
             free_days_json = excluded.free_days_json,
             candidate_ids_json = excluded.candidate_ids_json,
+            discovered_candidates_json = excluded.discovered_candidates_json,
             ai_briefing = excluded.ai_briefing,
             ai_mode = excluded.ai_mode,
             created_at = datetime('now', 'localtime')`,
@@ -450,6 +505,7 @@ async function getOrCreateWeekendRecommendation({ forceRefresh = false, actor = 
             JSON.stringify(weather),
             JSON.stringify(calInfo),
             JSON.stringify(candidateIds),
+            JSON.stringify(discoveredCandidates),
             briefing,
             aiMode
         ]
@@ -459,7 +515,7 @@ async function getOrCreateWeekendRecommendation({ forceRefresh = false, actor = 
         'weekly_recommend',
         aiMode === 'hp17_llm' ? 'ok' : 'fallback',
         actor,
-        `${weekKey} 후보 ${candidateIds.length}곳 (${aiMode})`,
+        `${weekKey} 저장 ${candidateIds.length}곳 + 신규 ${discoveredCandidates.length}곳 (${aiMode})`,
         Date.now() - startMs
     );
 
@@ -497,7 +553,9 @@ async function checkAndDispatchWeeklyOuting(kstDateStr, kstTimeStr, sendBroadcas
         const rec = await getOrCreateWeekendRecommendation({ forceRefresh: true, actor: 'scheduler' });
         if (!rec.candidates || rec.candidates.length === 0) return;
 
-        const names = rec.candidates.map((c, idx) => `${idx + 1}. ${c.name} (${c.category})`).join('\n');
+        const names = rec.candidates
+            .map((c, idx) => `${idx + 1}. ${c.name} (${c.category}${c.is_discovered ? ' · ✨ 근교 추천' : ''})`)
+            .join('\n');
         const satSummary = rec.weather?.sat ? `토 ${rec.weather.sat.icon}${rec.weather.sat.condition}` : '';
         const sunSummary = rec.weather?.sun ? `일 ${rec.weather.sun.icon}${rec.weather.sun.condition}` : '';
         const weatherLine = [satSummary, sunSummary].filter(Boolean).join(' / ');

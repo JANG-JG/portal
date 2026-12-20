@@ -78,11 +78,38 @@
 
         const candidates = Array.isArray(data.candidates) ? data.candidates : [];
         if (candidates.length === 0) {
-            gridEl.innerHTML = '<p class="outing-weekend-empty">가고 싶은 장소를 등록하면 매주 주말 날씨와 가족 일정에 맞춰 3곳을 추천해 드려요.</p>';
+            gridEl.innerHTML = '<p class="outing-weekend-empty">이번 주 추천 후보를 준비하지 못했어요. [🔄 새로 추천]을 눌러 보세요.</p>';
             return;
         }
 
-        gridEl.innerHTML = candidates.map((c) => {
+        gridEl.innerHTML = candidates.map((c, idx) => {
+            if (c.is_discovered) {
+                const alreadySaved = Boolean(c.saved_place_id);
+                const driveTxt = Number.isFinite(Number(c.drive_min)) ? ` · 차 약 ${c.drive_min}분` : '';
+                return `
+                    <article class="outing-weekend-card is-discovered">
+                        <div class="outing-weekend-card-top">
+                            <div style="min-width:0;">
+                                <div class="outing-weekend-card-badges">
+                                    <span class="outing-badge outing-badge-cat">${esc(c.category)}</span>
+                                    <span class="outing-badge">${indoorLabel(c.indoor_outdoor)}</span>
+                                    <span class="outing-badge outing-badge-new">✨ 근교 추천</span>
+                                </div>
+                                <h3 class="outing-weekend-card-title">${esc(c.name)}</h3>
+                                ${c.region ? `<p class="outing-weekend-card-sub">${esc(c.region)}${esc(driveTxt)}</p>` : ''}
+                            </div>
+                        </div>
+                        ${c.ai_summary ? `<p class="outing-weekend-card-desc">${esc(c.ai_summary)}</p>` : ''}
+                        <div class="outing-weekend-card-actions">
+                            <button type="button" class="outing-mini-btn ${alreadySaved ? 'is-saved' : ''}" data-discover-save-idx="${idx}">
+                                ${alreadySaved ? '❤️ 찜됨' : '🤍 찜하기'}
+                            </button>
+                            ${c.naver_review_url ? `<a class="outing-mini-btn outing-link-btn" href="${esc(c.naver_review_url)}" target="_blank" rel="noopener noreferrer">📝 후기</a>` : ''}
+                            ${c.kakao_url ? `<a class="outing-mini-btn outing-link-btn" href="${esc(c.kakao_url)}" target="_blank" rel="noopener noreferrer">카카오맵</a>` : ''}
+                        </div>
+                    </article>
+                `;
+            }
             const isConfirmed = data.confirmed_place_id === c.id;
             return `
                 <article class="outing-weekend-card ${isConfirmed ? 'is-confirmed' : ''}">
@@ -223,6 +250,39 @@
         });
 
         document.getElementById('weekendCandidatesGrid')?.addEventListener('click', async (e) => {
+            const saveNewBtn = e.target.closest('[data-discover-save-idx]');
+            if (saveNewBtn && currentWeekly) {
+                const idx = Number(saveNewBtn.dataset.discoverSaveIdx);
+                const cand = (currentWeekly.candidates || [])[idx];
+                if (!cand || cand.saved_place_id) return;
+                saveNewBtn.disabled = true;
+                try {
+                    const res = await api('/api/outing/places/quick', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            name: cand.name,
+                            category: cand.category,
+                            indoor_outdoor: cand.indoor_outdoor,
+                            region: cand.region,
+                            address: cand.address,
+                            lat: cand.lat,
+                            lng: cand.lng,
+                            source_url: cand.kakao_url || '',
+                            ai_summary: cand.ai_summary || '',
+                            tags: Array.isArray(cand.tags) ? cand.tags : []
+                        })
+                    });
+                    cand.saved_place_id = res.id;
+                    renderWeekendRecommendation(currentWeekly);
+                    toast(`❤️ '${cand.name}' 찜 완료!`);
+                    if (app().reloadPlaces) await app().reloadPlaces();
+                } catch (err) {
+                    toast(err.message);
+                    saveNewBtn.disabled = false;
+                }
+                return;
+            }
+
             const voteBtn = e.target.closest('[data-weekly-vote]');
             if (voteBtn && currentWeekly) {
                 const placeId = Number(voteBtn.dataset.weeklyVote);

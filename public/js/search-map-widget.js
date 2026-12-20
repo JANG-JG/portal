@@ -70,6 +70,64 @@
         }).catch(() => {});
     }
 
+    function mapSearchCategoryToOuting(pl) {
+        const grp = String(pl.categoryGroup || '');
+        const txt = `${pl.name || ''} ${pl.category || ''}`;
+        if (grp === 'CE7' || /카페|베이커리|빵집|디저트/.test(txt)) return '카페';
+        if (grp === 'FD6' || /음식|식당|맛집|국밥|칼국수|고기|한식|일식|중식|양식|분식/.test(txt)) return '맛집';
+        if (grp === 'AD5' || /숙소|호텔|펜션|리조트/.test(txt)) return '숙소';
+        if (/어린이|키즈|체험|동물원|아쿠아리움|과학관/.test(txt)) return '키즈';
+        return '나들이';
+    }
+
+    function createQuickSaveOutingButton(pl) {
+        const btn = makeEl('button', 'jg-map-save-outing-btn', '🤍 나들이 찜');
+        btn.type = 'button';
+        btn.addEventListener('click', async (ev) => {
+            ev.stopPropagation();
+            if (btn.dataset.saved === '1') return;
+            btn.disabled = true;
+            const prev = btn.textContent;
+            btn.textContent = '저장 중...';
+            try {
+                const addr = pl.roadAddress || pl.address || '';
+                const parts = addr.split(/\s+/).filter(Boolean);
+                const region = parts.length >= 2 ? `${parts[0]} ${parts[1]}` : (parts[0] || '');
+                const res = await fetch('/api/outing/places/quick', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: pl.name,
+                        category: mapSearchCategoryToOuting(pl),
+                        region,
+                        address: addr,
+                        lat: pl.lat,
+                        lng: pl.lng,
+                        source_url: pl.kakaoUrl || '',
+                        ai_summary: pl.category || ''
+                    })
+                });
+                if (res.status === 401) {
+                    btn.textContent = '로그인 필요';
+                    btn.disabled = false;
+                    setTimeout(() => { btn.textContent = prev; }, 2200);
+                    return;
+                }
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.message || '실패');
+                btn.dataset.saved = '1';
+                btn.classList.add('is-saved');
+                btn.textContent = data.alreadyExists ? '❤️ 이미 찜됨' : '❤️ 나들이 찜됨';
+            } catch (_) {
+                btn.textContent = '저장 실패';
+                btn.disabled = false;
+                setTimeout(() => { btn.textContent = prev; }, 1800);
+            }
+        });
+        return btn;
+    }
+
     function createPlaceItemCard(pl, idx, opts = {}) {
         const item = makeEl('div', 'jg-map-place-item');
         if (opts.active) item.classList.add('is-active');
@@ -118,6 +176,7 @@
             a.addEventListener('click', (ev) => ev.stopPropagation());
             extLinks.appendChild(a);
         });
+        extLinks.appendChild(createQuickSaveOutingButton(pl));
         body.appendChild(extLinks);
 
         item.append(numBadge, body);

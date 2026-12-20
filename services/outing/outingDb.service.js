@@ -105,6 +105,7 @@ outingDb.serialize(() => {
             weather_json TEXT NOT NULL DEFAULT '{}',
             free_days_json TEXT NOT NULL DEFAULT '[]',
             candidate_ids_json TEXT NOT NULL DEFAULT '[]',
+            discovered_candidates_json TEXT NOT NULL DEFAULT '[]',
             ai_briefing TEXT DEFAULT '',
             ai_mode TEXT NOT NULL DEFAULT 'fallback',
             confirmed_place_id INTEGER DEFAULT NULL,
@@ -112,6 +113,22 @@ outingDb.serialize(() => {
             created_at DATETIME DEFAULT (datetime('now', 'localtime'))
         )
     `);
+
+    // 기존 운영 DB용 안전 컬럼 마이그레이션 (discovered_candidates_json)
+    outingDb.all('PRAGMA table_info(outing_weekly_picks)', [], (err, cols) => {
+        if (err || !Array.isArray(cols)) return;
+        const hasDiscovered = cols.some((c) => c && c.name === 'discovered_candidates_json');
+        if (!hasDiscovered) {
+            outingDb.run(
+                "ALTER TABLE outing_weekly_picks ADD COLUMN discovered_candidates_json TEXT NOT NULL DEFAULT '[]'",
+                (alterErr) => {
+                    if (alterErr) {
+                        console.warn('⚠️ [OutingDB] discovered_candidates_json 마이그레이션 경고:', alterErr.message);
+                    }
+                }
+            );
+        }
+    });
 
     // 6. 나들이·맛집 운영 설정 (금요일 자동 추천 ON/OFF, 발송 시간 등)
     outingDb.run(`

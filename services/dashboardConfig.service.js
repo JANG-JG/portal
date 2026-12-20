@@ -22,6 +22,7 @@ const DEFAULT_SECTION_BY_WIDGET = {
     'bento-wiki': 'life',
     'card-dday': 'life',
     'bento-calendar': 'life',
+    'bento-outing': 'life',
     'bento-album': 'life',
     'bento-asset': 'info',
     'bento-news': 'info',
@@ -156,6 +157,19 @@ const DEFAULT_WIDGETS = [
         sectionId: 'life',
         selector: '#bento-calendar',
         desc: '이번 주 및 다가오는 가족 일정 요약'
+    },
+    {
+        id: 'bento-outing',
+        title: '이번 주말 나들이·맛집',
+        icon: '🗺️',
+        enabled: true,
+        order: 75,
+        colSpan: 1,
+        spanMode: 'half',
+        sectionId: 'life',
+        selector: '#bento-outing',
+        defaultAfterId: 'bento-calendar',
+        desc: '주말 날씨 맞춤 추천 장소 1~2곳과 빠른 탐색'
     },
     {
         id: 'bento-album',

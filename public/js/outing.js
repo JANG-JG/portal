@@ -8,6 +8,7 @@
 
     const state = {
         places: [],
+        mainTab: 'discover',
         view: 'cards',
         status: '',
         category: '',
@@ -128,21 +129,20 @@
 
     function buildNavLinks(place) {
         const query = encodeURIComponent(`${place.name}${place.region ? ' ' + place.region : ''}`);
+        const reviewQuery = encodeURIComponent(`${(place.region || '').split(' ').pop() || ''} ${place.name} 후기`.trim());
+        const naverReviewUrl = `https://search.naver.com/search.naver?query=${reviewQuery}`;
         const naverUrl = `https://map.naver.com/p/search/${query}`;
         const kakaoUrl = Number.isFinite(place.lat) && Number.isFinite(place.lng)
             ? `https://map.kakao.com/link/to/${encodeURIComponent(place.name)},${place.lat},${place.lng}`
             : `https://map.kakao.com/link/search/${query}`;
-        const tmapUrl = Number.isFinite(place.lat) && Number.isFinite(place.lng)
-            ? `https://apis.openapi.sk.com/tmap/app/routes?appKey=&name=${encodeURIComponent(place.name)}&lon=${place.lng}&lat=${place.lat}`
-            : `tmap://search?name=${encodeURIComponent(place.name)}`;
 
         const links = [
-            `<a class="outing-nav-link" href="${naverUrl}" target="_blank" rel="noopener noreferrer">네이버지도</a>`,
+            `<a class="outing-nav-link" href="${naverReviewUrl}" target="_blank" rel="noopener noreferrer">📝 네이버 후기</a>`,
             `<a class="outing-nav-link" href="${kakaoUrl}" target="_blank" rel="noopener noreferrer">카카오맵</a>`,
-            `<a class="outing-nav-link" href="${tmapUrl}" target="_blank" rel="noopener noreferrer">티맵</a>`
+            `<a class="outing-nav-link" href="${naverUrl}" target="_blank" rel="noopener noreferrer">네이버지도</a>`
         ];
         if (place.source_url) {
-            links.push(`<a class="outing-nav-link" href="${escapeHtml(place.source_url)}" target="_blank" rel="noopener noreferrer">원본 링크</a>`);
+            links.push(`<a class="outing-nav-link" href="${escapeHtml(place.source_url)}" target="_blank" rel="noopener noreferrer">원본</a>`);
         }
         return links.join('');
     }
@@ -178,6 +178,12 @@
             const enrichBtn = !p.ai_enriched
                 ? `<button type="button" class="outing-mini-btn" data-action="enrich" data-id="${p.id}">✨ AI 보강</button>`
                 : '';
+            const hasCoord = Number.isFinite(p.lat) && Number.isFinite(p.lng);
+            const nearbyBtn = hasCoord
+                ? (p.category === '맛집'
+                    ? `<button type="button" class="outing-mini-btn" data-action="nearby-cafe" data-id="${p.id}">☕ 근처 카페</button>`
+                    : `<button type="button" class="outing-mini-btn" data-action="nearby-food" data-id="${p.id}">🍽️ 주변 맛집</button>`)
+                : '';
 
             return `
                 <article class="outing-card">
@@ -202,7 +208,8 @@
                     <div class="outing-nav-links">${buildNavLinks(p)}</div>
                     <div class="outing-card-meta">${metaItems.map(m => `<span>${m}</span>`).join('')}</div>
                     <div class="outing-card-actions">
-                        <button type="button" class="outing-mini-btn" data-action="visit" data-id="${p.id}">✍️ 기록·캘린더</button>
+                        <button type="button" class="outing-mini-btn" data-action="visit" data-id="${p.id}">✍️ 다녀왔어요</button>
+                        ${nearbyBtn}
                         ${enrichBtn}
                         <button type="button" class="outing-mini-btn" data-action="edit" data-id="${p.id}">수정</button>
                     </div>
@@ -230,9 +237,11 @@
             document.getElementById('statTotal').textContent = st.total || 0;
             document.getElementById('statWishlist').textContent = st.wishlist || 0;
             document.getElementById('statVisited').textContent = st.visited || 0;
+            const savedCntEl = document.getElementById('savedTabCount');
+            if (savedCntEl) savedCntEl.textContent = st.total || 0;
 
             renderCards();
-            if (state.view === 'map' && window.OutingMap) {
+            if (state.mainTab === 'saved' && state.view === 'map' && window.OutingMap) {
                 window.OutingMap.render(state.places, state.kakaoJsKey);
             }
         } catch (err) {
@@ -338,6 +347,72 @@
         }
     }
 
+    function closeMorePopover() {
+        const pop = document.getElementById('outingMorePopover');
+        if (pop && typeof pop.hidePopover === 'function') {
+            try { if (pop.matches(':popover-open')) pop.hidePopover(); } catch (_) {}
+        }
+    }
+
+    function setMainTab(tab) {
+        state.mainTab = tab;
+        const isDiscover = tab === 'discover';
+        const isSaved = tab === 'saved';
+        const isTrips = tab === 'trips';
+
+        const btnDiscover = document.getElementById('btnTabDiscover');
+        const btnSaved = document.getElementById('btnTabSaved');
+        if (btnDiscover) {
+            btnDiscover.classList.toggle('is-active', isDiscover);
+            btnDiscover.setAttribute('aria-selected', isDiscover ? 'true' : 'false');
+        }
+        if (btnSaved) {
+            btnSaved.classList.toggle('is-active', isSaved);
+            btnSaved.setAttribute('aria-selected', isSaved ? 'true' : 'false');
+        }
+
+        const discoverSec = document.getElementById('discoverTabSection');
+        const savedSec = document.getElementById('savedTabSection');
+        const tripSec = document.getElementById('tripViewSection');
+
+        if (discoverSec) {
+            discoverSec.hidden = !isDiscover;
+            discoverSec.style.display = isDiscover ? '' : 'none';
+        }
+        if (savedSec) {
+            savedSec.hidden = !isSaved;
+            savedSec.style.display = isSaved ? '' : 'none';
+        }
+        if (tripSec) {
+            tripSec.hidden = !isTrips;
+            tripSec.style.display = isTrips ? '' : 'none';
+        }
+
+        if (isSaved && state.view === 'map' && window.OutingMap) {
+            window.OutingMap.render(state.places, state.kakaoJsKey);
+        }
+        if (isTrips && window.OutingTrips) {
+            window.OutingTrips.onEnterView();
+        }
+    }
+
+    function syncReactionButtons(rating, revisit) {
+        document.querySelectorAll('#visitReactionRow .outing-reaction-btn').forEach((btn) => {
+            const matches = Number(btn.dataset.rating) === Number(rating)
+                && (Number(btn.dataset.revisit) === 1) === Boolean(revisit);
+            btn.classList.toggle('is-active', matches);
+        });
+    }
+
+    async function quickSavePlace(placePayload) {
+        const res = await apiFetch('/api/outing/places/quick', {
+            method: 'POST',
+            body: JSON.stringify(placePayload)
+        });
+        await loadPlaces();
+        return res;
+    }
+
     async function openVisitDialog(placeId) {
         const place = state.places.find(p => p.id === placeId);
         if (!place) return;
@@ -350,7 +425,8 @@
         document.getElementById('visitExpense').value = '';
         document.getElementById('visitExpenseMemo').value = '';
         document.getElementById('visitComment').value = '';
-        document.getElementById('visitRevisit').checked = false;
+        document.getElementById('visitRevisit').checked = true;
+        syncReactionButtons(5, true);
 
         document.getElementById('visitDialog').showModal();
         await loadVisits(placeId);
@@ -389,15 +465,18 @@
     }
 
     function setView(nextView) {
+        if (nextView === 'trips') {
+            setMainTab('trips');
+            return;
+        }
         state.view = nextView;
+        setMainTab('saved');
         const isCards = nextView === 'cards';
         const isMap = nextView === 'map';
-        const isTrips = nextView === 'trips';
 
         const tabMap = [
             ['btnViewCards', isCards],
-            ['btnViewMap', isMap],
-            ['btnViewTrips', isTrips]
+            ['btnViewMap', isMap]
         ];
         tabMap.forEach(([id, active]) => {
             const btn = document.getElementById(id);
@@ -408,8 +487,6 @@
 
         const cardSec = document.getElementById('cardViewSection');
         const mapSec = document.getElementById('mapViewSection');
-        const tripSec = document.getElementById('tripViewSection');
-        const filterBar = document.querySelector('.outing-filter-bar');
         const emptySec = document.getElementById('emptyStateSection');
 
         if (cardSec) {
@@ -420,14 +497,6 @@
             mapSec.hidden = !isMap;
             mapSec.style.display = isMap ? '' : 'none';
         }
-        if (tripSec) {
-            tripSec.hidden = !isTrips;
-            tripSec.style.display = isTrips ? '' : 'none';
-        }
-        if (filterBar) {
-            filterBar.hidden = isTrips;
-            filterBar.style.display = isTrips ? 'none' : '';
-        }
         if (emptySec && !isCards) {
             emptySec.hidden = true;
         }
@@ -435,17 +504,37 @@
         if (isMap && window.OutingMap) {
             window.OutingMap.render(state.places, state.kakaoJsKey);
         }
-        if (isTrips && window.OutingTrips) {
-            window.OutingTrips.onEnterView();
-        }
     }
 
     function bindEvents() {
-        document.getElementById('btnAiParse').addEventListener('click', handleAiParse);
-        document.getElementById('quickParseInput').addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') { e.preventDefault(); handleAiParse(); }
+        document.getElementById('btnTabDiscover')?.addEventListener('click', () => setMainTab('discover'));
+        document.getElementById('btnTabSaved')?.addEventListener('click', () => {
+            setMainTab('saved');
+            loadPlaces();
         });
-        document.getElementById('btnManualAdd').addEventListener('click', () => openPlaceDialog('create', {}));
+        document.getElementById('btnGoDiscoverFromEmpty')?.addEventListener('click', () => setMainTab('discover'));
+        document.getElementById('btnBackFromTrips')?.addEventListener('click', () => setMainTab('discover'));
+
+        document.getElementById('btnOpenQuickAdd')?.addEventListener('click', () => {
+            closeMorePopover();
+            document.getElementById('quickAddDialog')?.showModal();
+        });
+
+        document.getElementById('btnAiParse').addEventListener('click', async () => {
+            document.getElementById('quickAddDialog')?.close();
+            await handleAiParse();
+        });
+        document.getElementById('quickParseInput').addEventListener('keydown', async (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                document.getElementById('quickAddDialog')?.close();
+                await handleAiParse();
+            }
+        });
+        document.getElementById('btnManualAdd').addEventListener('click', () => {
+            document.getElementById('quickAddDialog')?.close();
+            openPlaceDialog('create', {});
+        });
         document.getElementById('placeForm').addEventListener('submit', handleSavePlace);
 
         document.getElementById('btnDeletePlace').addEventListener('click', async () => {
@@ -464,7 +553,23 @@
         document.getElementById('btnViewCards').addEventListener('click', () => setView('cards'));
         document.getElementById('btnViewMap').addEventListener('click', () => setView('map'));
         const btnTrips = document.getElementById('btnViewTrips');
-        if (btnTrips) btnTrips.addEventListener('click', () => setView('trips'));
+        if (btnTrips) {
+            btnTrips.addEventListener('click', () => {
+                closeMorePopover();
+                setView('trips');
+            });
+        }
+        document.getElementById('btnAlbumSync')?.addEventListener('click', () => closeMorePopover());
+
+        document.getElementById('visitReactionRow')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('.outing-reaction-btn');
+            if (!btn) return;
+            const rating = Number(btn.dataset.rating) || 5;
+            const revisit = btn.dataset.revisit === '1';
+            document.getElementById('visitRating').value = String(rating);
+            document.getElementById('visitRevisit').checked = revisit;
+            syncReactionButtons(rating, revisit);
+        });
 
         let searchTimer = null;
         document.getElementById('searchInput').addEventListener('input', (e) => {
@@ -528,6 +633,11 @@
                 if (place) openPlaceDialog('edit', place);
             } else if (action === 'visit') {
                 await openVisitDialog(id);
+            } else if (action === 'nearby-food' || action === 'nearby-cafe') {
+                const place = state.places.find(p => p.id === id);
+                if (place && window.OutingDiscover && typeof window.OutingDiscover.openNearby === 'function') {
+                    window.OutingDiscover.openNearby(place, action === 'nearby-cafe' ? 'cafe' : 'food');
+                }
             } else if (action === 'enrich') {
                 btn.disabled = true;
                 btn.textContent = 'AI 보강 중...';
@@ -596,6 +706,8 @@
     window.OutingApp = {
         reloadPlaces: loadPlaces,
         getPlaces: () => state.places,
+        setMainTab,
+        quickSavePlace,
         showToast,
         escapeHtml,
         apiFetch
@@ -604,6 +716,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         initDialogFallbacks();
         bindEvents();
+        setMainTab('discover');
         loadPlaces();
     });
 })();

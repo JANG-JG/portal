@@ -388,6 +388,23 @@
                     </div>
                 </div>
 
+                <!-- [그리드 2-1-2] 🗺️ 이번 주말 나들이·맛집 -->
+                <div class="homarr-card card-outing" id="bento-outing" data-service="outing">
+                    <div class="homarr-card-header">
+                        <div class="homarr-card-title-group">
+                            <span class="homarr-card-icon">🗺️</span>
+                            <h3 class="homarr-card-title">이번 주말 나들이·맛집</h3>
+                        </div>
+                        <a href="/outing" class="homarr-card-link">추천 더보기 →</a>
+                    </div>
+                    <div id="portalOutingMiniWeather" class="portal-outing-mini-weather">주말 날씨와 추천 장소를 불러오는 중...</div>
+                    <div id="portalOutingMiniList" class="portal-outing-mini-list"></div>
+                    <div class="bento-card-footer">
+                        <span id="portalOutingMiniHint">근교 30~60분 자동 추천</span>
+                        <a href="/outing" style="color:var(--hm-blue); text-decoration:none; font-weight:600;">🔍 오늘 뭐 하지 ↗</a>
+                    </div>
+                </div>
+
                 <!-- [그리드 2-2] 📸 가족 앨범 최신 사진 -->
                 <div class="homarr-card card-album" id="bento-album" data-service="album">
                     <div class="homarr-card-header">
@@ -636,6 +653,7 @@
     <script src="/js/unified-nav-history.js"></script>
     <script src="/js/portal-search.js"></script>
     <script src="/js/portal-album-calendar.js"></script>
+    <script src="/js/portal-outing-widget.js" defer></script>
     <script src="/js/portal-wiki.js"></script>
     <script src="/js/portal-ai-history.js"></script>
     <script src="/js/portal-ai-chat.js"></script>

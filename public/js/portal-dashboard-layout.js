@@ -21,7 +21,7 @@
     const DEFAULT_SECTION_BY_WIDGET = {
         smartDailyBriefingCard: 'today', homarrHeroCard: 'today', 'cmd-strip': 'today',
         portalStudyBuddyStrip: 'today', breakingBannerBar: 'today',
-        'bento-wiki': 'life', 'card-dday': 'life', 'bento-calendar': 'life', 'bento-album': 'life',
+        'bento-wiki': 'life', 'card-dday': 'life', 'bento-calendar': 'life', 'bento-outing': 'life', 'bento-album': 'life',
         'bento-asset': 'info', 'bento-news': 'info', 'bento-ops': 'info'
     };
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jg-portal-v20261218_223830';
+const CACHE_NAME = 'jg-portal-v20261220_154456';
 
 // 오프라인 및 고속 로딩을 위한 필수 정적 에셋 프리캐시 목록
 const PRECACHE_ASSETS = [

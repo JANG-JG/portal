@@ -18,6 +18,11 @@ const {
     searchKakaoPlace,
     parseOutingInput
 } = require('../services/outing/outingParser.service');
+const {
+    VALID_THEMES,
+    discoverPlaces,
+    discoverNearbySecondary
+} = require('../services/outing/outingDiscovery.service');
 
 const VALID_STATUS = ['wishlist', 'visited', 'favorite'];
 
@@ -185,6 +190,108 @@ router.get('/places', authenticateToken, async (req, res) => {
     } catch (err) {
         console.error('❌ [Outing] 목록 조회 오류:', err.message);
         res.status(500).json({ success: false, message: '장소 목록을 불러오지 못했습니다.' });
+    }
+});
+
+// 1-2. 근교 원터치 테마 탐색 및 자유 검색 (/api/outing/discover)
+router.get('/discover', authenticateToken, async (req, res) => {
+    try {
+        const theme = VALID_THEMES.includes(String(req.query.theme || '')) ? String(req.query.theme) : 'food';
+        const q = String(req.query.q || '').trim().slice(0, 60);
+        const rawLat = req.query.lat !== undefined && req.query.lat !== '' ? Number(req.query.lat) : null;
+        const rawLng = req.query.lng !== undefined && req.query.lng !== '' ? Number(req.query.lng) : null;
+        const lat = Number.isFinite(rawLat) && rawLat >= 32 && rawLat <= 39 ? rawLat : null;
+        const lng = Number.isFinite(rawLng) && rawLng >= 124 && rawLng <= 132 ? rawLng : null;
+
+        const data = await discoverPlaces({ theme, query: q, lat, lng });
+        res.json({ success: true, ...data });
+    } catch (err) {
+        console.error('❌ [Outing] 근교 탐색 오류:', err.message);
+        res.status(502).json({ success: false, message: '주변 장소 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.' });
+    }
+});
+
+// 1-3. 2차 코스 이어 찾기: 특정 장소 주변 맛집/카페 (/api/outing/discover/nearby)
+router.get('/discover/nearby', authenticateToken, async (req, res) => {
+    try {
+        const lat = Number(req.query.lat);
+        const lng = Number(req.query.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 32 || lat > 39 || lng < 124 || lng > 132) {
+            return res.status(400).json({ success: false, message: '유효한 위치 좌표가 필요합니다.' });
+        }
+        const kind = req.query.kind === 'cafe' ? 'cafe' : 'food';
+        const excludeName = String(req.query.exclude || '').trim().slice(0, 80);
+
+        const data = await discoverNearbySecondary({ lat, lng, kind, excludeName });
+        res.json({ success: true, ...data });
+    } catch (err) {
+        console.error('❌ [Outing] 주변 2차 코스 조회 오류:', err.message);
+        res.status(502).json({ success: false, message: '주변 장소를 불러오지 못했습니다.' });
+    }
+});
+
+// 1-4. 1탭 즉시 찜 저장 (입력 폼·AI 파싱 없이 즉시 저장 + 중복 방지)
+router.post('/places/quick', authenticateToken, async (req, res) => {
+    try {
+        const userId = getActor(req);
+        const body = req.body || {};
+        const name = String(body.name || '').trim().slice(0, 80);
+        if (!name) {
+            return res.status(400).json({ success: false, message: '장소 이름이 필요합니다.' });
+        }
+
+        const category = VALID_CATEGORIES.includes(body.category) ? body.category : '나들이';
+        const indoor = VALID_INDOOR.includes(body.indoor_outdoor) ? body.indoor_outdoor : 'both';
+        const region = String(body.region || '').trim().slice(0, 50);
+        const address = String(body.address || '').trim().slice(0, 150);
+        const sourceUrl = sanitizeHttpUrl(body.source_url);
+        const aiSummary = String(body.ai_summary || '').trim().slice(0, 200);
+        const tags = normalizeTags(body.tags);
+
+        const rawLat = body.lat !== undefined && body.lat !== null && body.lat !== '' ? Number(body.lat) : null;
+        const rawLng = body.lng !== undefined && body.lng !== null && body.lng !== '' ? Number(body.lng) : null;
+        let lat = Number.isFinite(rawLat) && rawLat >= 32 && rawLat <= 39 ? rawLat : null;
+        let lng = Number.isFinite(rawLng) && rawLng >= 124 && rawLng <= 132 ? rawLng : null;
+
+        // 중복 확인 (동일 이름 + 동일 주소 또는 지역)
+        const existing = await dbGet(
+            `SELECT * FROM outing_places
+             WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))
+               AND (
+                   (? != '' AND LOWER(TRIM(address)) = LOWER(TRIM(?)))
+                   OR (? != '' AND LOWER(TRIM(region)) = LOWER(TRIM(?)))
+               )
+             LIMIT 1`,
+            [name, address, address, region, region]
+        );
+        if (existing) {
+            return res.json({ success: true, alreadyExists: true, id: existing.id, place: existing });
+        }
+
+        let resolvedAddress = address;
+        let resolvedRegion = region;
+        if (lat === null || lng === null) {
+            const kakao = await searchKakaoPlace(region ? `${region} ${name}` : name);
+            if (kakao) {
+                lat = kakao.lat;
+                lng = kakao.lng;
+                if (!resolvedAddress) resolvedAddress = kakao.address;
+                if (!resolvedRegion) resolvedRegion = kakao.region;
+            }
+        }
+
+        const result = await dbRun(
+            `INSERT INTO outing_places
+             (name, category, status, region, address, lat, lng, indoor_outdoor, tags_json, source_url, ai_summary, memo, estimated_cost, ai_enriched, created_by)
+             VALUES (?, ?, 'wishlist', ?, ?, ?, ?, ?, ?, ?, ?, '', 0, 0, ?)`,
+            [name, category, resolvedRegion, resolvedAddress, lat, lng, indoor, JSON.stringify(tags), sourceUrl, aiSummary, userId]
+        );
+
+        try { invalidateSummaryCache(); } catch (_) {}
+        res.status(201).json({ success: true, alreadyExists: false, id: result.lastID });
+    } catch (err) {
+        console.error('❌ [Outing] 1탭 찜 저장 오류:', err.message);
+        res.status(500).json({ success: false, message: '찜 저장 중 오류가 발생했습니다.' });
     }
 });
 
