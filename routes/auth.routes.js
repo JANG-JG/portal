@@ -530,19 +530,13 @@ router.get('/logout', (req, res) => {
     const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
     const secureAttr = isHttps ? '; Secure' : '';
 
-    res.clearCookie('portal_token', { path: '/', domain: COOKIE_DOMAIN, secure: isHttps });
-    res.clearCookie('portal_token', { path: '/', secure: isHttps });
-    res.clearCookie('portal_token', { path: '/', domain: 'j-jg.cc', secure: isHttps });
-    res.clearCookie('jg_user_role', { path: '/', domain: COOKIE_DOMAIN, secure: isHttps });
-    res.clearCookie('jg_user_role', { path: '/', secure: isHttps });
-    res.clearCookie('jg_allowed_services', { path: '/', domain: COOKIE_DOMAIN, secure: isHttps });
-    res.clearCookie('jg_allowed_services', { path: '/', secure: isHttps });
-
     res.setHeader('Set-Cookie', [
         `portal_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax${secureAttr}`,
         `portal_token=; Path=/; Domain=${COOKIE_DOMAIN}; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax${secureAttr}`,
         `portal_token=; Path=/; Domain=j-jg.cc; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax${secureAttr}`,
+        `jg_user_role=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${secureAttr}`,
         `jg_user_role=; Path=/; Domain=${COOKIE_DOMAIN}; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${secureAttr}`,
+        `jg_allowed_services=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${secureAttr}`,
         `jg_allowed_services=; Path=/; Domain=${COOKIE_DOMAIN}; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${secureAttr}`
     ]);
     if (isHttps) {

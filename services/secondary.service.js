@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const net = require('net');
-const { exec } = require('child_process');
+const { execFile } = require('child_process');
 const { WORKSPACE_ROOT, SECONDARY_HOST } = require('../config/constants');
 const { formatUptime, parseUptimeString } = require('./format.util');
 
@@ -125,9 +125,16 @@ async function performSecondaryServerCheck() {
             ].join(' && ');
 
             const sshUser = process.env.SECONDARY_USER || os.userInfo().username;
-            const sshCmd = `ssh -p 22 -o ConnectTimeout=3 -o BatchMode=yes -o StrictHostKeyChecking=accept-new ${sshUser}@${SECONDARY_HOST} "${remoteScript}"`;
+            const sshArgs = [
+                '-p', '22',
+                '-o', 'ConnectTimeout=3',
+                '-o', 'BatchMode=yes',
+                '-o', 'StrictHostKeyChecking=accept-new',
+                `${sshUser}@${SECONDARY_HOST}`,
+                remoteScript
+            ];
 
-            exec(sshCmd, { timeout: 8000 }, (sshErr, stdout) => {
+            execFile('ssh', sshArgs, { timeout: 8000 }, (sshErr, stdout) => {
                 isUpdatingSecondary = false;
                 if (sshErr) {
                     console.warn('[Secondary SSH Warning]:', sshErr.message);

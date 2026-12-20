@@ -508,5 +508,7 @@ module.exports = {
     fetchPageDocument,
     fetchSeedFeedItems,
     getRobotsCacheSize,
-    clearRobotsCache
+    clearRobotsCache,
+    safeHttpAgent,
+    safeHttpsAgent
 };

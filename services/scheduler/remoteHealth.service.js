@@ -1,6 +1,6 @@
 const http = require('http');
 const os = require('os');
-const { exec } = require('child_process');
+const { execFile } = require('child_process');
 const { SECONDARY_HOST } = require('../../config/constants');
 const { sendGuidedServerTelegram } = require('./serverAlertConfig.service');
 const { checkExternalTunnelHealth } = require('./hardwareHealth.service');
@@ -120,8 +120,15 @@ function checkSecondaryServerHealth(kstDateStr, currentTargetDateTime, sendBroad
         'echo "___SSD___" && ((mountpoint -q /media/external_ssd 2>/dev/null || df -k /media/external_ssd >/dev/null 2>&1) && echo "MOUNTED" || echo "UNMOUNTED")'
     ].join(' && ');
 
-    const sshCmd = `ssh -p 22 -o ConnectTimeout=5 -o BatchMode=yes -o StrictHostKeyChecking=accept-new ${sshUser}@${SECONDARY_HOST} '${remoteScript}'`;
-    exec(sshCmd, { timeout: 15000 }, (err, stdout) => {
+    const sshArgs = [
+        '-p', '22',
+        '-o', 'ConnectTimeout=5',
+        '-o', 'BatchMode=yes',
+        '-o', 'StrictHostKeyChecking=accept-new',
+        `${sshUser}@${SECONDARY_HOST}`,
+        remoteScript
+    ];
+    execFile('ssh', sshArgs, { timeout: 15000 }, (err, stdout) => {
         if (err || !stdout) {
             handleThresholdCheck(
                 'sec:ssh',

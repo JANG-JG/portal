@@ -7,8 +7,8 @@ const CONFIG_PATH = path.join(__dirname, '../config/kindergarten.json');
 const PYTHON_PATH = path.join(__dirname, '../venv/bin/python3');
 const CRAWLER_PATH = path.join(__dirname, '../scripts/kindergarten_crawler.py');
 
-// 로컬 환경 판별: /mnt/hdd 가 직접 연결된 PC인지, 아니면 원격 메인 서버(노트9)인지 자동 감지
-const isLocalWorker = process.env.IS_KINDERGARTEN_LOCAL_AGENT === 'true' || fs.existsSync('/mnt/hdd');
+// 로컬 환경 판별: /mnt/hdd_ext4 또는 /mnt/hdd 가 직접 연결된 PC인지, 아니면 원격 메인 서버(노트9)인지 자동 감지
+const isLocalWorker = process.env.IS_KINDERGARTEN_LOCAL_AGENT === 'true' || fs.existsSync('/mnt/hdd_ext4') || fs.existsSync('/mnt/hdd');
 
 function getAgentUrl() {
     const cfg = loadConfig();
@@ -136,7 +136,7 @@ function loadConfig() {
     try {
         if (!fs.existsSync(CONFIG_PATH)) {
             const defaultConfig = {
-                HDD_BASE_PATH: '/mnt/hdd',
+                HDD_BASE_PATH: '/mnt/hdd_ext4',
                 ROOT_URL: 'https://www.bonbu.kr/',
                 USER_ID_ENC: '',
                 USER_PW_ENC: '',
@@ -154,7 +154,7 @@ function loadConfig() {
     } catch (err) {
         console.error('[유치원서비스] 설정 파일 로드 실패:', err);
         return {
-            HDD_BASE_PATH: '/mnt/hdd',
+            HDD_BASE_PATH: '/mnt/hdd_ext4',
             ROOT_URL: 'https://www.bonbu.kr/',
             USER_ID_ENC: '',
             USER_PW_ENC: '',
@@ -201,7 +201,7 @@ function getPublicConfig() {
     }
 
     return {
-        hddBasePath: cfg.HDD_BASE_PATH || '/mnt/hdd',
+        hddBasePath: cfg.HDD_BASE_PATH || '/mnt/hdd_ext4',
         rootUrl: cfg.ROOT_URL || 'https://www.bonbu.kr/',
         userIdMasked: maskedId,
         hasUserId: Boolean(cfg.USER_ID_ENC),
@@ -336,7 +336,7 @@ async function startCrawler() {
         PYTHONUNBUFFERED: '1',
         BONBU_USER_ID: id,
         BONBU_USER_PW: pw,
-        BONBU_HDD_BASE_PATH: cfg.HDD_BASE_PATH || '/mnt/hdd',
+        BONBU_HDD_BASE_PATH: cfg.HDD_BASE_PATH || '/mnt/hdd_ext4',
         BONBU_ROOT_URL: cfg.ROOT_URL || 'https://www.bonbu.kr/',
         BONBU_TARGET_BOARDS: JSON.stringify(cfg.TARGET_BOARDS || {})
     };
@@ -472,7 +472,7 @@ async function getCumulativeHistoryLog() {
     }
 
     const cfg = loadConfig();
-    const basePath = cfg.HDD_BASE_PATH || '/mnt/hdd';
+    const basePath = cfg.HDD_BASE_PATH || '/mnt/hdd_ext4';
     const logPath = path.join(basePath, '유치원_사진_다운로드', 'collection_history.log');
 
     try {

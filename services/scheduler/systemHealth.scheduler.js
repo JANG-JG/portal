@@ -1,7 +1,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { exec } = require('child_process');
+const { execFile } = require('child_process');
 const { sendGuidedServerTelegram } = require('./serverAlertConfig.service');
 const { checkExtendedHealth } = require('./remoteHealth.service');
 const { checkRamAndHardwareHealth, checkDailyServerSummary } = require('./hardwareHealth.service');
@@ -39,7 +39,7 @@ function checkPm2Health(currentTargetDateTime, sendBroadcastPush) {
     if (now - lastPm2CheckTimestamp < 30000) return;
     lastPm2CheckTimestamp = now;
 
-    exec('pm2 jlist', { timeout: 3000 }, (err, stdout) => {
+    execFile('pm2', ['jlist'], { timeout: 3000 }, (err, stdout) => {
         if (err || !stdout) return;
         try {
             const procList = JSON.parse(stdout);
@@ -143,13 +143,13 @@ function checkPm2Health(currentTargetDateTime, sendBroadcastPush) {
                         });
 
                         // [1회 자동 복구 시도: pm2 restart]
-                        exec(`pm2 restart ${appName}`, (restartErr) => {
+                        execFile('pm2', ['restart', appName], (restartErr) => {
                             if (restartErr) {
                                 console.error(`[PM2 AUTO-RESTART] ${appName} 재기동 오류:`, restartErr.message);
                             }
                             // 재기동 후 4초 뒤 상태 재점검
                             setTimeout(() => {
-                                exec('pm2 jlist', (chkErr, chkStdout) => {
+                                execFile('pm2', ['jlist'], (chkErr, chkStdout) => {
                                     if (chkErr || !chkStdout) return;
                                     try {
                                         const updatedProcs = JSON.parse(chkStdout);

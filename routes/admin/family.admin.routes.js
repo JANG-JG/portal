@@ -73,9 +73,9 @@ router.get('/members', (req, res) => {
 
             const isLocked = Boolean(row.locked_until && new Date(row.locked_until) > now);
 
-            // 초대 토큰이 없는 경우 자동 생성 후 백그라운드 저장
+            // 미가입(pending) 초대 대상자에 한해 토큰 자동 생성 (가입 완료 계정에 영구 토큰 재발급 방지)
             let inviteToken = row.invite_token;
-            if (!inviteToken && row.role !== 'admin') {
+            if (!inviteToken && row.role !== 'admin' && row.is_registered === 0) {
                 inviteToken = crypto.randomBytes(16).toString('hex');
                 db.run('UPDATE users SET invite_token = ? WHERE username = ?', [inviteToken, row.username]);
             }

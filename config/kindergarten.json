@@ -1,5 +1,5 @@
 {
-  "HDD_BASE_PATH": "/mnt/hdd",
+  "HDD_BASE_PATH": "/mnt/hdd_ext4",
   "ROOT_URL": "https://www.bonbu.kr/",
   "AGENT_URL": "",
   "USER_ID_ENC": "enc:v1:258cd6574b80127057f24c43:a76d6cf5af6d4263f7d40975f3b294e2:ca406fa0eb73",

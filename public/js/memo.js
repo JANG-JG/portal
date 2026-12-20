@@ -303,9 +303,9 @@ async function toggleMemoPin(id) {
 function copyMemoText(id) {
     const memo = allMemosCache.find(m => m.id === id);
     if (!memo) return;
-    const tempDiv = document.createElement('div');
-    tempDiv.innerHTML = memo.content;
-    const cleanText = tempDiv.innerText || tempDiv.textContent || '';
+    const safeHtml = sanitizeMemoHtml(memo.content || '');
+    const parsedDoc = new DOMParser().parseFromString(safeHtml, 'text/html');
+    const cleanText = parsedDoc.body.textContent || '';
     const fullText = (memo.title ? `[${memo.title}]\n` : '') + cleanText;
     navigator.clipboard.writeText(fullText).then(() => { showToast('클립보드에 복사되었습니다!', '📋'); }).catch(() => { showToast('복사 실패', '⚠️'); });
 }
@@ -358,7 +358,7 @@ function openEditMemoModal(id) {
     if (headerTitle) headerTitle.textContent = '✏️ 메모 작성 / 상세 편집';
     const delBtn = document.getElementById('memoModalDeleteBtn');
     if (delBtn) delBtn.style.display = 'inline-flex';
-    if (editMemoQuill) { editMemoQuill.root.innerHTML = memo.content || ''; }
+    if (editMemoQuill) { editMemoQuill.root.innerHTML = sanitizeMemoHtml(memo.content || ''); }
     document.getElementById('editMemoPinCheck').checked = memo.is_pinned === 1;
     const catVal = memo.category === 'news' ? 'scrap' : (memo.category || 'idea');
     const catRadio = document.querySelector(`input[name="editMemoCategory"][value="${catVal}"]`);

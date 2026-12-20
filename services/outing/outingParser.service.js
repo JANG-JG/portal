@@ -5,6 +5,8 @@
  */
 const dns = require('dns').promises;
 const net = require('net');
+const axios = require('axios');
+const { safeHttpAgent, safeHttpsAgent } = require('../search/webBotFetcher.service');
 const { OLLAMA_HOST, getBalancedModel, getChatModel } = require('../aiModelRouter.service');
 const { writeOutingLog } = require('./outingDb.service');
 
@@ -53,6 +55,9 @@ async function assertSafeExternalUrl(rawUrl) {
     }
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
         throw new Error('http 또는 https 주소만 지원합니다.');
+    }
+    if (parsed.port && parsed.port !== '80' && parsed.port !== '443') {
+        throw new Error('허용되지 않은 포트입니다 (80, 443만 허용).');
     }
     const host = (parsed.hostname || '').toLowerCase();
     if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
@@ -103,40 +108,29 @@ function extractMetaFromHtml(html) {
 async function fetchSafeWebMeta(rawUrl) {
     let currentUrl = await assertSafeExternalUrl(rawUrl);
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-        const res = await fetch(currentUrl, {
-            method: 'GET',
-            redirect: 'manual',
+        const res = await axios.get(currentUrl, {
+            maxRedirects: 0,
+            timeout: 6000,
+            responseType: 'text',
+            maxContentLength: MAX_FETCH_BYTES,
+            httpAgent: safeHttpAgent,
+            httpsAgent: safeHttpsAgent,
             headers: {
                 'User-Agent': 'Mozilla/5.0 (compatible; JGPortalOutingBot/1.0)',
                 'Accept': 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
                 'Accept-Language': 'ko-KR,ko;q=0.9'
             },
-            signal: AbortSignal.timeout(6000)
+            validateStatus: () => true
         });
-        if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
-            const nextUrl = new URL(res.headers.get('location'), currentUrl).href;
+        if (res.status >= 300 && res.status < 400 && res.headers && res.headers.location) {
+            const nextUrl = new URL(res.headers.location, currentUrl).href;
             currentUrl = await assertSafeExternalUrl(nextUrl);
             continue;
         }
-        if (!res.ok) {
+        if (res.status < 200 || res.status >= 300) {
             return { url: currentUrl, title: '', description: '' };
         }
-        const reader = res.body && res.body.getReader ? res.body.getReader() : null;
-        let html = '';
-        if (reader) {
-            let received = 0;
-            const decoder = new TextDecoder('utf-8', { fatal: false });
-            while (received < MAX_FETCH_BYTES) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                received += value.byteLength;
-                html += decoder.decode(value, { stream: true });
-                if (html.includes('</head>')) break;
-            }
-            try { await reader.cancel(); } catch (_) {}
-        } else {
-            html = (await res.text()).slice(0, MAX_FETCH_BYTES);
-        }
+        const html = (typeof res.data === 'string' ? res.data : '').slice(0, MAX_FETCH_BYTES);
         const meta = extractMetaFromHtml(html);
         return { url: currentUrl, ...meta };
     }

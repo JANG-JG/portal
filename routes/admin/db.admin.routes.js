@@ -3,7 +3,7 @@ const router = express.Router();
 const path = require('path');
 const fs = require('fs');
 const { getAllModules } = require('../../services/moduleRegistry.service');
-const { isRemoteDb, pullRemoteDb, getSyncStatus } = require('../../services/remoteDbSync.service');
+const { isRemoteDb, pullRemoteDb, pushRemoteDb, getSyncStatus } = require('../../services/remoteDbSync.service');
 const {
     resolveDbPath,
     getFileSizeStr,
@@ -45,7 +45,8 @@ router.get('/overview', async (req, res) => {
         const overview = await getAllDatabasesOverview();
         res.json({ success: true, databases: overview });
     } catch (err) {
-        res.status(500).json({ success: false, message: 'DB 개요 조회 실패: ' + err.message });
+        console.error('[Admin DB Overview 오류]:', err);
+        res.status(500).json({ success: false, message: 'DB 개요 조회 중 오류가 발생했습니다.' });
     }
 });
 

@@ -187,7 +187,7 @@ router.post('/api/reset-password', async (req, res) => {
             await transporter.sendMail(mailOptions);
             res.json({
                 success: true,
-                message: '입력하신 이메일로 비밀번호 초기화 확인 링크가 발송되었습니다. 메일함을 확인해 주세요.'
+                message: genericSuccessMsg
             });
         } catch (mailErr) {
             pendingResetTokens.delete(resetToken);

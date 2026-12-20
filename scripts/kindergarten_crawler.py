@@ -48,7 +48,7 @@ def write_cumulative_log(log_path, final_report, status_str, error_msg=""):
 def run_crawler():
     user_id = os.environ.get("BONBU_USER_ID", "").strip()
     user_pw = os.environ.get("BONBU_USER_PW", "").strip()
-    hdd_base_path = os.environ.get("BONBU_HDD_BASE_PATH", "/mnt/hdd").strip()
+    hdd_base_path = os.environ.get("BONBU_HDD_BASE_PATH", "/mnt/hdd_ext4").strip()
     root_url = os.environ.get("BONBU_ROOT_URL", "https://www.bonbu.kr/").strip()
     
     target_boards_raw = os.environ.get("BONBU_TARGET_BOARDS", "{}")

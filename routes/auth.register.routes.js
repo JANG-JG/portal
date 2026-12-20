@@ -16,11 +16,31 @@ const { db } = require('../services/db');
 const { JWT_SECRET } = require('../config/constants');
 const { getClientIp, recordLoginLog } = require('../middleware/auth');
 
+// 🛡️ [AUD-13] 초대/가입 API IP당 레이트 리미터 (15분 내 최대 15회)
+const inviteRateMap = new Map();
+const INVITE_RATE_WINDOW_MS = 15 * 60 * 1000;
+const INVITE_RATE_MAX = 15;
+
+function checkInviteRateLimit(req, res, next) {
+    const ip = getClientIp(req);
+    const now = Date.now();
+    const recent = (inviteRateMap.get(ip) || []).filter(ts => now - ts < INVITE_RATE_WINDOW_MS);
+    if (recent.length >= INVITE_RATE_MAX) {
+        return res.status(429).json({ success: false, message: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' });
+    }
+    recent.push(now);
+    if (!inviteRateMap.has(ip) && inviteRateMap.size >= 1000) {
+        inviteRateMap.clear();
+    }
+    inviteRateMap.set(ip, recent);
+    return next();
+}
+
 /**
  * 1. 초대 토큰 유효성 확인 API
  * GET /api/auth/invite-info/:token
  */
-router.get('/api/auth/invite-info/:token', (req, res) => {
+router.get('/api/auth/invite-info/:token', checkInviteRateLimit, (req, res) => {
     const inviteToken = req.params.token;
     if (!inviteToken) {
         return res.status(400).json({ success: false, message: '초대 토큰이 제공되지 않았습니다.' });
@@ -57,7 +77,7 @@ router.get('/api/auth/invite-info/:token', (req, res) => {
  * - nickname: 프로필명/호칭 (2~20자)
  * - birthdate: 생년월일 (YYMMDD 또는 YYYY-MM-DD)
  */
-router.post('/api/auth/register', async (req, res) => {
+router.post('/api/auth/register', checkInviteRateLimit, async (req, res) => {
     const { inviteToken, username, email, password, nickname, birthdate } = req.body;
     const clientIp = getClientIp(req);
 

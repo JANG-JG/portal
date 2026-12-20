@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const cron = require('node-cron');
 const axios = require('axios');
-const { exec } = require('child_process');
+const { execFile } = require('child_process');
 const { portalDb } = require('./db');
 const { ipv4HttpsAgent, sendServerTelegram } = require('./telegramAlert.service');
 const { getAssistantBotToken } = require('./telegram/telegramTransport.service');
@@ -113,7 +113,7 @@ function initUnifiedNotificationScheduler(db, sendBroadcastPush, getLiveWeatherD
         const backupScript = fs.existsSync(homeScript)
             ? homeScript
             : path.resolve(__dirname, '../../scripts/backup-to-secondary.sh');
-        exec(`bash ${backupScript}`, (err, stdout, stderr) => {
+        execFile('bash', [backupScript], (err, stdout, stderr) => {
             if (err) {
                 console.error('[UnifiedScheduler] ❌ 정기 백업 실행 오류:', err.message);
                 return;

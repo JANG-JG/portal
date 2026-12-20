@@ -3,7 +3,7 @@ const router = express.Router();
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { exec, execFile } = require('child_process');
+const { execFile } = require('child_process');
 
 const { resolveDbPath, getDynamicDbMap, getFileSizeStr } = require('../../services/adminDbInspector.service');
 const { getAllModules } = require('../../services/moduleRegistry.service');
@@ -223,32 +223,65 @@ router.post('/secondary/backup-now', (req, res) => {
 });
 
 // 보조 서버(family-wiki, ssd-https-agent) 및 메인 서버 로컬 PM2 통합 실행 헬퍼
+const ALLOWED_LOCAL_PM2_PROCS = new Set([
+    'portal',
+    'blood-pressure-app',
+    'asset',
+    'family-album',
+    'news-dashboard',
+    'news-scheduler',
+    'server-watchdog',
+    'cloudflared',
+    'pm2-logrotate'
+]);
 const SECONDARY_PM2_PROCS = new Set(['family-wiki', 'ssd-https-agent']);
 const SECONDARY_LOG_TARGETS = new Set(['family-wiki', 'ssd-https-agent', 'secondary-all', 'secondary-system']);
+const VALID_PM2_NAME_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/;
 
-function runPm2TargetCommand(procName, pm2Cmd, options, callback) {
+function isAllowedPm2Process(name) {
+    return Boolean(name && VALID_PM2_NAME_REGEX.test(name) && (ALLOWED_LOCAL_PM2_PROCS.has(name) || SECONDARY_PM2_PROCS.has(name)));
+}
+
+function runPm2LocalArgs(pm2Args, options, callback) {
     if (typeof options === 'function') {
         callback = options;
         options = {};
     }
-    if (procName && (SECONDARY_PM2_PROCS.has(procName) || SECONDARY_LOG_TARGETS.has(procName))) {
-        const sshUser = process.env.SECONDARY_USER || os.userInfo().username;
-        const remoteEnv = 'export PATH=$PATH:$HOME/.npm-global/bin:/usr/local/bin:/usr/bin; [ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1 || true;';
-        const escaped = pm2Cmd.replace(/"/g, '\\"');
-        const sshCmd = `ssh -p 22 -o ConnectTimeout=4 -o BatchMode=yes -o StrictHostKeyChecking=accept-new ${sshUser}@${SECONDARY_HOST} "${remoteEnv} ${escaped}"`;
-        return exec(sshCmd, { timeout: 15000, ...options }, callback);
+    return execFile('pm2', pm2Args, options, callback);
+}
+
+function runRemoteSecondaryShell(remoteCmd, options, callback) {
+    if (typeof options === 'function') {
+        callback = options;
+        options = {};
     }
-    return exec(pm2Cmd, options, callback);
+    const sshUser = process.env.SECONDARY_USER || os.userInfo().username;
+    const remoteEnv = 'export PATH=$PATH:$HOME/.npm-global/bin:/usr/local/bin:/usr/bin; [ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1 || true;';
+    const sshArgs = [
+        '-p', '22',
+        '-o', 'ConnectTimeout=4',
+        '-o', 'BatchMode=yes',
+        '-o', 'StrictHostKeyChecking=accept-new',
+        `${sshUser}@${SECONDARY_HOST}`,
+        `${remoteEnv} ${remoteCmd}`
+    ];
+    return execFile('ssh', sshArgs, { timeout: 15000, ...options }, callback);
+}
+
+function runPm2TargetAction(procName, action, callback) {
+    if (SECONDARY_PM2_PROCS.has(procName)) {
+        return runRemoteSecondaryShell(`pm2 ${action} ${procName}`, {}, callback);
+    }
+    return runPm2LocalArgs([action, procName], {}, callback);
 }
 
 // 2. PM2 개별 프로세스 제어
 router.post('/pm2/action', (req, res) => {
     const { action, processName } = req.body;
     const allowedActions = ['start', 'stop', 'restart'];
-    const validNameRegex = /^[a-zA-Z0-9_\-]+$/;
 
-    if (!processName || !validNameRegex.test(processName)) {
-        return res.status(400).json({ success: false, message: '올바르지 않은 프로세스 이름입니다.' });
+    if (!isAllowedPm2Process(processName)) {
+        return res.status(400).json({ success: false, message: '올바르지 않거나 허용되지 않은 프로세스 이름입니다.' });
     }
     if (!action || !allowedActions.includes(action)) {
         return res.status(400).json({ success: false, message: '허용되지 않은 제어 명령입니다 (start, stop, restart만 가능).' });
@@ -261,8 +294,11 @@ router.post('/pm2/action', (req, res) => {
     };
     const label = actionLabels[action] || action;
 
-    runPm2TargetCommand(processName, `pm2 ${action} ${processName}`, (err) => {
-        if (err) return res.status(500).json({ success: false, message: `[${processName}] ${label} 실패: ${err.message}` });
+    runPm2TargetAction(processName, action, (err) => {
+        if (err) {
+            console.error(`[PM2 ${action}] ${processName} 실패:`, err.message);
+            return res.status(500).json({ success: false, message: `[${processName}] ${label} 처리 중 오류가 발생했습니다.` });
+        }
         res.json({ success: true, message: `[${processName}] 프로세스가 정상적으로 ${label}되었습니다.` });
     });
 });
@@ -270,13 +306,15 @@ router.post('/pm2/action', (req, res) => {
 // PM2 재기동 호환 API
 router.post('/pm2/restart', (req, res) => {
     const { processName } = req.body;
-    const validNameRegex = /^[a-zA-Z0-9_\-]+$/;
-    if (!processName || !validNameRegex.test(processName)) {
-        return res.status(400).json({ success: false, message: '올바르지 않은 프로세스 이름입니다.' });
+    if (!isAllowedPm2Process(processName)) {
+        return res.status(400).json({ success: false, message: '올바르지 않거나 허용되지 않은 프로세스 이름입니다.' });
     }
 
-    runPm2TargetCommand(processName, `pm2 restart ${processName}`, (err) => {
-        if (err) return res.status(500).json({ success: false, message: `재기동 실패: ${err.message}` });
+    runPm2TargetAction(processName, 'restart', (err) => {
+        if (err) {
+            console.error(`[PM2 restart] ${processName} 실패:`, err.message);
+            return res.status(500).json({ success: false, message: `[${processName}] 재기동 처리 중 오류가 발생했습니다.` });
+        }
         res.json({ success: true, message: `[${processName}] 프로세스가 정상적으로 재기동되었습니다.` });
     });
 });
@@ -338,30 +376,10 @@ function cleanPm2Logs(raw, procName) {
 // 2-1. PM2 실시간 서버 콘솔 로그 조회 API
 router.get('/pm2/logs', (req, res) => {
     const proc = req.query.process;
-    const validNameRegex = /^[a-zA-Z0-9_\-]+$/;
     const lines = Math.min(Math.max(parseInt(req.query.lines, 10) || 50, 10), 200);
 
-    const target = (proc && validNameRegex.test(proc)) ? proc : '';
-    let cmd = '';
-    if (target === 'secondary-all') {
-        cmd = `echo "=== [보조 서버 PM2 상태] ===" && pm2 list --no-color 2>/dev/null || true; echo ""; echo "=== [family-wiki 최근 로그] ===" && (pm2 logs family-wiki --lines ${Math.min(lines, 60)} --raw --nostream 2>&1 || tail -n ${Math.min(lines, 60)} $(ls -t ~/.pm2/logs/family-wiki-*.log 2>/dev/null | head -n 2) 2>/dev/null || echo "로그 없음"); echo ""; echo "=== [ssd-https-agent 최근 로그] ===" && (pm2 logs ssd-https-agent --lines ${Math.min(lines, 60)} --raw --nostream 2>&1 || tail -n ${Math.min(lines, 60)} $(ls -t ~/.pm2/logs/ssd-https-agent-*.log 2>/dev/null | head -n 2) 2>/dev/null || echo "로그 없음")`;
-    } else if (target === 'secondary-system') {
-        cmd = [
-            'echo "=== [업타임 & 부하] ===" && uptime',
-            'echo "" && echo "=== [메모리 & 디스크] ===" && free -h && echo "" && df -h / /media/external_ssd 2>/dev/null',
-            'echo "" && echo "=== [네트워크 인터페이스 (enp4s0)] ===" && ip -s link show enp4s0 2>/dev/null || ip -br a',
-            'echo "" && echo "=== [상호 감시 워치독 상태] ===" && (cat ~/scripts/.watchdog_state.json 2>/dev/null && echo "" || echo "워치독 상태 파일 없음")',
-            'echo "" && echo "=== [최근 PM2 프로세스] ===" && (pm2 list --no-color 2>/dev/null || echo "PM2 조회 불가")'
-        ].join(' ; ');
-    } else if (target && SECONDARY_PM2_PROCS.has(target)) {
-        cmd = `pm2 logs ${target} --lines ${lines} --raw --nostream 2>&1 || tail -n ${lines} $(ls -t ~/.pm2/logs/${target}-*.log 2>/dev/null | head -n 2) 2>/dev/null`;
-    } else if (target) {
-        cmd = `pm2 logs ${target} --lines ${lines} --raw --nostream`;
-    } else {
-        cmd = `pm2 logs --lines ${lines} --raw --nostream`;
-    }
-
-    runPm2TargetCommand(target, cmd, { timeout: 15000 }, (err, stdout, stderr) => {
+    const target = (proc && (isAllowedPm2Process(proc) || SECONDARY_LOG_TARGETS.has(proc))) ? proc : '';
+    const onLogsResult = (err, stdout, stderr) => {
         if (err && !stdout && !stderr) {
             if (target && SECONDARY_LOG_TARGETS.has(target)) {
                 return res.json({
@@ -385,25 +403,56 @@ router.get('/pm2/logs', (req, res) => {
                 ? (stripAnsi(combined).trim() || '보조 서버 시스템 정보를 불러오지 못했습니다.')
                 : cleanPm2Logs(combined, target)
         });
-    });
+    };
+
+    if (target === 'secondary-all') {
+        const remoteCmd = `echo "=== [보조 서버 PM2 상태] ===" && pm2 list --no-color 2>/dev/null || true; echo ""; echo "=== [family-wiki 최근 로그] ===" && (pm2 logs family-wiki --lines ${Math.min(lines, 60)} --raw --nostream 2>&1 || tail -n ${Math.min(lines, 60)} $(ls -t ~/.pm2/logs/family-wiki-*.log 2>/dev/null | head -n 2) 2>/dev/null || echo "로그 없음"); echo ""; echo "=== [ssd-https-agent 최근 로그] ===" && (pm2 logs ssd-https-agent --lines ${Math.min(lines, 60)} --raw --nostream 2>&1 || tail -n ${Math.min(lines, 60)} $(ls -t ~/.pm2/logs/ssd-https-agent-*.log 2>/dev/null | head -n 2) 2>/dev/null || echo "로그 없음")`;
+        runRemoteSecondaryShell(remoteCmd, { timeout: 15000 }, onLogsResult);
+    } else if (target === 'secondary-system') {
+        const remoteCmd = [
+            'echo "=== [업타임 & 부하] ===" && uptime',
+            'echo "" && echo "=== [메모리 & 디스크] ===" && free -h && echo "" && df -h / /media/external_ssd 2>/dev/null',
+            'echo "" && echo "=== [네트워크 인터페이스 (enp4s0)] ===" && ip -s link show enp4s0 2>/dev/null || ip -br a',
+            'echo "" && echo "=== [상호 감시 워치독 상태] ===" && (cat ~/scripts/.watchdog_state.json 2>/dev/null && echo "" || echo "워치독 상태 파일 없음")',
+            'echo "" && echo "=== [최근 PM2 프로세스] ===" && (pm2 list --no-color 2>/dev/null || echo "PM2 조회 불가")'
+        ].join(' ; ');
+        runRemoteSecondaryShell(remoteCmd, { timeout: 15000 }, onLogsResult);
+    } else if (target && SECONDARY_PM2_PROCS.has(target)) {
+        const remoteCmd = `pm2 logs ${target} --lines ${lines} --raw --nostream 2>&1 || tail -n ${lines} $(ls -t ~/.pm2/logs/${target}-*.log 2>/dev/null | head -n 2) 2>/dev/null`;
+        runRemoteSecondaryShell(remoteCmd, { timeout: 15000 }, onLogsResult);
+    } else if (target) {
+        runPm2LocalArgs(['logs', target, '--lines', String(lines), '--raw', '--nostream'], { timeout: 15000 }, onLogsResult);
+    } else {
+        runPm2LocalArgs(['logs', '--lines', String(lines), '--raw', '--nostream'], { timeout: 15000 }, onLogsResult);
+    }
 });
 
 // 2-1-1. PM2 로그 비우기 (flush) API
 router.post('/pm2/flush', (req, res) => {
     const { processName } = req.body;
-    const validNameRegex = /^[a-zA-Z0-9_\-]+$/;
-    const target = (processName && validNameRegex.test(processName)) ? processName : '';
+    const target = (processName && (isAllowedPm2Process(processName) || SECONDARY_LOG_TARGETS.has(processName))) ? processName : '';
+    if (processName && !target) {
+        return res.status(400).json({ success: false, message: '올바르지 않거나 허용되지 않은 프로세스 이름입니다.' });
+    }
     if (target === 'secondary-system') {
         return res.status(400).json({ success: false, message: '시스템 상태 진단 뷰는 로그 비우기 대상이 아닙니다.' });
     }
-    const cmd = target === 'secondary-all'
-        ? 'pm2 flush'
-        : (target ? `pm2 flush ${target}` : 'pm2 flush');
-
-    runPm2TargetCommand(target, cmd, (err) => {
-        if (err) return res.status(500).json({ success: false, message: '로그 비우기 실패: ' + err.message });
+    const onFlushDone = (err) => {
+        if (err) {
+            console.error(`[PM2 flush] ${target || 'all'} 실패:`, err.message);
+            return res.status(500).json({ success: false, message: '로그 비우기 처리 중 오류가 발생했습니다.' });
+        }
         res.json({ success: true, message: target ? `[${target}] 로그를 깨끗이 비웠습니다.` : '전체 PM2 로그를 깨끗이 비웠습니다.' });
-    });
+    };
+    if (target === 'secondary-all') {
+        runRemoteSecondaryShell('pm2 flush', {}, onFlushDone);
+    } else if (target && SECONDARY_PM2_PROCS.has(target)) {
+        runRemoteSecondaryShell(`pm2 flush ${target}`, {}, onFlushDone);
+    } else if (target) {
+        runPm2LocalArgs(['flush', target], {}, onFlushDone);
+    } else {
+        runPm2LocalArgs(['flush'], {}, onFlushDone);
+    }
 });
 
 // 2-1-2. 서버 오류 텔레그램 연동 테스트 발송 API
