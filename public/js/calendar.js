@@ -344,14 +344,15 @@
 
             list.innerHTML = dayEvents.map(ev => {
                 const isPersonal = ev.type === 'personal';
+                const safeColor = /^#[0-9a-fA-F]{6}$/.test(String(ev.color || '')) ? ev.color : '#6366f1';
 
                 // 시간 및 종일 태그
                 const timeBadge = ev.isAllDay
                     ? `<span style="font-size:0.72rem; font-weight:800; background:#e0e7ff; color:#3730a3; padding:2px 6px; border-radius:4px; margin-right:0.35rem;">☀️ 종일</span>`
-                    : (ev.time ? `<span style="font-size:0.75rem; font-weight:700; color:#475569; margin-right:0.35rem;">⏰ ${ev.time}</span>` : '');
+                    : (ev.time ? `<span style="font-size:0.75rem; font-weight:700; color:#475569; margin-right:0.35rem;">⏰ ${escapeHtml(ev.time)}</span>` : '');
 
                 // 카테고리 & 가족 공유 태그
-                const categoryBadge = ev.category ? `<span style="font-size:0.68rem; font-weight:700; background:${ev.color}15; color:${ev.color}; border:1px solid ${ev.color}40; padding:1px 5px; border-radius:3px; margin-right:0.35rem;">${escapeHtml(ev.category)}</span>` : '';
+                const categoryBadge = ev.category ? `<span style="font-size:0.68rem; font-weight:700; background:${safeColor}15; color:${safeColor}; border:1px solid ${safeColor}40; padding:1px 5px; border-radius:3px; margin-right:0.35rem;">${escapeHtml(ev.category)}</span>` : '';
                 const familyBadge = ev.isFamily ? `<span style="font-size:0.68rem; font-weight:700; background:#fdf2f8; color:#db2777; border:1px solid #fbcfe8; padding:1px 5px; border-radius:3px; margin-right:0.35rem;">👨‍👩‍👧‍👦 가족공유</span>` : '';
 
                 // 알림 태그
@@ -388,7 +389,7 @@
                             tText = ev.notifyTiming;
                         }
                     }
-                    notifyBadge = `<span style="font-size:0.68rem; color:#64748b; background:#f1f5f9; padding:1px 5px; border-radius:3px; margin-left:0.25rem;">🔔 ${tText} (${ev.notifyRepeat || 1}회)</span>`;
+                    notifyBadge = `<span style="font-size:0.68rem; color:#64748b; background:#f1f5f9; padding:1px 5px; border-radius:3px; margin-left:0.25rem;">🔔 ${escapeHtml(tText)} (${Number(ev.notifyRepeat) || 1}회)</span>`;
                 }
                 const memoStr = ev.memo ? `<div style="font-size:0.75rem; color:#64748b; margin-top:3px;">${escapeHtml(ev.memo)}</div>` : '';
 

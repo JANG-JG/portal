@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 
 const PORT = process.env.PORT || 3004;
-const STATIC_ASSET_VERSION = process.env.STATIC_ASSET_VERSION || '20261220_181438';
+const STATIC_ASSET_VERSION = process.env.STATIC_ASSET_VERSION || '20261220_185330';
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
     console.error('🚨 [보안 오류] JWT_SECRET 환경변수가 누락되었습니다. .env 설정을 확인하세요.');
@@ -81,6 +81,26 @@ function isOriginAllowed(origin) {
     }
 }
 
+function isAdminOriginAllowed(origin) {
+    if (!origin) return false;
+    try {
+        const u = new URL(origin);
+        if (u.protocol === 'https:' && u.hostname === 'j-jg.cc' && !u.port) {
+            return true;
+        }
+        if (
+            (u.protocol === 'http:' || u.protocol === 'https:') &&
+            INTERNAL_ALLOWED_HOSTS.has(u.hostname) &&
+            String(u.port || (u.protocol === 'https:' ? '443' : '80')) === String(PORT)
+        ) {
+            return true;
+        }
+        return false;
+    } catch (e) {
+        return false;
+    }
+}
+
 const SECONDARY_HOST = process.env.SECONDARY_HOST || '192.168.50.75';
 const WIKI_HOST = process.env.WIKI_HOST || SECONDARY_HOST;
 const WIKI_PORT = parseInt(process.env.WIKI_PORT, 10) || 5060;
@@ -112,6 +132,7 @@ module.exports = {
     WIKI_BASE_URL,
     ADMIN_USERS,
     ALLOWED_ORIGINS,
-    isOriginAllowed
+    isOriginAllowed,
+    isAdminOriginAllowed
 };
 

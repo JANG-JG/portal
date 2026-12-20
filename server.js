@@ -14,7 +14,8 @@ const {
     STATIC_ASSET_VERSION,
     JWT_SECRET,
     COOKIE_DOMAIN,
-    isOriginAllowed
+    isOriginAllowed,
+    isAdminOriginAllowed
 } = require('./config/constants');
 
 // 🗄️ 데이터베이스 및 서비스
@@ -62,11 +63,12 @@ app.use(compression({
     }
 }));
 
-// 🌐 CORS 화이트리스트 검증 미들웨어
+// 🌐 CORS 화이트리스트 검증 미들웨어 (/api/admin/*는 루트 포털 출처만 허용)
 app.use((req, res, next) => {
     const origin = req.headers.origin;
+    const isAdminPath = req.path === '/api/admin' || req.path.startsWith('/api/admin/');
     res.setHeader('Vary', 'Origin');
-    if (origin && isOriginAllowed(origin)) {
+    if (origin && (isAdminPath ? isAdminOriginAllowed(origin) : isOriginAllowed(origin))) {
         res.setHeader('Access-Control-Allow-Origin', origin);
         res.setHeader('Access-Control-Allow-Credentials', 'true');
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');

@@ -7,6 +7,28 @@ const { encryptCalendarText } = require('../services/crypto.service');
 const { invalidateSummaryCache } = require('../services/portalSummary.service');
 const { collectCalendarEvents } = require('../services/calendar/calendarRegistry.service');
 
+// 입력값 형식 검증 (저장형 XSS 및 비정상 데이터 차단)
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const EVENT_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const EVENT_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const NOTIFY_TIMING_ALLOWED = new Set([
+    'none', 'exact', '5m', '10m', '15m', '30m',
+    '1h', '1hour_before', '2h', '3h', '1d', '2d'
+]);
+const CUSTOM_TIMING_RE = /^custom_[mhd]:\d{1,3}$/;
+const ALLDAY_TIMING_RE = /^allday:\d{1,2}d(:[01]\d:[0-5]\d)?$/;
+const AT_TIMING_RE = /^at:\d{4}-\d{2}-\d{2}T[01]\d:[0-5]\d$/;
+
+function isValidNotifyTiming(value) {
+    if (!value) return true;
+    return (
+        NOTIFY_TIMING_ALLOWED.has(value) ||
+        CUSTOM_TIMING_RE.test(value) ||
+        ALLDAY_TIMING_RE.test(value) ||
+        AT_TIMING_RE.test(value)
+    );
+}
+
 // 1. 전체 일정 목록 조회 (모듈형 프로바이더 통합 + 브리핑 시간표)
 router.get('/events', authenticateToken, async (req, res) => {
     const userId = req.user.username || 'admin';
@@ -56,8 +78,14 @@ router.post('/categories', authenticateToken, (req, res) => {
     if (!name || !name.trim()) {
         return res.status(400).json({ success: false, message: '범례 이름을 입력해주세요.' });
     }
-    const cleanName = name.trim();
-    const cleanColor = (color || '#6366f1').trim();
+    const cleanName = String(name).trim().slice(0, 30);
+    const cleanColor = String(color || '#6366f1').trim();
+    if (!cleanName) {
+        return res.status(400).json({ success: false, message: '범례 이름을 입력해주세요.' });
+    }
+    if (!HEX_COLOR_RE.test(cleanColor)) {
+        return res.status(400).json({ success: false, message: '올바른 색상 코드(#RRGGBB)를 입력해주세요.' });
+    }
 
     portalDb.run("INSERT INTO calendar_categories (user_id, name, color) VALUES (?, ?, ?)", [userId, cleanName, cleanColor], function(err) {
         if (err) {
@@ -103,10 +131,28 @@ router.post('/events', authenticateToken, (req, res) => {
 
     const isAllDayVal = is_all_day ? 1 : 0;
     const isFamilyVal = (is_family || category === '가족') ? 1 : 0;
-    const timeVal = isAllDayVal ? '' : (event_time || '').trim();
+    const cleanDate = String(event_date).trim();
+    const timeVal = isAllDayVal ? '' : String(event_time || '').trim();
+    const cleanColor = String(color || '#6366f1').trim();
+    const cleanCategory = String(category || '일반').trim().slice(0, 30) || '일반';
+    const cleanNotifyTiming = String(notify_timing || 'exact').trim();
+    const cleanRepeat = Math.min(10, Math.max(1, parseInt(notify_repeat, 10) || 1));
 
-    const encryptedTitle = encryptCalendarText(title.trim(), userId, isFamilyVal);
-    const encryptedMemo = encryptCalendarText((memo || '').trim(), userId, isFamilyVal);
+    if (!EVENT_DATE_RE.test(cleanDate)) {
+        return res.status(400).json({ success: false, message: '날짜 형식(YYYY-MM-DD)이 올바르지 않습니다.' });
+    }
+    if (timeVal && !EVENT_TIME_RE.test(timeVal)) {
+        return res.status(400).json({ success: false, message: '시간 형식(HH:MM)이 올바르지 않습니다.' });
+    }
+    if (!HEX_COLOR_RE.test(cleanColor)) {
+        return res.status(400).json({ success: false, message: '올바른 색상 코드(#RRGGBB)를 입력해주세요.' });
+    }
+    if (!isValidNotifyTiming(cleanNotifyTiming)) {
+        return res.status(400).json({ success: false, message: '알림 시각 설정이 올바르지 않습니다.' });
+    }
+
+    const encryptedTitle = encryptCalendarText(String(title).trim(), userId, isFamilyVal);
+    const encryptedMemo = encryptCalendarText(String(memo || '').trim(), userId, isFamilyVal);
 
     const query = `
         INSERT INTO calendar_events (user_id, title, event_date, event_time, category, color, memo, is_all_day, is_family, notify_timing, notify_repeat)
@@ -115,15 +161,15 @@ router.post('/events', authenticateToken, (req, res) => {
     portalDb.run(query, [
         userId,
         encryptedTitle,
-        event_date.trim(),
+        cleanDate,
         timeVal,
-        category.trim(),
-        color.trim(),
+        cleanCategory,
+        cleanColor,
         encryptedMemo,
         isAllDayVal,
         isFamilyVal,
-        notify_timing || 'exact',
-        parseInt(notify_repeat, 10) || 1
+        cleanNotifyTiming,
+        cleanRepeat
     ], function(err) {
         if (err) {
             console.error('[Calendar 등록 실패]:', err.message);
@@ -158,10 +204,28 @@ router.put('/events/:id', authenticateToken, (req, res) => {
 
     const isAllDayVal = is_all_day ? 1 : 0;
     const isFamilyVal = (is_family || category === '가족') ? 1 : 0;
-    const timeVal = isAllDayVal ? '' : (event_time || '').trim();
+    const cleanDate = String(event_date).trim();
+    const timeVal = isAllDayVal ? '' : String(event_time || '').trim();
+    const cleanColor = String(color || '#6366f1').trim();
+    const cleanCategory = String(category || '일반').trim().slice(0, 30) || '일반';
+    const cleanNotifyTiming = String(notify_timing || 'exact').trim();
+    const cleanRepeat = Math.min(10, Math.max(1, parseInt(notify_repeat, 10) || 1));
 
-    const encryptedTitle = encryptCalendarText(title.trim(), userId, isFamilyVal);
-    const encryptedMemo = encryptCalendarText((memo || '').trim(), userId, isFamilyVal);
+    if (!EVENT_DATE_RE.test(cleanDate)) {
+        return res.status(400).json({ success: false, message: '날짜 형식(YYYY-MM-DD)이 올바르지 않습니다.' });
+    }
+    if (timeVal && !EVENT_TIME_RE.test(timeVal)) {
+        return res.status(400).json({ success: false, message: '시간 형식(HH:MM)이 올바르지 않습니다.' });
+    }
+    if (!HEX_COLOR_RE.test(cleanColor)) {
+        return res.status(400).json({ success: false, message: '올바른 색상 코드(#RRGGBB)를 입력해주세요.' });
+    }
+    if (!isValidNotifyTiming(cleanNotifyTiming)) {
+        return res.status(400).json({ success: false, message: '알림 시각 설정이 올바르지 않습니다.' });
+    }
+
+    const encryptedTitle = encryptCalendarText(String(title).trim(), userId, isFamilyVal);
+    const encryptedMemo = encryptCalendarText(String(memo || '').trim(), userId, isFamilyVal);
 
     const query = `
         UPDATE calendar_events
@@ -171,15 +235,15 @@ router.put('/events/:id', authenticateToken, (req, res) => {
     `;
     portalDb.run(query, [
         encryptedTitle,
-        event_date.trim(),
+        cleanDate,
         timeVal,
-        category.trim(),
-        color.trim(),
+        cleanCategory,
+        cleanColor,
         encryptedMemo,
         isAllDayVal,
         isFamilyVal,
-        notify_timing || 'exact',
-        parseInt(notify_repeat, 10) || 1,
+        cleanNotifyTiming,
+        cleanRepeat,
         eventId,
         userId,
         isAdmin

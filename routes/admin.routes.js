@@ -26,6 +26,32 @@ const lifeAdminRoutes = require('./admin/life.admin.routes');
 const newsWeatherAdminRoutes = require('./admin/newsWeather.admin.routes');
 const securityAuditAdminRoutes = require('./admin/securityAudit.admin.routes');
 const { adminAuditMiddleware } = require('../services/adminAudit.service');
+const { isAdminOriginAllowed } = require('../config/constants');
+
+// 🛡️ 서브도메인 XSS → 관리자 API 연쇄 호출 및 CSRF 차단 가드
+function verifyAdminOriginGuard(req, res, next) {
+    const secFetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+    if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+        return res.status(403).json({ success: false, message: '허용되지 않은 출처의 관리자 요청입니다.' });
+    }
+    const origin = req.headers.origin;
+    if (origin && !isAdminOriginAllowed(origin)) {
+        return res.status(403).json({ success: false, message: '허용되지 않은 출처의 관리자 요청입니다.' });
+    }
+    if (!origin && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && req.headers.referer) {
+        try {
+            const refOrigin = new URL(req.headers.referer).origin;
+            if (!isAdminOriginAllowed(refOrigin)) {
+                return res.status(403).json({ success: false, message: '허용되지 않은 출처의 관리자 요청입니다.' });
+            }
+        } catch (_) {
+            return res.status(403).json({ success: false, message: '허용되지 않은 출처의 관리자 요청입니다.' });
+        }
+    }
+    next();
+}
+
+router.use(verifyAdminOriginGuard);
 
 // 관리자 상태 변경 작업 자동 감사 로그 미들웨어
 router.use(adminAuditMiddleware);

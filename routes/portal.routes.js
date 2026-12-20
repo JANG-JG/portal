@@ -150,7 +150,11 @@ router.get('/api/ticker', async (req, res) => {
 
 // 4. OAuth 방식 SSO 게이트웨이 (15초 초단기 + jti 1회용 Nonce + 딥링크 지원 + RBAC 권한 검증)
 router.get('/go/:service', authenticateToken, (req, res) => {
+    if (req.user && req.user.role === 'kid') {
+        return res.redirect('/study');
+    }
     const service = req.params.service;
+    const serviceKey = (service === 'economy' ? 'news' : service);
     let targetPath = (req.query.path || '').trim();
     // 🛡️ 오픈 리다이렉트 및 프로토콜 탈출 차단 가드
     if (targetPath) {
@@ -159,13 +163,15 @@ router.get('/go/:service', authenticateToken, (req, res) => {
         }
     }
 
-    const executeSso = (userNickname = '') => {
+    const executeSso = (userNickname = '', allowedServices = ['all']) => {
         const jti = crypto.randomBytes(16).toString('hex');
         const ticket = jwt.sign(
             {
                 username: req.user.username,
                 role: req.user.role || 'family',
                 nickname: userNickname || req.user.nickname || req.user.username,
+                allowed_services: Array.isArray(allowedServices) ? allowedServices : [],
+                aud: serviceKey,
                 jti,
                 purpose: 'sso_ticket'
             },
@@ -202,6 +208,15 @@ router.get('/go/:service', authenticateToken, (req, res) => {
                 }
                 destUrl = baseUrl.replace(/\/+$/, '') + cleanPath;
             }
+            // 외부 도메인 오설정 시 SSO 티켓 유출 방지 (*.j-jg.cc HTTPS만 토큰 부여)
+            let isTrustedTarget = false;
+            try {
+                const parsedDest = new URL(destUrl);
+                isTrustedTarget = parsedDest.protocol === 'https:' && (parsedDest.hostname === 'j-jg.cc' || parsedDest.hostname.endsWith('.j-jg.cc'));
+            } catch (_) {}
+            if (!isTrustedTarget) {
+                return res.redirect('/');
+            }
             const sep = destUrl.includes('?') ? '&' : '?';
             return res.redirect(`${destUrl}${sep}token=${ticket}${hash}`);
         }
@@ -216,7 +231,6 @@ router.get('/go/:service', authenticateToken, (req, res) => {
                 if (userRow && userRow.allowed_services) allowed = JSON.parse(userRow.allowed_services);
             } catch (e) {}
 
-            const serviceKey = (service === 'economy' ? 'news' : service);
             if (!allowed.includes('all') && !allowed.includes(serviceKey)) {
                 // 모듈 레지스트리 기반 접근 권한 검사 (신규 서비스 자동 연동)
                 const isAllowed = isServiceAllowed({ role: req.user.role, allowed_services: userRow?.allowed_services }, serviceKey);
@@ -224,10 +238,10 @@ router.get('/go/:service', authenticateToken, (req, res) => {
                     return res.redirect('/?notice=unauthorized_service');
                 }
             }
-            executeSso(userRow?.nickname);
+            executeSso(userRow?.nickname, allowed);
         });
     } else {
-        executeSso();
+        executeSso(req.user.nickname, ['all']);
     }
 });
 

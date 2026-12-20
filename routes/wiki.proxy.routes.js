@@ -138,13 +138,21 @@ function forwardToSecondaryWiki(req, res, targetPath, { injectInternalSecret = t
     const isFormUrlEncoded = rawContentType.toLowerCase().includes('application/x-www-form-urlencoded');
     const isJson = rawContentType.toLowerCase().includes('application/json');
 
-    // 클라이언트 헤더 복사 및 호스트/길이/스푸핑 가능 내부 헤더 정돈
+    // 클라이언트 헤더 복사 및 호스트/길이/쿠키/인증/스푸핑 가능 내부 헤더 정돈
     const forwardHeaders = { ...req.headers };
     delete forwardHeaders['host'];
     delete forwardHeaders['content-length']; // 바디 직렬화 후 재계산 주입
+    delete forwardHeaders['cookie'];
+    delete forwardHeaders['authorization'];
     delete forwardHeaders['x-internal-secret'];
     for (const key of Object.keys(forwardHeaders)) {
-        if (key.toLowerCase().startsWith('x-user-')) {
+        const lowerKey = key.toLowerCase();
+        if (
+            lowerKey === 'cookie' ||
+            lowerKey === 'authorization' ||
+            lowerKey === 'x-internal-secret' ||
+            lowerKey.startsWith('x-user-')
+        ) {
             delete forwardHeaders[key];
         }
     }

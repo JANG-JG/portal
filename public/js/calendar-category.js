@@ -6,6 +6,17 @@
 let categories = [];
 let selectedCategoryColor = '#6366f1';
 
+function safeCategoryColor(c) {
+    return /^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? c : '#6366f1';
+}
+
+function escapeCategoryText(str) {
+    if (typeof escapeHtml === 'function') return escapeHtml(str);
+    return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+}
+
 // 1. 범례(카테고리) 목록 가져오기
 async function fetchCategories() {
     try {
@@ -35,13 +46,13 @@ function renderCategorySelect() {
     const select = document.getElementById('inputEventCategorySelect');
     if (!select) return;
     select.innerHTML = categories.map((cat, idx) => `
-        <option value="${cat.name}" data-color="${cat.color}" ${idx === 0 ? 'selected' : ''}>
-            ● ${cat.name}
+        <option value="${escapeCategoryText(cat.name)}" data-color="${safeCategoryColor(cat.color)}" ${idx === 0 ? 'selected' : ''}>
+            ● ${escapeCategoryText(cat.name)}
         </option>
     `).join('');
     // 기본 선택 색상 반영
     if (categories.length > 0) {
-        select.style.borderLeft = `5px solid ${categories[0].color}`;
+        select.style.borderLeft = `5px solid ${safeCategoryColor(categories[0].color)}`;
     }
 }
 
@@ -63,11 +74,10 @@ function onCategorySelectChange() {
 function renderCustomLegendsBottom() {
     const container = document.getElementById('customLegendsContainer');
     if (!container) return;
-    const escape = (typeof escapeHtml === 'function') ? escapeHtml : (str => str || '');
     container.innerHTML = categories.map(cat => `
         <span style="display: flex; align-items: center; gap: 0.25rem;">
-            <span style="width: 8px; height: 8px; border-radius: 50%; background: ${cat.color};"></span>
-            ${escape(cat.name)}
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: ${safeCategoryColor(cat.color)};"></span>
+            ${escapeCategoryText(cat.name)}
         </span>
     `).join('');
 }
@@ -82,19 +92,22 @@ function renderModalCategories() {
         return;
     }
 
-    const escape = (typeof escapeHtml === 'function') ? escapeHtml : (str => str || '');
-    list.innerHTML = categories.map(cat => `
+    list.innerHTML = categories.map(cat => {
+        const safeColor = safeCategoryColor(cat.color);
+        const safeName = escapeCategoryText(cat.name);
+        return `
         <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.75rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.5rem;">
             <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <span class="color-dot" style="background: ${cat.color};"></span>
-                <span style="font-size: 0.82rem; font-weight: 700; color: #1e293b;">${escape(cat.name)}</span>
-                <span style="font-size: 0.7rem; color: #94a3b8; font-family: monospace;">${cat.color}</span>
+                <span class="color-dot" style="background: ${safeColor};"></span>
+                <span style="font-size: 0.82rem; font-weight: 700; color: #1e293b;">${safeName}</span>
+                <span style="font-size: 0.7rem; color: #94a3b8; font-family: monospace;">${safeColor}</span>
             </div>
-            <button type="button" onclick="deleteCategory(${cat.id}, '${escape(cat.name)}')" style="background: none; border: none; color: #ef4444; font-size: 0.8rem; cursor: pointer; padding: 2px 6px;" title="삭제">
+            <button type="button" data-cat-name="${safeName}" onclick="deleteCategory(${Number(cat.id)}, this.dataset.catName)" style="background: none; border: none; color: #ef4444; font-size: 0.8rem; cursor: pointer; padding: 2px 6px;" title="삭제">
                 ✕
             </button>
         </div>
-    `).join('');
+    `;
+    }).join('');
 }
 
 // 모달 열기/닫기
