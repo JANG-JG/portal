@@ -44,7 +44,7 @@ const DEFAULT_SERVICES = [
         service_key: 'calendar',
         display_name: '일정 & 생활 D-Day',
         scope_policy: 'family_default_on',
-        messenger_mode: 'fallback',
+        messenger_mode: 'both',
         icon_emoji: '📅',
         icon_path: '/icons/notif/calendar-192.png',
         is_active: 1,
@@ -103,7 +103,7 @@ const DEFAULT_RULES = [
     { event_type: 'study.egg_hatched', service_key: 'study', display_name: '도장판 10칸 & 포켓몬 알 부화', default_severity: 'high', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 60 },
 
     // 일정 & 생활 D-Day
-    { event_type: 'calendar.event', service_key: 'calendar', display_name: '캘린더 일정 알림', default_severity: 'normal', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 300 },
+    { event_type: 'calendar.event', service_key: 'calendar', display_name: '캘린더 일정 알림', default_severity: 'high', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 300 },
     { event_type: 'calendar.dday', service_key: 'calendar', display_name: '생활 위키 D-Day 알림', default_severity: 'normal', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 3600 },
 
     // 뉴스·날씨
