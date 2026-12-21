@@ -294,6 +294,22 @@ async function runAutoWarmup({ force = false } = {}) {
             return { skipped: true, reason: lastWarmupState.skippedReason, state: lastWarmupState };
         }
 
+        // 외부 서비스(family-album 등)의 비전/온디맨드 모델이 적재 중이면 분석 도중 축출하지 않도록 보류
+        const activeExternalModel = inventory.loaded.find(
+            l => !targets.some(t => isSameModel(t.name, l.name)) && /(?:qwen3-vl|moondream|llava|vision|e4b)/i.test(String(l.name || ''))
+        );
+        if (!force && activeExternalModel) {
+            const reason = `비전/온디맨드 모델(${activeExternalModel.name}) 적재 중으로 자동 상주 보류`;
+            lastWarmupState = {
+                lastRunAt: new Date().toISOString(),
+                lastResult: '유휴 대기',
+                skippedReason: reason,
+                targets,
+                loadedAfter: inventory.loaded
+            };
+            return { skipped: true, reason, state: lastWarmupState };
+        }
+
         // 최근 3분 이내 다른 모델(예: 사진 분석 moondream, 4B 모델) 사용 중이면 자동 교체 보류
         const isRecentlyActive = usageStats.lastUsedAgoSec !== null && usageStats.lastUsedAgoSec < IDLE_GUARD_SEC;
         const hasNonTargetLoaded = inventory.loaded.some(
