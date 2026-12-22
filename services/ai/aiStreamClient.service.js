@@ -352,7 +352,7 @@ async function streamAnswerFromThinking({ messages, thinkingText, model, keepAli
                     {
                         temperature: 0.7,
                         top_p: 0.9,
-                        num_predict: -1
+                        num_predict: 1536
                     },
                     options,
                     !options?.num_ctx && /e2b/i.test(String(targetModel || '')) ? { num_ctx: 8192 } : {}
@@ -495,7 +495,7 @@ async function streamChatToClient({ req, res, model, messages, tools = null, opt
             options: Object.assign({
                 temperature: 0.7,
                 top_p: 0.9,
-                num_predict: -1 // 대화 길이 축소 없이 끝까지 충실하고 풍부하게 생성 (상한 없음)
+                num_predict: isReasoningMode ? 2048 : 1536
             }, options, {
                 num_ctx: resolvedNumCtx // VRAM 최적화 및 답변 잘림 방지 (최소 2048, 기본 8192)
             })

@@ -16,7 +16,7 @@ const {
     splitThinkStream,
     ollamaDispatcher
 } = require('./aiStreamClient.service');
-const { getChatModel, selectChatModel, ensureModelSlot, isOllamaFallbackForced } = require('../aiModelRouter.service');
+const { getChatModel, selectChatModel, ensureModelSlot, restoreResidentModel, isOllamaFallbackForced } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 const { detectPromptInjection, scrubPromptPii } = require('./aiGuardrails.service');
 const { handleActionIntent } = require('../aiActionAgent.service');
@@ -406,6 +406,9 @@ async function orchestrateChatRequest({ req, res, prompt, history = [], user, pr
         throw streamErr;
     } finally {
         clearInterval(heartbeatTimer);
+        if (/e4b/i.test(String(activeModel || ''))) {
+            void restoreResidentModel(activeModel, { delayMs: 90000 }).catch(() => {});
+        }
     }
 }
 
@@ -556,6 +559,9 @@ async function runChatCompletion({
         };
     } finally {
         clearTimeout(timer);
+        if (/e4b/i.test(String(activeModel || ''))) {
+            void restoreResidentModel(activeModel, { delayMs: 90000 }).catch(() => {});
+        }
     }
 }
 

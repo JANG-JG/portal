@@ -12,7 +12,8 @@ const {
     OLLAMA_HOST,
     getChatModel,
     getGemma4bModel,
-    ensureModelSlot
+    ensureModelSlot,
+    restoreResidentModel
 } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 const {
@@ -76,7 +77,8 @@ async function unloadModelFromVram(model) {
 }
 
 async function callOllamaReportModel(model, prompt, { timeoutMs = 120000, keepAlive = '2m', numCtx = 2048, numPredict = 550 } = {}) {
-    await ensureModelSlot(model);
+    const slot = await ensureModelSlot(model);
+    if (slot && (slot.offline || slot.forcedFallback)) throw new Error('OLLAMA_OFFLINE');
     const url = new URL('/api/generate', OLLAMA_HOST).toString();
     const res = await fetch(url, {
         method: 'POST',
@@ -96,38 +98,45 @@ async function callOllamaReportModel(model, prompt, { timeoutMs = 120000, keepAl
 
 async function runWithModelFallback(prompt, { mode = 'fast', isWeekly = false, unloadAfter = false, numPredictOverride = null, fallbackFn } = {}) {
     const isPrecision = mode === 'precision';
-    const numCtx = isWeekly ? 3072 : 2048;
+    const numCtx = isPrecision ? (isWeekly ? 3072 : 2048) : 8192;
     const defaultPredict = isWeekly ? 850 : 520;
     const numPredict = numPredictOverride || defaultPredict;
-    let modelUsed = isPrecision ? getGemma4bModel() : getChatModel();
+    const precisionModel = getGemma4bModel();
+    let modelUsed = isPrecision ? precisionModel : getChatModel();
     let status = 'ready';
 
     try {
-        const text = await callOllamaReportModel(modelUsed, prompt, {
-            timeoutMs: isPrecision ? (isWeekly ? 180000 : 120000) : 75000,
-            keepAlive: isPrecision ? (unloadAfter ? 0 : '2m') : '24h',
-            numCtx,
-            numPredict
-        });
-        return { text, modelUsed, status };
-    } catch (primaryErr) {
-        console.warn(`⚠️ [ReportGen] 1차(${modelUsed}) 실패(${primaryErr.message}) → 폴백 시도`);
-        if (isPrecision) {
-            try {
-                modelUsed = getChatModel();
-                const text = await callOllamaReportModel(modelUsed, prompt, {
-                    timeoutMs: 75000, keepAlive: '24h', numCtx, numPredict
-                });
-                return { text, modelUsed, status: 'fallback_e2b' };
-            } catch (fallbackErr) {
-                console.warn(`⚠️ [ReportGen] E2B 폴백 실패(${fallbackErr.message}) → 규칙 요약`);
+        try {
+            const text = await callOllamaReportModel(modelUsed, prompt, {
+                timeoutMs: isPrecision ? (isWeekly ? 180000 : 120000) : 75000,
+                keepAlive: isPrecision ? (unloadAfter ? 0 : '2m') : '24h',
+                numCtx,
+                numPredict
+            });
+            return { text, modelUsed, status };
+        } catch (primaryErr) {
+            console.warn(`⚠️ [ReportGen] 1차(${modelUsed}) 실패(${primaryErr.message}) → 폴백 시도`);
+            if (isPrecision && primaryErr.message !== 'OLLAMA_OFFLINE') {
+                try {
+                    modelUsed = getChatModel();
+                    const text = await callOllamaReportModel(modelUsed, prompt, {
+                        timeoutMs: 75000, keepAlive: '24h', numCtx: 8192, numPredict
+                    });
+                    return { text, modelUsed, status: 'fallback_e2b' };
+                } catch (fallbackErr) {
+                    console.warn(`⚠️ [ReportGen] E2B 폴백 실패(${fallbackErr.message}) → 규칙 요약`);
+                }
             }
+            return {
+                text: typeof fallbackFn === 'function' ? fallbackFn() : '',
+                modelUsed: 'rule-fallback',
+                status: 'fallback_rule'
+            };
         }
-        return {
-            text: typeof fallbackFn === 'function' ? fallbackFn() : '',
-            modelUsed: 'rule-fallback',
-            status: 'fallback_rule'
-        };
+    } finally {
+        if (isPrecision && unloadAfter) {
+            await restoreResidentModel(precisionModel);
+        }
     }
 }
 
@@ -276,7 +285,7 @@ async function runBatchReportGeneration(reportType = 'daily', { force = false } 
             console.warn(`⚠️ [BatchReport] ${user.username}/${safeType} 생성 오류:`, err.message);
         }
     }
-    if (generated > 0) await unloadModelFromVram(getGemma4bModel());
+    if (generated > 0 || sharedRes.status === 'ready') await restoreResidentModel(getGemma4bModel());
 
     return {
         reportType: safeType, totalUsers: users.length, generated, skipped,

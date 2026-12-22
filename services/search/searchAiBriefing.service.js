@@ -11,7 +11,7 @@ const { resolveSmartWidget } = require('./smartWidget.service');
 const { searchAllInternal } = require('./internalSearch.service');
 const { searchExternal } = require('./externalSearch.service');
 const { enrichBriefingContextWithLiveBody } = require('./webBotLiveReader.service');
-const { OLLAMA_HOST, getBalancedModel, getChatModel, getGemma4bModel, ensureModelSlot, isOllamaFallbackForced } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, getBalancedModel, getChatModel, getGemma4bModel, ensureModelSlot, restoreResidentModel, isOllamaFallbackForced } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 
 const CONTEXT_CACHE_TTL_MS = 3 * 60 * 1000;
@@ -317,8 +317,8 @@ async function streamLocalOllamaSummary(query, contextText, modelName, signal, c
             keep_alive: keepAlive,
             options: { temperature: 0.2, num_ctx: numCtx, num_predict: numPredict }
         };
-        if (isThinkingModel && typeof opts.think === 'boolean') {
-            reqBody.think = opts.think;
+        if (isThinkingModel) {
+            reqBody.think = Boolean(opts.think);
         }
         const res = await fetch(new URL('/api/chat', OLLAMA_HOST), {
             method: 'POST',
@@ -505,7 +505,7 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all', opti
 
         const aiStartMs = Date.now();
         const balancedModel = getBalancedModel() || 'gemma4:e2b-it-qat';
-        const chatModel = getChatModel() || 'gemma3:1b';
+        const chatModel = getChatModel() || 'gemma4:e2b-it-qat';
         const precisionModel = getGemma4bModel() || 'gemma4:e2b-it-qat';
         const rawCandidates = isPrecisionMode
             ? [precisionModel, balancedModel, chatModel]
@@ -539,37 +539,44 @@ async function streamSearchAiSummary(req, res, rawQuery, activeTab = 'all', opti
                         }
                     });
                 };
-                await ensureModelSlot(modelName);
+                const slot = await ensureModelSlot(modelName);
+                if (slot && (slot.offline || slot.forcedFallback)) break;
                 if (controller.signal.aborted) {
                     if (!res.writableEnded) res.end();
                     return;
                 }
-                const localRes = await streamLocalOllamaSummary(q, localContext, modelName, controller.signal, {
-                    onThinking: (tok) => {
-                        ensureMeta();
-                        sendEvent({ thinking: tok });
-                    },
-                    onToken: (tok) => {
-                        ensureMeta();
-                        sendEvent({ token: tok });
-                    }
-                }, usingPrecisionModel ? {
-                    keepAlive: '5m',
-                    firstTokenTimeoutMs: 45000,
-                    idleTimeoutMs: 30000,
-                    maxStreamTimeoutMs: 120000,
-                    numPredict: 1600,
-                    numCtx: 3072,
-                    think: true
-                } : {
-                    keepAlive: '24h',
-                    firstTokenTimeoutMs: 18000,
-                    idleTimeoutMs: 20000,
-                    maxStreamTimeoutMs: 90000,
-                    numPredict: 800,
-                    numCtx: 8192,
-                    think: false
-                });
+                const usingE4b = usingPrecisionModel && /e4b/i.test(modelName);
+                let localRes;
+                try {
+                    localRes = await streamLocalOllamaSummary(q, localContext, modelName, controller.signal, {
+                        onThinking: (tok) => {
+                            ensureMeta();
+                            sendEvent({ thinking: tok });
+                        },
+                        onToken: (tok) => {
+                            ensureMeta();
+                            sendEvent({ token: tok });
+                        }
+                    }, usingE4b ? {
+                        keepAlive: '2m',
+                        firstTokenTimeoutMs: 45000,
+                        idleTimeoutMs: 30000,
+                        maxStreamTimeoutMs: 120000,
+                        numPredict: 1000,
+                        numCtx: 3072,
+                        think: true
+                    } : {
+                        keepAlive: '24h',
+                        firstTokenTimeoutMs: 18000,
+                        idleTimeoutMs: 20000,
+                        maxStreamTimeoutMs: 90000,
+                        numPredict: 550,
+                        numCtx: 8192,
+                        think: Boolean(usingPrecisionModel)
+                    });
+                } finally {
+                    if (usingE4b) void restoreResidentModel(modelName).catch(() => {});
+                }
                 if (localRes.aborted) {
                     if (!res.writableEnded) res.end();
                     return;

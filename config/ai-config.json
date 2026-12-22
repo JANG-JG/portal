@@ -10,7 +10,7 @@
   "reasoningModel": "",
   "chatNumCtx": 8192,
   "balancedNumCtx": 8192,
-  "gemma4bNumCtx": 8192,
+  "gemma4bNumCtx": 3072,
   "reasoningNumCtx": 8192,
   "chatModelLabel": "⚡ 빠른 대화 (Gemma 4 E2B · 빠름)",
   "balancedModelLabel": "⚖️ 균형있는 생각 (Gemma 4 E2B)",

@@ -10,8 +10,7 @@ const https = require('https');
 const { portalDb } = require('../db');
 const { getCachedSearchContext, buildPublicContextText, resolveGeminiKey, maskSensitiveInfo } = require('./searchAiBriefing.service');
 const { searchExternal, isEngineEnabled, incrementUsage } = require('./externalSearch.service');
-const { OLLAMA_HOST, getBalancedModel, getChatModel, getGemma4bModel, isOllamaFallbackForced } = require('../aiModelRouter.service');
-const { ensureModelSlot } = require('../ai/aiModelWarmup.service');
+const { OLLAMA_HOST, getBalancedModel, getChatModel, isOllamaFallbackForced } = require('../aiModelRouter.service');
 const { getAiConfig } = require('../aiConfig.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 const { collectCardImages, collectCardLinks } = require('./smartKnowledgeAssets.service');
@@ -364,21 +363,12 @@ async function generateKnowledgeCard(user, rawQuery, options = {}) {
         return null;
     };
 
-    const tryLocal = async (allowE4bRetry, isFallback) => {
+    const tryLocal = async (_allowE4bRetry, isFallback) => {
         const e2bRes = await callOllamaJson(localPrompt.systemPrompt, localPrompt.userPrompt);
         if (e2bRes.ok) {
             const card = sanitizeCardPayload(e2bRes.parsed, q, category, mediaAssets, `로컬 AI (${e2bRes.model})`, sources);
             if (card) {
                 return persistAndReturn(card, 'search_local', e2bRes.model, ['search_knowledge_card', isFallback ? 'local_fallback' : 'local_primary', ...extraTags]);
-            }
-        }
-        const e4bModel = allowE4bRetry && !e2bRes.aborted ? getGemma4bModel() : '';
-        if (e4bModel && e4bModel !== e2bRes.model) {
-            await ensureModelSlot(e4bModel).catch(() => {});
-            const e4bRes = await callOllamaJson(localPrompt.systemPrompt, localPrompt.userPrompt, { modelOverride: e4bModel, keepAlive: '5m', timeoutMs: 60000 });
-            if (e4bRes.ok) {
-                const card = sanitizeCardPayload(e4bRes.parsed, q, category, mediaAssets, `로컬 정밀 AI (${e4bRes.model})`, sources);
-                if (card) return persistAndReturn(card, 'search_local_e4b', e4bRes.model, ['search_knowledge_card', 'local_e4b_retry', ...extraTags]);
             }
         }
         return null;

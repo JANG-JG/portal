@@ -16,7 +16,7 @@ const { handleActionIntent } = require('./aiActionAgent.service');
 const { buildAiChatPrompt } = require('./aiContextRouter.service');
 const { detectPromptInjection, scrubPromptPii } = require('./ai/aiGuardrails.service');
 
-const { OLLAMA_HOST, getChatModel, getBalancedModel, selectChatModel, ensureModelSlot } = require('./aiModelRouter.service');
+const { OLLAMA_HOST, getChatModel, getBalancedModel, selectChatModel, ensureModelSlot, restoreResidentModel } = require('./aiModelRouter.service');
 const { getTimeSlot } = require('./dailyBriefing.service');
 // 평상시 대화·상태 점검·위키 처리는 getChatModel, 데일리 브리핑은 문맥 정확도를 위해 getBalancedModel(4B) 우선 사용
 
@@ -31,7 +31,12 @@ const STALE_TTL_MS = 6 * 60 * 60 * 1000; // 동일 시간대 SWR 최대 6시간
  * Ollama 서버에 HTTP POST 요청을 보내는 경량 헬퍼 (의존성 제로)
  */
 async function sendOllamaRequest(endpoint, payload, timeoutMs = 45000) {
-    if (payload && payload.model) await ensureModelSlot(payload.model); // 모델 교체 시 상주 모델 언로드 (로딩 무한 대기 방지)
+    if (payload && payload.model) {
+        const slot = await ensureModelSlot(payload.model); // 모델 교체 시 상주 모델 언로드 (로딩 무한 대기 방지)
+        if (slot && (slot.offline || slot.forcedFallback)) {
+            return Promise.reject(new Error('OLLAMA_OFFLINE'));
+        }
+    }
     return new Promise((resolve, reject) => {
         try {
             const urlObj = new URL(endpoint, OLLAMA_HOST);
@@ -528,6 +533,7 @@ async function askAiAssistant({ prompt, history = [], summaryContext = null, use
 
     // 🔀 질문 내용에 따라 대화 모델(평상시) / 추론 모델(분석·계산 등) 자동 선택
     const picked = selectChatModel(safeChatPrompt);
+    const isReasoning = Boolean(picked.mode === 'reasoning' || (picked.mode === 'gemma4b' && /gemma4/i.test(String(picked.model || ''))));
 
     const chatBody = {
         model: picked.model,
@@ -537,13 +543,20 @@ async function askAiAssistant({ prompt, history = [], summaryContext = null, use
         options: Object.assign({
             temperature: 0.5,
             top_p: 0.9,
-            num_predict: -1 // 대화 모드: 답변이 끝날 때까지 생성 (상한 없음)
+            num_predict: isReasoning ? 2048 : 1536
         }, picked.numCtx ? { num_ctx: picked.numCtx } : {})
     };
     if (/gemma4|qwen3/i.test(String(picked.model || ''))) {
-        chatBody.think = Boolean(picked.mode === 'reasoning' || (picked.mode === 'gemma4b' && /gemma4/i.test(picked.model)));
+        chatBody.think = isReasoning;
     }
-    const result = await sendOllamaRequest('/api/chat', chatBody, picked.timeoutMs);
+    let result;
+    try {
+        result = await sendOllamaRequest('/api/chat', chatBody, picked.timeoutMs);
+    } finally {
+        if (/e4b/i.test(String(picked.model || ''))) {
+            void restoreResidentModel(picked.model, { delayMs: 90000 }).catch(() => {});
+        }
+    }
 
     const replyText = (result.message && result.message.content) || result.response;
     const rawAnswer = replyText ? replyText.trim() : '답변을 생성하지 못했습니다.';

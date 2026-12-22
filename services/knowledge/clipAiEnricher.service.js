@@ -10,7 +10,8 @@ const {
     OLLAMA_HOST,
     getChatModel,
     getGemma4bModel,
-    ensureModelSlot
+    ensureModelSlot,
+    restoreResidentModel
 } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 const {
@@ -96,7 +97,8 @@ function buildFallbackMeta({ title = '', snippet = '', bodyText = '' }) {
 }
 
 async function callOllamaJson(model, prompt, { numCtx = 8192, timeoutMs = 35000, keepAlive = '24h' } = {}) {
-    await ensureModelSlot(model);
+    const slot = await ensureModelSlot(model);
+    if (slot && (slot.offline || slot.forcedFallback)) throw new Error('OLLAMA_OFFLINE');
     const url = new URL('/api/generate', OLLAMA_HOST).toString();
     const res = await fetch(url, {
         method: 'POST',
@@ -210,28 +212,49 @@ async function runNightlyClipEnrichment(maxItems = 10) {
     }
 
     const model = getGemma4bModel();
+    const fallbackModel = getChatModel();
     let succeeded = 0;
+    let attemptedE4b = false;
     const batchStart = Date.now();
 
-    for (const clip of pending) {
-        const prompt = [
-            '당신은 한국어 검색 색인 전문가입니다.',
-            '사용자가 나중에 일상적인 표현으로 검색해도 이 스크랩을 찾을 수 있도록, 핵심 3줄 요약과 검색용 유의어·연관 키워드 태그(최대 7개), 카테고리를 JSON으로만 출력하세요.',
-            `허용 카테고리: ${CATEGORY_LIST.join(', ')}`,
-            '{"summary": "핵심 내용 2~3문장 요약", "tags": ["핵심키워드", "유의어1", "연관어2"], "category": "허용 카테고리 중 1개"}',
-            '',
-            `제목: ${clip.title || ''}`,
-            clip.ai_summary ? `기존 요약: ${clip.ai_summary}` : '',
-            clip.ai_tags.length ? `기존 태그: ${clip.ai_tags.join(', ')}` : '',
-            `본문: ${(clip.body_text || clip.snippet || '').slice(0, 2400)}`
-        ].filter(Boolean).join('\n');
+    try {
+        for (const clip of pending) {
+            const prompt = [
+                '당신은 한국어 검색 색인 전문가입니다.',
+                '사용자가 나중에 일상적인 표현으로 검색해도 이 스크랩을 찾을 수 있도록, 핵심 3줄 요약과 검색용 유의어·연관 키워드 태그(최대 7개), 카테고리를 JSON으로만 출력하세요.',
+                `허용 카테고리: ${CATEGORY_LIST.join(', ')}`,
+                '{"summary": "핵심 내용 2~3문장 요약", "tags": ["핵심키워드", "유의어1", "연관어2"], "category": "허용 카테고리 중 1개"}',
+                '',
+                `제목: ${clip.title || ''}`,
+                clip.ai_summary ? `기존 요약: ${clip.ai_summary}` : '',
+                clip.ai_tags.length ? `기존 태그: ${clip.ai_tags.join(', ')}` : '',
+                `본문: ${(clip.body_text || clip.snippet || '').slice(0, 2400)}`
+            ].filter(Boolean).join('\n');
 
-        try {
-            const parsed = await callOllamaJson(model, prompt, {
-                numCtx: 6144,
-                timeoutMs: 45000,
-                keepAlive: '5m'
-            });
+            let parsed = null;
+            try {
+                attemptedE4b = true;
+                parsed = await callOllamaJson(model, prompt, {
+                    numCtx: 3072,
+                    timeoutMs: 120000,
+                    keepAlive: '2m'
+                });
+            } catch (err) {
+                if (err.message === 'OLLAMA_OFFLINE') {
+                    console.warn(`⚠️ [NightlyClipEnrich] Ollama 오프라인 — 배치 중단 (clip#${clip.id})`);
+                    break;
+                }
+                console.warn(`⚠️ [NightlyClipEnrich] clip#${clip.id} E4B 실패(${err.message}) → E2B 폴백 시도`);
+                try {
+                    parsed = await callOllamaJson(fallbackModel, prompt, {
+                        numCtx: 8192,
+                        timeoutMs: 45000,
+                        keepAlive: '24h'
+                    });
+                } catch (fbErr) {
+                    console.warn(`⚠️ [NightlyClipEnrich] clip#${clip.id} 보강 건너뜀:`, fbErr.message);
+                }
+            }
             if (parsed && (parsed.summary || Array.isArray(parsed.tags))) {
                 await updateClipAiMeta(clip.user_id, clip.id, {
                     aiSummary: parsed.summary ? String(parsed.summary).trim().slice(0, 500) : clip.ai_summary,
@@ -241,8 +264,10 @@ async function runNightlyClipEnrichment(maxItems = 10) {
                 });
                 succeeded += 1;
             }
-        } catch (err) {
-            console.warn(`⚠️ [NightlyClipEnrich] clip#${clip.id} 보강 건너뜀:`, err.message);
+        }
+    } finally {
+        if (attemptedE4b) {
+            await restoreResidentModel(model);
         }
     }
 

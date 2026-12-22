@@ -25,7 +25,7 @@ const DEFAULT_AI_CONFIG = {
     // 컨텍스트 창 (토큰 수)
     chatNumCtx: 8192,
     balancedNumCtx: 8192,
-    gemma4bNumCtx: 8192,
+    gemma4bNumCtx: 3072,
     reasoningNumCtx: 8192,
     // 화면 표시용 친화적 모델 라벨 (비어있으면 기본 한글 라벨 사용)
     chatModelLabel: '⚡ 빠른 대화 (Gemma 4 E2B · 빠름)',
@@ -135,10 +135,20 @@ function initAiConfigDb() {
                 if (merged.welcomeMessage) merged.welcomeMessage = String(merged.welcomeMessage).replace(/\s*\(LG EXAONE 4\.0\)/g, '');
                 if (merged.heroDescription) merged.heroDescription = String(merged.heroDescription).replace(/LG EXAONE 4\.0 기반 로컬 AI/g, 'JG 포털 로컬 AI');
 
-                // 🛡️ 4B 모델(balancedNumCtx) 등 컨텍스트가 2048 미만(1024 등)으로 저장된 경우 답변 끊김 방지를 위해 4096으로 자동 보정
-                if (merged.balancedNumCtx && parseInt(merged.balancedNumCtx, 10) < 2048) {
-                    console.log(`[aiConfig.service] 🔧 balancedNumCtx(${merged.balancedNumCtx})가 너무 작아 답변 끊김 방지를 위해 4096으로 자동 보정합니다.`);
-                    merged.balancedNumCtx = 4096;
+                // 🛡️ E2B 슬롯은 8192 보장, E4B 슬롯은 4GB VRAM 보호를 위해 4096 초과 시 3072로 자동 보정
+                ['chatNumCtx', 'balancedNumCtx', 'reasoningNumCtx'].forEach((k) => {
+                    if (merged[k] && parseInt(merged[k], 10) < 2048) {
+                        console.log(`[aiConfig.service] 🔧 ${k}(${merged[k]})가 너무 작아 답변 끊김 방지를 위해 8192로 자동 보정합니다.`);
+                        merged[k] = 8192;
+                    }
+                });
+                const g4bModel = String(merged.gemma4bModel || 'gemma4:e4b-it-qat');
+                if (parseInt(merged.gemma4bNumCtx, 10) > 4096 && /e4b/i.test(g4bModel)) {
+                    console.log(`[aiConfig.service] 🔧 gemma4bNumCtx(${merged.gemma4bNumCtx})가 4GB VRAM 보호 한도를 초과해 3072로 자동 보정합니다.`);
+                    merged.gemma4bNumCtx = 3072;
+                } else if (merged.gemma4bNumCtx && parseInt(merged.gemma4bNumCtx, 10) < 2048) {
+                    console.log(`[aiConfig.service] 🔧 gemma4bNumCtx(${merged.gemma4bNumCtx})가 너무 작아 3072로 자동 보정합니다.`);
+                    merged.gemma4bNumCtx = 3072;
                 }
 
                 cachedConfig = sanitizeConfig(merged);
@@ -197,11 +207,11 @@ function sanitizeConfig(input = {}) {
 
     ['chatNumCtx', 'balancedNumCtx', 'gemma4bNumCtx', 'reasoningNumCtx'].forEach((k) => {
         const n = parseInt(input[k], 10);
-        // 🛡️ 컨텍스트 창 최소 2048 보장 (1024 등 과소 설정 시 답변 조기 중단 방지)
+        // 🛡️ 컨텍스트 창: E2B 최소 2048(미만 시 8192), E4B는 4GB VRAM 보호를 위해 최대 4096(미만 시 3072)
         if (!isNaN(n) && n >= 2048 && n <= 131072) {
-            output[k] = n;
+            output[k] = (k === 'gemma4bNumCtx' && n > 4096) ? 4096 : n;
         } else if (n > 0 && n < 2048) {
-            output[k] = k === 'gemma4bNumCtx' ? 2048 : 4096;
+            output[k] = k === 'gemma4bNumCtx' ? 3072 : 8192;
         } else {
             output[k] = 0;
         }

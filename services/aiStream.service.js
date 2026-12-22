@@ -104,7 +104,7 @@ function requestAnswerFromThinking(messages, thinkingText, picked) {
         const bodyStr = JSON.stringify({
             model: picked.model, messages: followUp, stream: false, think: false,
             keep_alive: picked.keepAlive,
-            options: Object.assign({ temperature: 0.5, top_p: 0.9, num_predict: -1 }, picked.numCtx ? { num_ctx: picked.numCtx } : {})
+            options: Object.assign({ temperature: 0.5, top_p: 0.9, num_predict: 1536 }, picked.numCtx ? { num_ctx: picked.numCtx } : {})
         });
         const r = http.request(new URL('/api/chat', OLLAMA_HOST), {
             method: 'POST',
@@ -333,7 +333,7 @@ async function handleSseChatStream({ req, res, prompt, history = [], summaryCont
         return;
     }
     const isThinkingCapable = /gemma4|qwen3/i.test(String(picked.model || ''));
-    const isReasoning = picked.mode === 'reasoning' || (picked.mode === 'gemma4b' && Boolean(picked.think));
+    const isReasoning = Boolean(picked.mode === 'reasoning' || (picked.mode === 'gemma4b' && /gemma4/i.test(String(picked.model || ''))));
     try {
         const urlObj = new URL('/api/chat', OLLAMA_HOST);
         const reqPayload = {
@@ -344,7 +344,7 @@ async function handleSseChatStream({ req, res, prompt, history = [], summaryCont
             options: Object.assign({
                 temperature: 0.5,
                 top_p: 0.9,
-                num_predict: -1 // 대화 모드: 답변이 끝날 때까지 생성 (상한 없음)
+                num_predict: isReasoning ? 2048 : 1536
             }, picked.numCtx ? { num_ctx: picked.numCtx } : {}) // 추론 모델 컨텍스트 창 확장 (env 설정 시)
         };
         if (isThinkingCapable) {

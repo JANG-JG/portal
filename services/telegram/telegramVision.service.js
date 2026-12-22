@@ -22,7 +22,7 @@ const { addFamilyTodo } = require('./telegramWiki.service');
 const { executeAction } = require('../aiActionAgent.service');
 const { getNotifyTimingDisplay } = require('../calendarTimingParser.util');
 const { getAiConfig } = require('../aiConfig.service');
-const { OLLAMA_HOST, ensureModelSlot } = require('../aiModelRouter.service');
+const { OLLAMA_HOST, ensureModelSlot, restoreResidentModel } = require('../aiModelRouter.service');
 const { recordAiAuditLog } = require('../aiAuditLog.service');
 const { getTelegramInboxConfig } = require('./telegramInboxConfig.service');
 const {
@@ -34,8 +34,8 @@ const {
 } = require('./telegramVisionInbox.service');
 
 const VISION_MODEL = (process.env.OLLAMA_VISION_MODEL || '').trim() || 'qwen3-vl:2b-instruct';
-const VISION_NUM_CTX = 4096;
-const VISION_KEEP_ALIVE = '5m';
+const VISION_NUM_CTX = 3072;
+const VISION_KEEP_ALIVE = '30s';
 const VISION_TIMEOUT_MS = 85000;
 const DRAFT_TTL_MS = 15 * 60 * 1000;
 const MAX_DRAFTS = 60;
@@ -99,7 +99,7 @@ function sanitizeTimeStr(val) {
 }
 
 function parseVisionJson(rawText) {
-    let text = String(rawText || '').trim();
+    let text = String(rawText || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^[\s\S]*?<\/think>/i, '').trim();
     if (text.startsWith('```')) {
         text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
     }
@@ -152,36 +152,33 @@ async function analyzePhotoWithGemma3(imageBuffer, caption = '') {
         '}'
     ].join('\n');
 
-    await ensureModelSlot(VISION_MODEL);
-
-    const res = await fetch(new URL('/api/generate', OLLAMA_HOST), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            model: VISION_MODEL,
-            prompt,
-            images: [imageBuffer.toString('base64')],
-            format: 'json',
-            stream: false,
-            keep_alive: VISION_KEEP_ALIVE,
-            options: {
-                num_ctx: VISION_NUM_CTX,
-                temperature: 0.1
-            }
-        }),
-        signal: AbortSignal.timeout(VISION_TIMEOUT_MS)
-    });
-
-    if (!res.ok) {
-        throw new Error(`OLLAMA_VISION_HTTP_${res.status}`);
+    const slot = await ensureModelSlot(VISION_MODEL);
+    if (slot && (slot.offline || slot.forcedFallback)) throw new Error('OLLAMA_OFFLINE');
+    const reqBody = {
+        model: VISION_MODEL,
+        prompt,
+        images: [imageBuffer.toString('base64')],
+        format: 'json',
+        stream: false,
+        keep_alive: VISION_KEEP_ALIVE,
+        options: { num_ctx: VISION_NUM_CTX, num_predict: 700, temperature: 0.1 }
+    };
+    if (/gemma4|qwen3/i.test(VISION_MODEL)) reqBody.think = false;
+    try {
+        const res = await fetch(new URL('/api/generate', OLLAMA_HOST), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(reqBody),
+            signal: AbortSignal.timeout(VISION_TIMEOUT_MS)
+        });
+        if (!res.ok) throw new Error(`OLLAMA_VISION_HTTP_${res.status}`);
+        const data = await res.json();
+        const rawResponse = String(data?.response || '').trim();
+        if (!rawResponse) throw new Error('OLLAMA_VISION_EMPTY');
+        return parseVisionJson(rawResponse);
+    } finally {
+        void restoreResidentModel(VISION_MODEL).catch(() => {});
     }
-
-    const data = await res.json();
-    const rawResponse = String(data?.response || '').trim();
-    if (!rawResponse) {
-        throw new Error('OLLAMA_VISION_EMPTY');
-    }
-    return parseVisionJson(rawResponse);
 }
 
 function buildResultCardHtml(result) {

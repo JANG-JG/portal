@@ -19,17 +19,17 @@ const BALANCED_MODEL = (process.env.OLLAMA_BALANCED_MODEL || '').trim() || 'gemm
 const GEMMA4B_MODEL = (process.env.OLLAMA_GEMMA4B_MODEL || '').trim() || 'gemma4:e4b-it-qat';
 const REASONING_MODEL = (process.env.OLLAMA_REASONING_MODEL || '').trim() || LEGACY_MODEL || 'gemma4:e2b-it-qat';
 
-// 상주 시간: 주력 2개(대화/균형)는 24시간 동시 상주, 4B 모델은 5분 후 자동 반납
+// 상주 시간: 주력 E2B는 24시간 상주, 4B 모델은 2분 후 자동 반납
 const CHAT_KEEP_ALIVE = '24h';
 const BALANCED_KEEP_ALIVE = '24h';
-const GEMMA4B_KEEP_ALIVE = '5m';
+const GEMMA4B_KEEP_ALIVE = '2m';
 const REASONING_KEEP_ALIVE = '24h';
 
-// 컨텍스트 창 기본값: 4096 (gemma3:1b · Gemma 4 E2B는 8192에서도 100% GPU 적재)
-const DEFAULT_NUM_CTX = 4096;
+// 컨텍스트 창 기본값: E2B 8192(100% GPU), E4B 3072(4GB VRAM 보호)
+const DEFAULT_NUM_CTX = 8192;
 const CHAT_NUM_CTX = parseInt(process.env.OLLAMA_CHAT_NUM_CTX || '', 10) || 8192;
 const BALANCED_NUM_CTX = parseInt(process.env.OLLAMA_BALANCED_NUM_CTX || '', 10) || 8192;
-const GEMMA4B_NUM_CTX = parseInt(process.env.OLLAMA_GEMMA4B_NUM_CTX || '', 10) || 8192;
+const GEMMA4B_NUM_CTX = parseInt(process.env.OLLAMA_GEMMA4B_NUM_CTX || '', 10) || 3072;
 const REASONING_NUM_CTX = parseInt(process.env.OLLAMA_REASONING_NUM_CTX || '', 10) || 8192;
 
 // 심층 추론(4B 단독 전환)이 꼭 필요한 복합 분석·비교·설계 요청 패턴
@@ -76,6 +76,87 @@ function isDualMode() {
 // 🛡️ [AUD-11] Ollama 오프라인 회로 차단기 (HP 17 절전/종료 시 워커 블로킹 방지)
 const OLLAMA_OFFLINE_COOLDOWN_MS = 20 * 1000;
 let ollamaOfflineUntil = 0;
+let restoreResidentTimer = null;
+
+function isEmbedModelName(name) {
+    return /embed|bge-m3|paraphrase-multilingual/i.test(String(name || ''));
+}
+
+function isModelNameMatch(name, target) {
+    if (!name || !target) return false;
+    if (name === target) return true;
+    const normName = name.replace(/:latest$/, '');
+    const normTarget = target.replace(/:latest$/, '');
+    return normName === normTarget || normName.startsWith(normTarget + ':') || normTarget.startsWith(normName + ':');
+}
+
+async function waitUntilModelsUnloaded(models, maxWaitMs = 6000) {
+    const targets = (models || []).filter((m) => m && !isEmbedModelName(m));
+    if (targets.length === 0 || typeof fetch !== 'function') return;
+    const deadline = Date.now() + maxWaitMs;
+    while (Date.now() < deadline) {
+        try {
+            const psRes = await fetch(new URL('/api/ps', OLLAMA_HOST), { signal: AbortSignal.timeout(2500) });
+            if (!psRes.ok) break;
+            const loaded = ((await psRes.json()).models || []).map((m) => m.name || m.model).filter(Boolean);
+            const stillLoaded = targets.some((t) => loaded.some((l) => isModelNameMatch(l, t)));
+            if (!stillLoaded) return;
+        } catch (_) {
+            break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+}
+
+async function restoreResidentModel(usedModel = '', { delayMs = 0 } = {}) {
+    const cleanUsed = String(usedModel || '').trim();
+    const resident = getChatModel() || 'gemma4:e2b-it-qat';
+    if (!cleanUsed || isModelNameMatch(cleanUsed, resident) || /e2b/i.test(cleanUsed)) return;
+    if (isOllamaFallbackForced() || isOllamaCircuitOpen() || typeof fetch !== 'function') return;
+
+    const runRestore = async () => {
+        restoreResidentTimer = null;
+        if (isOllamaFallbackForced() || isOllamaCircuitOpen()) return;
+        try {
+            const psRes = await fetch(new URL('/api/ps', OLLAMA_HOST), { signal: AbortSignal.timeout(3500) });
+            if (!psRes.ok) return;
+            markOllamaOnline();
+            const loaded = ((await psRes.json()).models || []).map((m) => m.name || m.model).filter(Boolean);
+            const hasUsed = loaded.some((name) => isModelNameMatch(name, cleanUsed));
+            if (hasUsed) {
+                await fetch(new URL('/api/generate', OLLAMA_HOST), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ model: cleanUsed, prompt: '', keep_alive: 0 }),
+                    signal: AbortSignal.timeout(8000)
+                }).catch(() => {});
+                await waitUntilModelsUnloaded([cleanUsed], 6000);
+            }
+            const psAfter = await fetch(new URL('/api/ps', OLLAMA_HOST), { signal: AbortSignal.timeout(3500) });
+            const loadedAfter = psAfter.ok
+                ? ((await psAfter.json()).models || []).map((m) => m.name || m.model).filter(Boolean)
+                : [];
+            if (!loadedAfter.some((name) => isModelNameMatch(name, resident))) {
+                await fetch(new URL('/api/generate', OLLAMA_HOST), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ model: resident, prompt: '', keep_alive: '24h', options: { num_ctx: 8192 } }),
+                    signal: AbortSignal.timeout(30000)
+                });
+            }
+        } catch (e) {
+            console.warn('[AI 라우터] 상주 E2B 복귀 실패(무시):', e.message);
+        }
+    };
+
+    if (delayMs > 0) {
+        if (restoreResidentTimer) clearTimeout(restoreResidentTimer);
+        restoreResidentTimer = setTimeout(() => { void runRestore(); }, delayMs);
+        if (typeof restoreResidentTimer.unref === 'function') restoreResidentTimer.unref();
+        return;
+    }
+    await runRestore();
+}
 
 function isOllamaFallbackForced() {
     return Boolean(adminCfg().ollamaForceFallback);
@@ -98,6 +179,10 @@ function markOllamaOnline() {
 
 async function ensureModelSlot(targetModel) {
     if (!targetModel || typeof fetch !== 'function') return { isAlreadyLoaded: true };
+    if (restoreResidentTimer) {
+        clearTimeout(restoreResidentTimer);
+        restoreResidentTimer = null;
+    }
     if (isOllamaFallbackForced()) {
         return { isAlreadyLoaded: false, offline: true, forcedFallback: true };
     }
@@ -108,18 +193,10 @@ async function ensureModelSlot(targetModel) {
         const psRes = await fetch(new URL('/api/ps', OLLAMA_HOST), { signal: AbortSignal.timeout(3500) });
         markOllamaOnline();
         const loaded = ((await psRes.json()).models || []).map(m => m.name || m.model).filter(Boolean);
-        const isMatch = (name, target) => {
-            if (!name || !target) return false;
-            if (name === target) return true;
-            const normName = name.replace(/:latest$/, '');
-            const normTarget = target.replace(/:latest$/, '');
-            return normName === normTarget || normName.startsWith(normTarget + ':') || normTarget.startsWith(normName + ':');
-        };
-        const isAlreadyLoaded = loaded.some(name => isMatch(name, targetModel));
+        const isAlreadyLoaded = loaded.some(name => isModelNameMatch(name, targetModel));
         if (!isAlreadyLoaded && loaded.length > 0) {
-            const isEmbedModel = (name) => /embed|bge-m3|paraphrase-multilingual/i.test(String(name || ''));
-            const needsExclusiveSlot = (name) => !isEmbedModel(name) && /gemma4|qwen3|4b|7b|8b/i.test(String(name || ''));
-            const others = loaded.filter(name => !isMatch(name, targetModel) && !isEmbedModel(name));
+            const needsExclusiveSlot = (name) => !isEmbedModelName(name) && /gemma4|qwen3|4b|7b|8b/i.test(String(name || ''));
+            const others = loaded.filter(name => !isModelNameMatch(name, targetModel) && !isEmbedModelName(name));
             if (others.length > 0 && (needsExclusiveSlot(targetModel) || others.some(needsExclusiveSlot))) {
                 for (const other of others) {
                     try {
@@ -131,6 +208,7 @@ async function ensureModelSlot(targetModel) {
                         });
                     } catch (_) {}
                 }
+                await waitUntilModelsUnloaded(others, 6000);
             }
         }
         return { isAlreadyLoaded };
@@ -192,6 +270,7 @@ module.exports = {
     getGemma4bModel,
     getReasoningModel,
     ensureModelSlot,
+    restoreResidentModel,
     isOllamaFallbackForced,
     isOllamaCircuitOpen,
     markOllamaOffline,
