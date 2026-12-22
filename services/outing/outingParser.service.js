@@ -7,7 +7,14 @@ const dns = require('dns').promises;
 const net = require('net');
 const axios = require('axios');
 const { safeHttpAgent, safeHttpsAgent } = require('../search/webBotFetcher.service');
-const { OLLAMA_HOST, getBalancedModel, getChatModel } = require('../aiModelRouter.service');
+const {
+    OLLAMA_HOST,
+    getBalancedModel,
+    getChatModel,
+    ensureModelSlot,
+    isOllamaCircuitOpen,
+    isOllamaFallbackForced
+} = require('../aiModelRouter.service');
 const { writeOutingLog } = require('./outingDb.service');
 
 const VALID_CATEGORIES = ['맛집', '카페', '나들이', '키즈', '숙소', '여행'];
@@ -288,6 +295,15 @@ async function enrichWithLocalLlm(rawText, webMeta, kakaoInfo) {
         kakaoInfo ? `[카카오 매칭] ${kakaoInfo.name} / ${kakaoInfo.address} / ${kakaoInfo.categoryRaw}` : ''
     ].filter(Boolean).join('\n');
 
+    if (isOllamaFallbackForced() || isOllamaCircuitOpen()) {
+        throw new Error('로컬 AI 오프라인 또는 강제 폴백 모드');
+    }
+    const slot = await ensureModelSlot(model);
+    if (slot && (slot.offline || slot.forcedFallback)) {
+        throw new Error('로컬 AI 슬롯 준비 불가');
+    }
+    const isE2b = /e2b/i.test(String(model || ''));
+
     const res = await fetch(new URL('/api/chat', OLLAMA_HOST), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -295,7 +311,9 @@ async function enrichWithLocalLlm(rawText, webMeta, kakaoInfo) {
             model,
             think: false,
             stream: false,
-            options: { temperature: 0.2, num_predict: 260 },
+            format: 'json',
+            keep_alive: isE2b ? '24h' : '10m',
+            options: { num_ctx: isE2b ? 8192 : 4096, temperature: 0.2, num_predict: 320 },
             messages: [
                 { role: 'system', content: '한국어 JSON 객체만 출력하세요.' },
                 { role: 'user', content: prompt }
@@ -306,7 +324,7 @@ async function enrichWithLocalLlm(rawText, webMeta, kakaoInfo) {
 
     if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
     const data = await res.json();
-    const content = (data && data.message && data.message.content) || '';
+    const content = String((data && data.message && data.message.content) || '').replace(/<think>[\s\S]*?<\/think>/gi, '');
     const jsonMatch = content.match(/\{[\s\S]*\}/);
     if (!jsonMatch) throw new Error('JSON 응답 파싱 불가');
     const parsed = JSON.parse(jsonMatch[0]);

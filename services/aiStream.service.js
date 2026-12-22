@@ -22,7 +22,7 @@ const { OLLAMA_HOST, getChatModel, selectChatModel, ensureModelSlot } = require(
  * - 템플릿 선주입으로 </think>만 있는 경우에도 분리
  * - <think> 태그가 없는 일반 응답은 답변 본문(answer)으로 즉시 전달 (생각 과정으로 오인 방지)
  */
-function splitThinkStream(raw, final = false) {
+function splitThinkStream(raw, final = false, expectBareThinking = false) {
     const text = raw || '';
     if (!text) return { thinking: '', answer: '', closed: false };
 
@@ -78,15 +78,18 @@ function splitThinkStream(raw, final = false) {
         return { thinking: '', answer: (stripThinkTags(text) || '').trim(), closed: false };
     }
 
-    // EXAONE 4.0 템플릿은 프롬프트 끝에 <think>를 선주입 → </think> 전까지는 생각 과정으로 스트리밍
-    // (종료 시까지 </think>가 없으면 위 final 분기에서 전체를 답변으로 처리, 생각 패널은 자동 제거)
+    // 부분 <think> / </think> 태그 꼬리 보호
     let holdTail = 0;
     for (const tag of ['</think>', '<think>']) {
         for (let k = tag.length - 1; k > 0; k--) {
             if (text.toLowerCase().endsWith(tag.slice(0, k))) { holdTail = Math.max(holdTail, k); break; }
         }
     }
-    return { thinking: text.slice(0, text.length - holdTail).replace(/^\s+/, ''), answer: '', closed: false };
+    const safePrefix = text.slice(0, text.length - holdTail);
+    if (expectBareThinking) {
+        return { thinking: safePrefix.replace(/^\s+/, ''), answer: '', closed: false };
+    }
+    return { thinking: '', answer: safePrefix, closed: false };
 }
 
 /**
@@ -322,10 +325,18 @@ async function handleSseChatStream({ req, res, prompt, history = [], summaryCont
         res.end();
     };
     // 모델 교체 시 상주 중인 다른 모델 언로드 (VRAM 부족으로 로딩이 무한 대기하는 문제 방지)
-    await ensureModelSlot(picked.model);
+    const slot = await ensureModelSlot(picked.model);
+    if (slot && (slot.offline || slot.forcedFallback)) {
+        sendSseEvent(res, 'error', { message: '로컬 AI 서버가 오프라인 또는 폴백 모드입니다.' });
+        res.end();
+        isFinished = true;
+        return;
+    }
+    const isThinkingCapable = /gemma4|qwen3/i.test(String(picked.model || ''));
+    const isReasoning = picked.mode === 'reasoning' || (picked.mode === 'gemma4b' && Boolean(picked.think));
     try {
         const urlObj = new URL('/api/chat', OLLAMA_HOST);
-        const bodyStr = JSON.stringify({
+        const reqPayload = {
             model: picked.model,
             messages,
             stream: true,
@@ -335,7 +346,11 @@ async function handleSseChatStream({ req, res, prompt, history = [], summaryCont
                 top_p: 0.9,
                 num_predict: -1 // 대화 모드: 답변이 끝날 때까지 생성 (상한 없음)
             }, picked.numCtx ? { num_ctx: picked.numCtx } : {}) // 추론 모델 컨텍스트 창 확장 (env 설정 시)
-        });
+        };
+        if (isThinkingCapable) {
+            reqPayload.think = Boolean(isReasoning);
+        }
+        const bodyStr = JSON.stringify(reqPayload);
 
         ollamaReq = http.request(urlObj, {
             method: 'POST',

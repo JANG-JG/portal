@@ -350,6 +350,7 @@ async function callLocalOllamaOneLine(keyword, articles) {
         `인사말, 불릿, 마크다운 기호 없이 핵심 문장만 출력하세요.`
     );
 
+    const isE2b = /e2b/i.test(String(model || ''));
     const startedAt = Date.now();
     try {
         const res = await axios.post(
@@ -358,12 +359,12 @@ async function callLocalOllamaOneLine(keyword, articles) {
                 model,
                 stream: false,
                 think: false,
-                keep_alive: '10m',
+                keep_alive: isE2b ? '24h' : '10m',
                 messages: [
                     { role: 'system', content: '당신은 한국어 뉴스 핵심 요약기입니다. 사실에 근거해 1~2문장으로 간결하게 답합니다.' },
                     { role: 'user', content: prompt }
                 ],
-                options: { temperature: 0.2, num_predict: 140 }
+                options: { temperature: 0.2, num_predict: 140, num_ctx: isE2b ? 8192 : 4096 }
             },
             { timeout: AI_SUMMARY_TIMEOUT_MS }
         );
@@ -373,22 +374,15 @@ async function callLocalOllamaOneLine(keyword, articles) {
         if (cleaned.length < 12) throw new Error('empty_ai_summary');
 
         try {
-            recordAiAuditLog({ feature: 'trending_briefing', model, latencyMs: Date.now() - startedAt, status: 'ok' });
+            recordAiAuditLog({ user: { username: 'system', role: 'admin' }, requestType: 'trending_briefing', routedMode: 'search_local', model, toolsUsed: ['trending_briefing'], prompt: keyword, durationMs: Date.now() - startedAt, status: 'SUCCESS' });
         } catch (_) {}
 
         return { summary: cleaned.slice(0, 180), model };
     } catch (err) {
-        if (err?.response?.status === 404) {
-            resetInstalledModelsCache();
-        }
+        if (err?.response?.status === 404) resetInstalledModelsCache();
         try {
-            recordAiAuditLog({
-                feature: 'trending_briefing',
-                model,
-                latencyMs: Date.now() - startedAt,
-                status: 'error',
-                error: String(err?.code || err?.response?.status || err?.message || 'ollama_error').slice(0, 80)
-            });
+            const errTag = String(err?.code || err?.response?.status || err?.message || 'ollama_error').slice(0, 60);
+            recordAiAuditLog({ user: { username: 'system', role: 'admin' }, requestType: 'trending_briefing', routedMode: 'search_local', model, toolsUsed: ['trending_briefing'], prompt: `${keyword} (${errTag})`, durationMs: Date.now() - startedAt, status: 'ERROR' });
         } catch (_) {}
         throw err;
     }

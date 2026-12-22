@@ -321,7 +321,7 @@ function scheduleReplenish(childId, subject, theme = DEFAULT_PREGEN_THEME) {
 async function getRecentPreferredTheme(childId) {
     try {
         const row = await dbGet(
-            `SELECT theme FROM study_worksheets
+            `SELECT theme FROM study_sheets
              WHERE child_id = ? AND theme IS NOT NULL AND TRIM(theme) != '' AND TRIM(theme) != ?
              ORDER BY id DESC LIMIT 1`,
             [childId, DEFAULT_PREGEN_THEME]

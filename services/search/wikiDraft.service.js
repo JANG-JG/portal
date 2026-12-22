@@ -150,7 +150,7 @@ async function callLocalOllamaForWikiDraft({ title, url, content }) {
                 { role: 'user', content: userPrompt }
             ]
         };
-        if (/gemma4|qwen3\.5/i.test(String(model || ''))) {
+        if (/gemma4|qwen3/i.test(String(model || ''))) {
             reqBody.think = false;
         }
         const res = await fetch(`${host}/api/chat`, {

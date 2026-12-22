@@ -348,13 +348,17 @@ async function streamAnswerFromThinking({ messages, thinkingText, model, keepAli
                 ],
                 stream: true,
                 keep_alive: keepAlive || '24h',
-                options: Object.assign({
-                    temperature: 0.7,
-                    top_p: 0.9,
-                    num_predict: -1
-                }, options)
+                options: Object.assign(
+                    {
+                        temperature: 0.7,
+                        top_p: 0.9,
+                        num_predict: -1
+                    },
+                    options,
+                    !options?.num_ctx && /e2b/i.test(String(targetModel || '')) ? { num_ctx: 8192 } : {}
+                )
             };
-            if (/gemma4|qwen3\.5/i.test(String(targetModel || ''))) {
+            if (/gemma4|qwen3/i.test(String(targetModel || ''))) {
                 recoveryBody.think = false;
             }
             const res = await fetch(`${DEFAULT_OLLAMA_HOST}/api/chat`, {

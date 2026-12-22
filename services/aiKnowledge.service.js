@@ -21,7 +21,12 @@ function stripThinkTags(text) {
  * Ollama 서버에 HTTP POST 요청을 보내는 경량 헬퍼
  */
 async function sendOllamaRequest(endpoint, payload, timeoutMs = 60000) {
-    if (payload && payload.model) await ensureModelSlot(payload.model); // 모델 교체 시 상주 모델 언로드 (로딩 무한 대기 방지)
+    if (payload && payload.model) {
+        const slot = await ensureModelSlot(payload.model); // 모델 교체 시 상주 모델 언로드 (로딩 무한 대기 방지)
+        if (slot && (slot.offline || slot.forcedFallback)) {
+            throw new Error('로컬 AI 서버가 오프라인 또는 폴백 모드입니다.');
+        }
+    }
     return new Promise((resolve, reject) => {
         try {
             const urlObj = new URL(endpoint, OLLAMA_HOST);
@@ -42,6 +47,10 @@ async function sendOllamaRequest(endpoint, payload, timeoutMs = 60000) {
                     if (res.statusCode >= 200 && res.statusCode < 300) {
                         try {
                             const parsed = JSON.parse(rawData);
+                            if (parsed && parsed.message && typeof parsed.message.content === 'string') {
+                                parsed.message.content = stripThinkTags(parsed.message.content);
+                                if (!parsed.response) parsed.response = parsed.message.content;
+                            }
                             if (parsed && typeof parsed.response === 'string') parsed.response = stripThinkTags(parsed.response);
                             resolve(parsed);
                         } catch (e) {
@@ -117,17 +126,22 @@ JSON 필드:
 
     const userPrompt = `[작성자]: ${userName}\n[메모 제목]: ${cleanTitle || '(제목 없음)'}\n[메모 본문]:\n${cleanContent}\n\n위 메모를 가족 위키에 영구 보관할 수 있도록 체계적인 마크다운 문서 JSON으로 정돈해 주세요.`;
 
-    const fullPrompt = `<|system|>\n${systemPrompt}\n<|user|>\n${userPrompt}\n<|assistant|>\n`;
-
     let raw = '';
     let parsed = null;
     try {
-        const result = await sendOllamaRequest('/api/generate', {
-            model: getChatModel(),
-            prompt: fullPrompt,
+        const chatModel = getChatModel();
+        const isE2b = /e2b/i.test(String(chatModel || ''));
+        const result = await sendOllamaRequest('/api/chat', {
+            model: chatModel,
+            messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userPrompt }
+            ],
             stream: false,
+            think: false,
+            format: 'json',
             keep_alive: '24h',
-            options: { temperature: 0.3, num_predict: 1200 }
+            options: { temperature: 0.3, num_predict: 1200, num_ctx: isE2b ? 8192 : 4096 }
         }, 60000);
 
         raw = result && result.response ? result.response.trim() : '';
@@ -166,7 +180,7 @@ async function extractRoutineAndTodos({ title = '', content = '' }) {
         throw new Error('분석할 메모 내용이 없습니다.');
     }
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
     const systemPrompt = `당신은 일정 및 생활 루틴 분석 AI입니다.
 메모 본문에서 정기적인 반복 루틴(주기 포함)이나 향후 수행해야 할 특정 일정/할 일을 찾아내세요.
 오늘 날짜는 ${todayStr}입니다.
@@ -182,14 +196,20 @@ JSON 필드:
 - "summary": 분석 요약 1줄`;
 
     const userPrompt = `[분석할 메모]\n${cleanContent}\n\n위 내용에서 주기적인 루틴이나 챙겨야 할 일정을 분석하여 JSON으로 반환하세요.`;
-    const fullPrompt = `<|system|>\n${systemPrompt}\n<|user|>\n${userPrompt}\n<|assistant|>\n`;
+    const chatModel = getChatModel();
+    const isE2b = /e2b/i.test(String(chatModel || ''));
 
-    const result = await sendOllamaRequest('/api/generate', {
-        model: getChatModel(),
-        prompt: fullPrompt,
+    const result = await sendOllamaRequest('/api/chat', {
+        model: chatModel,
+        messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+        ],
         stream: false,
+        think: false,
+        format: 'json',
         keep_alive: '24h',
-        options: { temperature: 0.2, num_predict: 600 }
+        options: { temperature: 0.2, num_predict: 600, num_ctx: isE2b ? 8192 : 4096 }
     }, 45000);
 
     const raw = result && result.response ? result.response.trim() : '';
@@ -229,14 +249,19 @@ async function summarizeText({ text = '', maxLines = 3 }) {
 인사말이나 서론 없이 불릿 포인트 요약문만 출력하세요.`;
 
     const userPrompt = `[원문]\n${cleanText}\n\n위 글의 핵심 내용을 ${maxLines}줄로 명확하게 요약해 주세요.`;
-    const fullPrompt = `<|system|>\n${systemPrompt}\n<|user|>\n${userPrompt}\n<|assistant|>\n`;
+    const chatModel = getChatModel();
+    const isE2b = /e2b/i.test(String(chatModel || ''));
 
-    const result = await sendOllamaRequest('/api/generate', {
-        model: getChatModel(),
-        prompt: fullPrompt,
+    const result = await sendOllamaRequest('/api/chat', {
+        model: chatModel,
+        messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+        ],
         stream: false,
+        think: false,
         keep_alive: '24h',
-        options: { temperature: 0.3, num_predict: 400 }
+        options: { temperature: 0.3, num_predict: 400, num_ctx: isE2b ? 8192 : 4096 }
     }, 45000);
 
     return {
@@ -265,14 +290,20 @@ async function generateWikiDraft({ prompt = '', category = '생활' }) {
 }`;
 
     const userPrompt = `[작성 주제]: ${cleanPrompt}\n[카테고리]: ${category}\n\n위 주제로 알기 쉬운 가족 위키 문서 초안을 JSON으로 작성해 주세요.`;
-    const fullPrompt = `<|system|>\n${systemPrompt}\n<|user|>\n${userPrompt}\n<|assistant|>\n`;
+    const chatModel = getChatModel();
+    const isE2b = /e2b/i.test(String(chatModel || ''));
 
-    const result = await sendOllamaRequest('/api/generate', {
-        model: getChatModel(),
-        prompt: fullPrompt,
+    const result = await sendOllamaRequest('/api/chat', {
+        model: chatModel,
+        messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+        ],
         stream: false,
+        think: false,
+        format: 'json',
         keep_alive: '24h',
-        options: { temperature: 0.5, num_predict: 1500 }
+        options: { temperature: 0.5, num_predict: 1500, num_ctx: isE2b ? 8192 : 4096 }
     }, 60000);
 
     const raw = result && result.response ? result.response.trim() : '';
@@ -313,7 +344,7 @@ async function smartMergeOrDraftWiki({ newContent = '', newTitle = '', candidate
         return { action: 'create', ...drafted };
     }
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
     const systemPrompt = `당신은 대한민국 홈서버 JG 포털의 지식 통합 AI입니다.
 새로운 내용이 [기존 위키 후보 문서]와 직접적으로 관련된 내용(추가 꿀팁, 교체/점검 이력, 절차 보강, 새로운 정보 등)인지 판별하세요.
 - 관련이 있다면: "action": "merge"로 설정하고, 기존 문서의 유용한 서식과 내용을 100% 보존하면서 새 내용을 알맞은 섹션(또는 날짜별 이력 섹션)에 자연스럽게 누적 보강한 마크다운을 작성하세요.
@@ -341,17 +372,22 @@ ${cleanContent}
 
 위 정보를 바탕으로 기존 문서에 병합(merge)할지, 신규 작성(create)할지 판단하여 JSON으로 응답하세요.`;
 
-    const fullPrompt = `<|system|>\n${systemPrompt}\n<|user|>\n${userPrompt}\n<|assistant|>\n`;
-
     let raw = '';
     let parsed = null;
     try {
-        const result = await sendOllamaRequest('/api/generate', {
-            model: getChatModel(),
-            prompt: fullPrompt,
+        const chatModel = getChatModel();
+        const isE2b = /e2b/i.test(String(chatModel || ''));
+        const result = await sendOllamaRequest('/api/chat', {
+            model: chatModel,
+            messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userPrompt }
+            ],
             stream: false,
+            think: false,
+            format: 'json',
             keep_alive: '24h',
-            options: { temperature: 0.3, num_predict: 1500 }
+            options: { temperature: 0.3, num_predict: 1500, num_ctx: isE2b ? 8192 : 4096 }
         }, 60000);
 
         raw = result && result.response ? result.response.trim() : '';

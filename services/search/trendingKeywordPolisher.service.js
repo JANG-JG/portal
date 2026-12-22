@@ -24,10 +24,8 @@ async function resolveInstalledOllamaModel(forceReload = false) {
     const preferred = [
         typeof getBalancedModel === 'function' ? getBalancedModel() : '',
         typeof getChatModel === 'function' ? getChatModel() : '',
-        'gemma4:e2b-it-qat',
-        'gemma4:e4b-it-qat',
-        'qwen3-vl:2b-instruct'
-    ].map((m) => String(m || '').trim()).filter((m, i, arr) => m && arr.indexOf(m) === i);
+        'gemma4:e2b-it-qat'
+    ].map((m) => String(m || '').trim()).filter((m, i, arr) => m && !/-vl|e4b/i.test(m) && arr.indexOf(m) === i);
 
     const now = Date.now();
     if (forceReload || installedModelsCache.expiresAt <= now) {
@@ -35,7 +33,7 @@ async function resolveInstalledOllamaModel(forceReload = false) {
             const tagsRes = await axios.get(`${OLLAMA_HOST}/api/tags`, { timeout: 2500 });
             const names = (tagsRes?.data?.models || [])
                 .map((m) => String(m?.name || m?.model || '').trim())
-                .filter((n) => n && !/embed|bge-m3|paraphrase-multilingual/i.test(n));
+                .filter((n) => n && !/embed|bge-m3|paraphrase-multilingual|-vl|e4b/i.test(n));
             if (names.length > 0) {
                 installedModelsCache = { names, expiresAt: now + OLLAMA_TAGS_TTL_MS };
             }
@@ -248,6 +246,7 @@ async function callOllamaPolishChunk(chunk, model) {
         `출력 형식: {${exampleObj}}`
     );
 
+    const isE2b = /e2b/i.test(String(model || ''));
     const startedAt = Date.now();
     try {
         const res = await axios.post(
@@ -256,7 +255,7 @@ async function callOllamaPolishChunk(chunk, model) {
                 model,
                 stream: false,
                 think: false,
-                keep_alive: '10m',
+                keep_alive: isE2b ? '24h' : '10m',
                 format: 'json',
                 messages: [
                     {
@@ -265,7 +264,7 @@ async function callOllamaPolishChunk(chunk, model) {
                     },
                     { role: 'user', content: prompt }
                 ],
-                options: { temperature: 0.15, num_predict: 520 }
+                options: { temperature: 0.15, num_predict: 520, num_ctx: isE2b ? 8192 : 4096 }
             },
             { timeout: POLISH_TIMEOUT_MS }
         );
@@ -331,11 +330,14 @@ async function polishTrendingKeywords({ topItems = [], categoryItems = {}, resol
 
     try {
         recordAiAuditLog({
-            feature: 'trending_keyword_polish',
+            user: { username: 'system', role: 'admin' },
+            requestType: 'trending_keyword_polish',
+            routedMode: 'search_local',
             model,
-            latencyMs: totalLatencyMs,
-            status: resolvedMap.size > 0 ? 'ok' : 'error',
-            error: resolvedMap.size > 0 ? '' : (lastError || 'no_valid_keywords')
+            toolsUsed: ['trending_keyword_polish'],
+            prompt: `이슈 키워드 정리 (${resolvedMap.size}/${batch.length}건${resolvedMap.size > 0 ? '' : `, ${lastError || 'no_valid_keywords'}`})`,
+            durationMs: totalLatencyMs,
+            status: resolvedMap.size > 0 ? 'SUCCESS' : 'ERROR'
         });
     } catch (_) {}
 

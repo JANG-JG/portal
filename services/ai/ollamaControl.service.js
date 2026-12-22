@@ -12,7 +12,8 @@ const {
     getReasoningModel,
     isOllamaFallbackForced,
     isOllamaCircuitOpen,
-    markOllamaOnline
+    markOllamaOnline,
+    ensureModelSlot
 } = require('../aiModelRouter.service');
 const { updateAiConfig } = require('../aiConfig.service');
 
@@ -181,20 +182,25 @@ async function getLiveOllamaStatus() {
     }
 }
 
-async function warmupOllamaModel(model, keepAlive = '15m') {
+async function warmupOllamaModel(model, keepAlive = '') {
     const cleanModel = validateModelName(model);
-    const cleanKeepAlive = validateKeepAlive(keepAlive);
+    const isE2b = /e2b/i.test(cleanModel);
+    const isE4b = /e4b/i.test(cleanModel);
+    const defaultKeepAlive = isE2b ? '24h' : '15m';
+    const cleanKeepAlive = validateKeepAlive(keepAlive || defaultKeepAlive);
+    const numCtx = isE2b ? 8192 : (isE4b ? 3072 : 4096);
     const startMs = Date.now();
+    await ensureModelSlot(cleanModel).catch(() => {});
     const res = await fetch(new URL('/api/generate', OLLAMA_HOST), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: cleanModel, prompt: '', keep_alive: cleanKeepAlive }),
+        body: JSON.stringify({ model: cleanModel, prompt: '', keep_alive: cleanKeepAlive, options: { num_ctx: numCtx } }),
         signal: AbortSignal.timeout(90000)
     });
     if (!res.ok) {
         throw createHttpError(502, `모델 워밍업에 실패했습니다 (응답 코드 ${res.status}).`, 'WARMUP_FAILED');
     }
-    return { model: cleanModel, keepAlive: cleanKeepAlive, durationMs: Date.now() - startMs };
+    return { model: cleanModel, keepAlive: cleanKeepAlive, numCtx, durationMs: Date.now() - startMs };
 }
 
 async function unloadOllamaModel(model) {

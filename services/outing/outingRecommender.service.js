@@ -5,7 +5,14 @@
  */
 const { portalDb } = require('../db');
 const { decryptCalendarText } = require('../crypto.service');
-const { OLLAMA_HOST, getChatModel, getBalancedModel } = require('../aiModelRouter.service');
+const {
+    OLLAMA_HOST,
+    getChatModel,
+    getBalancedModel,
+    ensureModelSlot,
+    isOllamaCircuitOpen,
+    isOllamaFallbackForced
+} = require('../aiModelRouter.service');
 const {
     CITY_COORDS,
     CITY_KO_MAP,
@@ -320,10 +327,12 @@ async function generateAiBriefing(candidates, weather, calInfo) {
     }
 
     const model = getChatModel() || getBalancedModel();
+    const isE2b = /e2b/i.test(String(model || ''));
+    const indoorMap = { indoor: '실내', outdoor: '야외', both: '실내·야외' };
     const satTxt = weather?.sat ? `토(${weather.sat.condition}, ${weather.sat.min}~${weather.sat.max}, 강수${weather.sat.rainProb}%)` : '토(예보없음)';
     const sunTxt = weather?.sun ? `일(${weather.sun.condition}, ${weather.sun.min}~${weather.sun.max}, 강수${weather.sun.rainProb}%)` : '일(예보없음)';
     const freeTxt = calInfo.freeDays.length ? calInfo.freeDays.join('·') : '양일 일정 있음';
-    const listTxt = candidates.map((c, i) => `${i + 1}. ${c.name} (${c.category}, ${c.indoor_outdoor}, ${c.region || '지역미상'})`).join('\n');
+    const listTxt = candidates.map((c, i) => `${i + 1}. ${c.name} (${c.category}, ${indoorMap[c.indoor_outdoor] || c.indoor_outdoor || '실내·야외'}, ${c.region || '지역미상'})`).join('\n');
 
     const prompt = [
         '한국어 가족 나들이 플래너 도우미로서 아래 주말 날씨, 빈 요일, 후보 3곳을 보고',
@@ -333,19 +342,42 @@ async function generateAiBriefing(candidates, weather, calInfo) {
         `- 후보:\n${listTxt}`
     ].join('\n');
 
+    if (isOllamaFallbackForced() || isOllamaCircuitOpen()) {
+        return { briefing: buildFallbackBriefing(candidates, weather, calInfo), aiMode: 'fallback' };
+    }
+
     try {
+        const slot = await ensureModelSlot(model);
+        if (slot && (slot.offline || slot.forcedFallback)) {
+            return { briefing: buildFallbackBriefing(candidates, weather, calInfo), aiMode: 'fallback' };
+        }
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 25000);
-        const resp = await fetch(`${OLLAMA_HOST}/api/generate`, {
+        const resp = await fetch(`${OLLAMA_HOST}/api/chat`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model, prompt, stream: false, options: { temperature: 0.4, num_predict: 180 } }),
+            body: JSON.stringify({
+                model,
+                stream: false,
+                think: false,
+                keep_alive: isE2b ? '24h' : '10m',
+                messages: [
+                    { role: 'system', content: '한국어 가족 나들이 플래너입니다. 자연스러운 평문 2문장만 출력하세요.' },
+                    { role: 'user', content: prompt }
+                ],
+                options: { num_ctx: isE2b ? 8192 : 4096, temperature: 0.4, num_predict: 240 }
+            }),
             signal: controller.signal
         });
         clearTimeout(timer);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
-        const text = String(data?.response || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 260);
+        const text = String(data?.message?.content || data?.response || '')
+            .replace(/<think>[\s\S]*?<\/think>/gi, '')
+            .replace(/\*\*/g, '')
+            .replace(/[\r\n]+/g, ' ')
+            .trim()
+            .slice(0, 260);
         if (text.length >= 15) {
             return { briefing: text, aiMode: 'hp17_llm' };
         }

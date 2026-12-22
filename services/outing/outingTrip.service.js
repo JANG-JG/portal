@@ -7,7 +7,14 @@
 const { portalDb } = require('../db');
 const { encryptCalendarText } = require('../crypto.service');
 const { invalidateSummaryCache } = require('../portalSummary.service');
-const { OLLAMA_HOST, getChatModel, getBalancedModel } = require('../aiModelRouter.service');
+const {
+    OLLAMA_HOST,
+    getChatModel,
+    getBalancedModel,
+    ensureModelSlot,
+    isOllamaCircuitOpen,
+    isOllamaFallbackForced
+} = require('../aiModelRouter.service');
 const { CITY_COORDS, getDefaultWeatherCity } = require('../weather.service');
 const { INTERNAL_API_SECRET } = require('../../config/constants');
 const { dbRun, dbGet, dbAll, writeOutingLog } = require('./outingDb.service');
@@ -352,6 +359,15 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
                 `- 확정 코스: ${spotSummary || cleanTitle}`
             ].join('\n');
 
+            if (isOllamaFallbackForced() || isOllamaCircuitOpen()) {
+                throw new Error('로컬 AI 오프라인 또는 강제 폴백 모드');
+            }
+            const slot = await ensureModelSlot(model);
+            if (slot && (slot.offline || slot.forcedFallback)) {
+                throw new Error('로컬 AI 슬롯 준비 불가');
+            }
+            const isE2b = /e2b/i.test(String(model || ''));
+
             const resp = await fetch(`${OLLAMA_HOST}/api/chat`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -359,7 +375,8 @@ async function generateTripDraft({ title, tripType, startDate, endDate, region, 
                     model,
                     think: false,
                     stream: false,
-                    options: { temperature: 0.35, num_predict: 160 },
+                    keep_alive: isE2b ? '24h' : '10m',
+                    options: { num_ctx: isE2b ? 8192 : 4096, temperature: 0.35, num_predict: 240 },
                     messages: [
                         { role: 'system', content: '한국어 가족 여행 플래너입니다. 자연스러운 평문 2문장만 출력하세요.' },
                         { role: 'user', content: prompt }

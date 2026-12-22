@@ -10,7 +10,14 @@
 const { resolveGeminiApiKey } = require('./geminiWorksheet.service');
 const { getSystemConfig } = require('./studyDb.service');
 const { BANNED_WORDS } = require('./fallbackBank.data');
-const { OLLAMA_HOST, getBalancedModel, getChatModel } = require('../aiModelRouter.service');
+const {
+    OLLAMA_HOST,
+    getBalancedModel,
+    getChatModel,
+    ensureModelSlot,
+    isOllamaCircuitOpen,
+    isOllamaFallbackForced
+} = require('../aiModelRouter.service');
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
@@ -78,7 +85,7 @@ function buildVisionPrompt({ lang, mode, targetWord }) {
 }
 
 function extractJsonObject(rawText) {
-    const str = String(rawText || '').trim();
+    const str = String(rawText || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
     if (!str) return null;
     try {
         return JSON.parse(str);
@@ -200,18 +207,31 @@ async function callGeminiVision({ mimeType, base64, prompt }) {
 }
 
 async function callOllamaVision({ base64, prompt }) {
+    if (isOllamaFallbackForced() || isOllamaCircuitOpen()) {
+        throw new Error('OLLAMA_UNAVAILABLE');
+    }
     const model = (getBalancedModel?.() || getChatModel?.() || process.env.OLLAMA_CHAT_MODEL || 'gemma4:e2b-it-qat').trim();
+    const slot = await ensureModelSlot(model);
+    if (slot && (slot.offline || slot.forcedFallback)) {
+        throw new Error('OLLAMA_UNAVAILABLE');
+    }
+    const isE2b = /e2b/i.test(model);
     const url = new URL('/api/chat', OLLAMA_HOST).toString();
+    const reqBody = {
+        model,
+        stream: false,
+        format: 'json',
+        keep_alive: isE2b ? '24h' : '5m',
+        options: { temperature: 0.2, num_predict: 380, num_ctx: isE2b ? 8192 : 4096 },
+        messages: [{ role: 'user', content: prompt, images: [base64] }]
+    };
+    if (/gemma4|qwen3/i.test(model)) {
+        reqBody.think = false;
+    }
     const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            model,
-            stream: false,
-            format: 'json',
-            options: { temperature: 0.2, num_predict: 380 },
-            messages: [{ role: 'user', content: prompt, images: [base64] }]
-        }),
+        body: JSON.stringify(reqBody),
         signal: AbortSignal.timeout(25000)
     });
     if (!res.ok) throw new Error(`OLLAMA_HTTP_${res.status}(${model})`);
