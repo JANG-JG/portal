@@ -201,9 +201,9 @@ async function resolveMemoOrWikiCard(q, user) {
                         title: w.title,
                         preview: String(w.excerpt || '').slice(0, 90),
                         category: w.category || '가족 위키',
-                        url: w.url || `https://wiki.j-jg.cc/page/${encodeURIComponent(w.slug || '')}`
+                        url: w.url || `https://j-jg.cc/wiki/${encodeURIComponent(w.slug || '')}`
                     })),
-                    url: 'https://wiki.j-jg.cc'
+                    url: 'https://j-jg.cc/wiki'
                 }
             };
         }

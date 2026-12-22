@@ -303,13 +303,13 @@ async function searchMeiliUnified(rawQuery, perm = {}) {
                 published_at: new Date(tsMs).toISOString()
             });
         } else if (h.doc_type === 'wiki_page' && perm.hasWiki && wiki.length < 8) {
-            const slugMatch = String(h.url || '').match(/\/page\/([^/?#]+)/);
+            const slugMatch = String(h.url || '').match(/\/(?:wiki|page)\/([^/?#]+)/);
             wiki.push({
                 title: h.title || '',
                 slug: slugMatch ? decodeURIComponent(slugMatch[1]) : '',
                 category: h.category || '생활',
                 excerpt: h.summary || '',
-                url: h.url || 'https://wiki.j-jg.cc'
+                url: h.url || 'https://j-jg.cc/wiki'
             });
         } else if (h.doc_type === 'saved_clip' && perm.userId && savedClips.length < 8) {
             savedClips.push({

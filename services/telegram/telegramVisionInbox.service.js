@@ -268,7 +268,7 @@ async function handleInboxVisionCallback({ token, cbQuery, action, draftToken, d
             `• <b>대상</b>: ${escapeHtml(targetLabel)}${days ? ` · ${days}일분` : ''}`,
             ...insertedNames.map((n) => `  - ${escapeHtml(n)}`),
             '',
-            '👉 <a href="https://blood.j-jg.cc/dashboard.html#meds">약 챙겨먹기에서 확인하기</a>'
+            '👉 <a href="https://j-jg.cc/go/blood?path=/dashboard.html%23meds">약 챙겨먹기에서 확인하기</a>'
         ].join('\n');
         if (chatId && msgId) await editTelegramMessage(token, chatId, msgId, html);
         return { status: 'ok', detail: `vision_rx_save:${insertedNames.length}` };
@@ -308,7 +308,7 @@ async function handleInboxVisionCallback({ token, cbQuery, action, draftToken, d
             `• <b>수치</b>: <b>${Math.round(sys)} / ${Math.round(dia)} mmHg</b>${safePulse ? ` (맥박 ${safePulse} bpm)` : ''}`,
             `• <b>측정 시각</b>: ${now.dateTime}`,
             '',
-            '👉 <a href="https://blood.j-jg.cc/dashboard.html#bp">혈압 관리 대시보드 보기</a>'
+            '👉 <a href="https://j-jg.cc/go/blood?path=/dashboard.html%23bp">혈압 관리 대시보드 보기</a>'
         ].join('\n');
         if (chatId && msgId) await editTelegramMessage(token, chatId, msgId, html);
         return { status: 'ok', detail: `vision_bp_save:${Math.round(sys)}/${Math.round(dia)}` };
@@ -342,7 +342,7 @@ async function handleInboxVisionCallback({ token, cbQuery, action, draftToken, d
                 caption ? `• <b>설명</b>: ${escapeHtml(caption)}` : '',
                 `• <b>게시물 번호</b>: #${uploaded.photo?.id || '-'}`,
                 '',
-                '👉 <a href="https://album.j-jg.cc/">가족 앨범에서 보기</a>'
+                '👉 <a href="https://j-jg.cc/go/album">가족 앨범에서 보기</a>'
             ].filter(Boolean).join('\n');
             if (chatId && msgId) await editTelegramMessage(token, chatId, msgId, html);
             return { status: 'ok', detail: `vision_album_save:${uploaded.photo?.id || 'ok'}` };

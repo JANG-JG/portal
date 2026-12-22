@@ -43,7 +43,7 @@ async function checkAndDispatchChildVaccines(healthDb, kstDateStr, kstTimeStr, s
                     severity: item.days_until === 1 ? 'high' : 'normal',
                     title,
                     body,
-                    action_url: 'https://blood.j-jg.cc/dashboard.html#growth',
+                    action_url: 'https://j-jg.cc/go/blood?path=/dashboard.html%23growth',
                     dedup_key: `child_vax:${child.childLabel}:${item.code}:D${item.days_until}:${item.target_date}`
                 });
                 if (res && res.success && !res.skipped && !res.deduped) {

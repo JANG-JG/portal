@@ -46,7 +46,7 @@ async function checkAndDispatchAssetEvents(kstDateStr, kstTimeStr, sentHistoryCa
                 severity: 'normal',
                 title,
                 body,
-                action_url: 'https://asset.j-jg.cc/',
+                action_url: 'https://j-jg.cc/go/asset',
                 dedup_key: `asset_d1:${ev.kind}:${ev.symbol}:${ev.date}`
             });
             if (res && res.success) dispatched += 1;

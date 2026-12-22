@@ -117,7 +117,7 @@ function normalizeWikiPage(row) {
         title: String(row.title || '').slice(0, 300),
         summary: plain.slice(0, 260),
         body_preview: plain.slice(0, 1200),
-        url: `https://wiki.j-jg.cc/page/${encodeURIComponent(row.slug || '')}`,
+        url: `https://j-jg.cc/wiki/${encodeURIComponent(row.slug || '')}`,
         site_name: '가족 위키',
         category: String(row.category || '생활'),
         image_url: '',

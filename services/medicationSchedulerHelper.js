@@ -65,7 +65,7 @@ function checkFamilyMedicationsAndNotify(healthDb, kstDateStr, kstTimeStr, isWee
                             const medReplyMarkup = {
                                 inline_keyboard: [[
                                     { text: '약 먹었어요 ✅', callback_data: `cb:blood:med_slot_done:${med.id}:${slotCompact}` },
-                                    { text: '약·복용 열기 ↗', url: 'https://blood.j-jg.cc/dashboard.html' }
+                                    { text: '약·복용 열기 ↗', url: 'https://j-jg.cc/go/blood?path=/dashboard.html' }
                                 ]]
                             };
 
@@ -80,7 +80,7 @@ function checkFamilyMedicationsAndNotify(healthDb, kstDateStr, kstTimeStr, isWee
                                         recipient_id: targetRecipient,
                                         title: `💊 ${whoLabel}${med.med_name} 드실 시간이에요`,
                                         body: `${slot} 예정된 약을 챙겨드시고 체크해 주세요.${med.dosage_note ? ' (' + med.dosage_note + ')' : ''}`,
-                                        action_url: 'https://blood.j-jg.cc/dashboard.html',
+                                        action_url: 'https://j-jg.cc/go/blood?path=/dashboard.html',
                                         severity: 'info',
                                         dedup_key: dueKey,
                                         meta: { telegram_reply_markup: medReplyMarkup }
@@ -100,7 +100,7 @@ function checkFamilyMedicationsAndNotify(healthDb, kstDateStr, kstTimeStr, isWee
                                         recipient_id: targetRecipient,
                                         title: `⏰ ${whoLabel}${med.med_name} 아직 체크되지 않았어요`,
                                         body: `${slot} 복용 체크가 아직 안 되어 있어요. 드셨다면 잊지 말고 체크해 주세요!`,
-                                        action_url: 'https://blood.j-jg.cc/dashboard.html',
+                                        action_url: 'https://j-jg.cc/go/blood?path=/dashboard.html',
                                         severity: 'warn',
                                         dedup_key: missedKey,
                                         meta: { telegram_reply_markup: medReplyMarkup }
@@ -122,7 +122,7 @@ function checkFamilyMedicationsAndNotify(healthDb, kstDateStr, kstTimeStr, isWee
                                         recipient_id: med.user_id,
                                         title: `💊 ${whoLabel}${med.med_name} 잔여량 부족`,
                                         body: `남은 약이 ${med.remain_count}개입니다. 미리 처방/구입 일정을 확인해 주세요.`,
-                                        action_url: 'https://blood.j-jg.cc/dashboard.html',
+                                        action_url: 'https://j-jg.cc/go/blood?path=/dashboard.html',
                                         severity: 'warn',
                                         dedup_key: refillKey
                                     }).catch(() => {});

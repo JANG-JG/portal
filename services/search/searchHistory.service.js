@@ -212,7 +212,7 @@ async function getCachedSharedSources() {
             if (!wikiDb) return resolve([]);
             wikiDb.all('SELECT title, slug FROM wiki_pages ORDER BY updated_at DESC LIMIT 50', [], (err, rows) => {
                 if (err || !rows) return resolve([]);
-                resolve(rows.map(r => ({ text: r.title, url: `https://wiki.j-jg.cc/page/${encodeURIComponent(r.slug || '')}` })));
+                resolve(rows.map(r => ({ text: r.title, url: `https://j-jg.cc/wiki/${encodeURIComponent(r.slug || '')}` })));
             });
         }),
         new Promise((resolve) => {

@@ -399,7 +399,7 @@ async function hydrateSemanticHits(scoredHits, access) {
                 snippet: excerpt,
                 category: row.category || '생활',
                 updated_at: row.updated_at,
-                url: row.slug ? `https://wiki.j-jg.cc/page/${encodeURIComponent(row.slug)}` : 'https://wiki.j-jg.cc',
+                url: row.slug ? `https://j-jg.cc/wiki/${encodeURIComponent(row.slug)}` : 'https://j-jg.cc/wiki',
                 similarity: Number(hit.similarity.toFixed(4))
             });
         }

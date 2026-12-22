@@ -151,7 +151,7 @@ async function getBloodStatusPayload() {
             { text: '1시간 뒤 알림 ⏰', callback_data: 'cb:blood:med_snooze:60' }
         ]);
     }
-    inlineRows.push([{ text: '혈압·건강 관리 열기 ↗', url: 'https://blood.j-jg.cc/dashboard.html' }]);
+    inlineRows.push([{ text: '혈압·건강 관리 열기 ↗', url: 'https://j-jg.cc/go/blood?path=/dashboard.html' }]);
 
     return {
         isTodayMedTaken: Boolean(todayMed),
@@ -195,7 +195,7 @@ async function recordQuickMedicationFromTelegram() {
             buddyPraise
         ].join('\n'),
         replyMarkup: {
-            inline_keyboard: [[{ text: '혈압·건강 관리 열기 ↗', url: 'https://blood.j-jg.cc/dashboard.html' }]]
+            inline_keyboard: [[{ text: '혈압·건강 관리 열기 ↗', url: 'https://j-jg.cc/go/blood?path=/dashboard.html' }]]
         }
     };
 }
@@ -283,7 +283,7 @@ async function recordMedicationSlotFromTelegram(medId, slotRaw, actorUsername = 
                 `✅ <b>${whoLabel}${med.med_name} (${slotTime}) 이미 복용 완료됨</b>\n` +
                 `• 오늘(${nowInfo.dateStr}) 해당 시간대 복용이 이미 기록되어 있습니다.`,
             replyMarkup: {
-                inline_keyboard: [[{ text: '약·복용 대시보드 열기 ↗', url: 'https://blood.j-jg.cc/dashboard.html' }]]
+                inline_keyboard: [[{ text: '약·복용 대시보드 열기 ↗', url: 'https://j-jg.cc/go/blood?path=/dashboard.html' }]]
             }
         };
     }
@@ -322,7 +322,7 @@ async function recordMedicationSlotFromTelegram(medId, slotRaw, actorUsername = 
             `✅ <b>${whoLabel}${med.med_name} (${slotTime}) 복용 완료!</b>\n` +
             `• 체크 시각: <b>${nowInfo.timeStr}</b>${remainText}`,
         replyMarkup: {
-            inline_keyboard: [[{ text: '약·복용 대시보드 열기 ↗', url: 'https://blood.j-jg.cc/dashboard.html' }]]
+            inline_keyboard: [[{ text: '약·복용 대시보드 열기 ↗', url: 'https://j-jg.cc/go/blood?path=/dashboard.html' }]]
         }
     };
 }

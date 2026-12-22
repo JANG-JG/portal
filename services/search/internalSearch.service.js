@@ -23,7 +23,7 @@ const SITE_SHORTCUTS = [
     { id: 'news', title: '뉴스룸 대시보드', desc: '실시간 주요 뉴스 및 속보', url: '/go/news', icon: '📰', service: 'news', keywords: '뉴스 신문 기사 속보 헤드라인' },
     { id: 'weather', title: '실시간 날씨 & 레이더', desc: '전국 날씨, 미세먼지 및 강수 레이더', url: '/go/news?path=/weather', icon: '🌤️', service: 'news', keywords: '날씨 기상 레이더 미세먼지 예보' },
     { id: 'economy', title: '경제 & 증시', desc: '국내외 증시 지수 및 환율 현황', url: '/go/economy', icon: '📈', service: 'news', keywords: '경제 증시 주식 코스피 코스닥 환율' },
-    { id: 'wiki', title: '가족 위키', desc: '집안 매뉴얼, 레시피, 생활 가이드', url: 'https://wiki.j-jg.cc', icon: '📖', service: 'wiki', keywords: '위키 매뉴얼 가이드 레시피 규칙' },
+    { id: 'wiki', title: '가족 위키', desc: '집안 매뉴얼, 레시피, 생활 가이드', url: 'https://j-jg.cc/wiki', icon: '📖', service: 'wiki', keywords: '위키 매뉴얼 가이드 레시피 규칙' },
     { id: 'album', title: '가족 앨범', desc: '우리 가족 추억 사진첩', url: 'https://album.j-jg.cc', icon: '📸', service: 'album', keywords: '앨범 사진 추억 갤러리' },
     { id: 'blood', title: '건강 & 혈압 관리', desc: '오늘 약 챙겨먹기, 병원 일정, 혈압 기록', url: 'https://blood.j-jg.cc/dashboard.html', icon: '💊', service: 'blood', keywords: '건강 혈압 약 복약 병원 진료 해열제' },
     { id: 'asset', title: '자산 대시보드', desc: '보유 종목 및 포트폴리오 관리', url: 'https://asset.j-jg.cc', icon: '💰', adminOnly: true, keywords: '자산 주식 포트폴리오 계좌' },
@@ -174,7 +174,7 @@ async function searchWiki(hasWiki, rawQuery, isChosung, cleanChosung) {
                     slug: w.slug,
                     category: w.category || '생활',
                     excerpt: w.excerpt || '',
-                    url: w.url || `https://wiki.j-jg.cc/page/${encodeURIComponent(w.slug || '')}`
+                    url: w.url || `https://j-jg.cc/wiki/${encodeURIComponent(w.slug || '')}`
                 }));
             }
         } catch (_) {}
@@ -201,7 +201,7 @@ async function searchWiki(hasWiki, rawQuery, isChosung, cleanChosung) {
                             slug: r.slug,
                             category: r.category || '생활',
                             excerpt: plain.slice(0, 110) + (plain.length > 110 ? '...' : ''),
-                            url: `https://wiki.j-jg.cc/page/${encodeURIComponent(r.slug || '')}`
+                            url: `https://j-jg.cc/wiki/${encodeURIComponent(r.slug || '')}`
                         });
                         if (results.length >= 8) break;
                     }

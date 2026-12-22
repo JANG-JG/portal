@@ -246,6 +246,11 @@ router.get('/go/:service', authenticateToken, (req, res) => {
     }
 });
 
+// 4-1. 과거 발송된 텔레그램 메시지 호환 리다이렉트 (해시 보존)
+router.get('/asset', authenticateToken, (req, res) => res.redirect('/go/asset'));
+router.get('/news', authenticateToken, (req, res) => res.redirect('/go/news'));
+router.get('/weather', authenticateToken, (req, res) => res.redirect('/go/news?path=/weather'));
+
 // 5. 사용자 날씨 지역 조회 API
 router.get('/api/portal/user/weather-city', authenticateToken, async (req, res) => {
     try {

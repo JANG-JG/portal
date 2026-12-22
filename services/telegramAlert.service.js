@@ -9,7 +9,7 @@ const ipv4HttpsAgent = new https.Agent({
 });
 
 // 서버 전용 텔레그램 알림 발송 헬퍼 함수 (IPv4 강제 적용 및 반환값 제공)
-async function sendServerTelegram(text) {
+async function sendServerTelegram(text, options = {}) {
     const token = process.env.SERVER_TELEGRAM_BOT_TOKEN;
     const chatId = process.env.SERVER_TELEGRAM_CHAT_ID;
     if (!token || !chatId) {
@@ -17,11 +17,15 @@ async function sendServerTelegram(text) {
         return { success: false, error: 'SERVER_TELEGRAM_BOT_TOKEN 또는 SERVER_TELEGRAM_CHAT_ID 환경변수가 설정되지 않았습니다.' };
     }
 
+    const parseMode = (options && typeof options === 'object' && options.parseMode)
+        ? options.parseMode
+        : 'Markdown';
+
     try {
         const res = await axios.post(`https://api.telegram.org/bot${token}/sendMessage`, {
             chat_id: chatId,
             text,
-            parse_mode: 'Markdown'
+            parse_mode: parseMode
         }, {
             httpsAgent: ipv4HttpsAgent,
             timeout: 8000

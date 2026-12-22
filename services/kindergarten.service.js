@@ -72,7 +72,7 @@ function buildKindergartenNotificationPayload(result) {
         recipient_id: 'role:all',
         title: '🎒 유치원 새 사진 저장 완료',
         body: `외장하드에 새 사진 ${total}장이 저장되었어요.${boardSummary ? ` (${boardSummary})` : ''}`,
-        action_url: '/kindergarten',
+        action_url: 'https://j-jg.cc/kindergarten',
         dedup_key: `kindergarten_synced:${executedAt}`
     };
 }

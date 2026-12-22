@@ -153,7 +153,7 @@ async function searchWikiSource(hasWiki, rawQuery, keywords, limit = 3) {
     if (!Array.isArray(pages)) return [];
 
     return pages.slice(0, limit).map((p) => {
-        const slugUrl = p.slug ? `https://wiki.j-jg.cc/view/${encodeURIComponent(p.slug)}` : 'https://wiki.j-jg.cc';
+        const slugUrl = p.slug ? `https://j-jg.cc/wiki/${encodeURIComponent(p.slug)}` : 'https://j-jg.cc/wiki';
         const excerpt = stripHtml(p.excerpt || p.summary || '').slice(0, 190);
         const hits = scoreTextByKeywords(`${p.title} ${excerpt}`, keywords);
         return {

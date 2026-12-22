@@ -602,18 +602,23 @@ async function checkAndDispatchWeeklyOuting(kstDateStr, kstTimeStr, sendBroadcas
             });
         }
 
+        const escHtml = (s) => String(s || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+
         const tgText = [
             '🗺️ <b>이번 주말 나들이·맛집 추천</b>',
-            weatherLine ? `🌤️ 날씨: ${weatherLine}` : '',
+            weatherLine ? `🌤️ 날씨: ${escHtml(weatherLine)}` : '',
             '',
-            rec.ai_briefing,
+            escHtml(rec.ai_briefing),
             '',
-            names,
+            escHtml(names),
             '',
             '👉 <a href="https://j-jg.cc/outing">투표하고 가족 일정에 바로 등록하기</a>'
         ].filter(Boolean).join('\n');
 
-        await sendServerTelegram(tgText, 'outing_weekly');
+        await sendServerTelegram(tgText, { parseMode: 'HTML' });
     } catch (err) {
         console.warn('⚠️ [OutingScheduler] 주간 추천 발송 오류:', err.message);
         writeOutingLog('weekly_push', 'error', 'scheduler', err.message);
