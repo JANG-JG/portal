@@ -258,7 +258,7 @@ async function generateAiDailyBriefing({ blood, medication, weather, todayEvents
         `- 현재 시각대: ${timeSlot.label} (${kstHour}시경)`
     ];
     if (weatherText) situationLines.push(`- 오늘 날씨: ${weatherText}`);
-    if (medText) situationLines.push(`- 오늘 복약: ${medText}`);
+    if (medText) situationLines.push(`- 오늘 약 복용: ${medText}`);
     if (bloodText) situationLines.push(`- 오늘 혈압: ${bloodText}`);
     if (eventText) situationLines.push(`- 오늘 일정: ${eventText}`);
     if (nearDdayText) situationLines.push(`- 임박 디데이: ${nearDdayText}`);
@@ -274,28 +274,12 @@ async function generateAiDailyBriefing({ blood, medication, weather, todayEvents
 [작성 규칙]
 1. 반드시 "${userName}님,"으로 시작하고, 모든 문장은 부드러운 존댓말 평서문('~세요', '~해요')으로 끝내세요. (질문형 '?' 금지)
 2. 마크다운(**강조**, # 제목, - 목록)이나 줄바꿈 없이 자연스러운 문장으로만 이어 쓰세요.
-3. 문장 간 인과관계와 논리가 절대 모순되지 않게 작성하세요.
-   - 미세먼지가 '좋음' 또는 '보통'이고 비·눈 소식이 없으면, "미세먼지 때문에 실내에 계세요" 같은 모순된 말을 절대 쓰지 마세요.
-   - '실내 휴식'과 '외출 추천'을 같은 브리핑 안에 동시에 쓰지 마세요. 현재 날씨와 시각대에 맞는 한 가지 방향만 일관되게 권하세요.
-   - 비·눈 소식이 있거나 미세먼지가 '나쁨' 이상일 때만 우산, 마스크 또는 실내 활동을 권하세요.
-4. 현재 시각대(${timeSlot.label}, ${kstHour}시경)에 어울리는 조언을 하세요.
-   - 아침/낮에는 외출 준비·겉옷·일정·산책을, 저녁/밤에는 편안한 휴식·마무리·혈압/복약 확인을 자연스럽게 권하세요.
-
-[작성 예시]
-상황:
-- 현재 시각대: 상쾌한 아침 (8시경)
-- 오늘 날씨: [기상청 공식] 계룡 현재 8°C, 이슬비, 체감 쌀쌀함, 최저 4°C/최고 12°C, 비/눈 소식 있음(강수확률 80%), 미세먼지 좋음
-- 오늘 복약: 오늘 혈압약 복용 완료
-조언:
-${userName}님, 오늘 비 소식이 있고 날씨가 쌀쌀하니 외출하실 때 우산과 따뜻한 외투를 꼭 챙기세요.
-
-상황:
-- 현재 시각대: 편안한 저녁 (18시경)
-- 오늘 날씨: [기상청 공식] 계룡 현재 15°C, 흐림, 체감 선선함, 최저 10°C/최고 14°C, 비 소식 없음, 미세먼지 좋음
-- 오늘 복약: 오늘 혈압약 복용 완료
-- 오늘 혈압: 120/80 mmHg (정상), 오늘 아직 미측정
-조언:
-${userName}님, 오늘 하루도 수고 많으셨으니 저녁에는 편안히 쉬시면서 잊지 말고 혈압 측정도 한 번 기록해 두세요.`;
+3. 문장 간 인과관계가 모순되지 않게 작성하세요.
+   - 미세먼지가 '좋음'/'보통'이고 비·눈 소식이 없으면 실내 대피를 권하지 마세요.
+   - '실내 휴식'과 '외출 추천'을 동시에 쓰지 말고 날씨·시각대에 맞는 한 방향만 권하세요.
+   - 비·눈 소식이 있거나 미세먼지가 '나쁨' 이상일 때만 우산·마스크·실내 활동을 권하세요.
+4. 현재 시각대(${timeSlot.label}, ${kstHour}시경)에 맞춰 아침·낮에는 외출 준비·겉옷·일정을, 저녁·밤에는 휴식·마무리·혈압·약 복용 확인을 권하세요.
+5. 제공된 사실만 사용하고 없는 지역·온도·혈압 수치는 절대 지어내지 마세요.`;
 
     const userPrompt = `[오늘 상황]\n${situationText}\n\n[조언]:`;
     const briefingModel = getBalancedModel() || getChatModel();
@@ -314,7 +298,7 @@ ${userName}님, 오늘 하루도 수고 많으셨으니 저녁에는 편안히 �
                     temperature: 0.4,
                     top_p: 0.9,
                     num_ctx: 8192,
-                    num_predict: 512
+                    num_predict: 220
                 }
             };
             if (/gemma4|qwen3/i.test(String(briefingModel || ''))) {

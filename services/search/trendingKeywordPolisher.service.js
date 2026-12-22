@@ -14,7 +14,7 @@ const POLISH_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
 const POLISH_FAIL_TTL_MS = 10 * 60 * 1000;
 const OLLAMA_TAGS_TTL_MS = 5 * 60 * 1000;
 const MAX_POLISH_CACHE = 300;
-const CHUNK_SIZE = 8;
+const CHUNK_SIZE = 5;
 const MAX_BATCH_SIZE = 24;
 const POLISH_TIMEOUT_MS = 18000;
 
@@ -118,6 +118,8 @@ function needsKeywordPolish(item) {
     return true;
 }
 
+const POLISH_ECHO_RE = /^(짧은\s*헤드라인|핵심\s*검색어|수도권\s*지하철\s*요금|지하철\s*요금\s*인상|프로야구\s*개막전(\s*예매.*)?)$/;
+
 function sanitizeDisplayTitle(raw, isExcludedFn) {
     let text = decodeHtmlEntities(String(raw || ''))
         .replace(/\[.*?\]|\(.*?\)|【.*?】/g, ' ')
@@ -125,7 +127,7 @@ function sanitizeDisplayTitle(raw, isExcludedFn) {
         .replace(/\s+/g, ' ')
         .trim();
 
-    if (!text) return '';
+    if (!text || POLISH_ECHO_RE.test(text)) return '';
     if (text.length > 28) {
         const words = text.split(' ');
         let out = '';
@@ -150,7 +152,7 @@ function sanitizePolishedKeyword(raw, isExcludedFn) {
         .replace(/\s+/g, ' ')
         .trim();
 
-    if (!text) return '';
+    if (!text || POLISH_ECHO_RE.test(text)) return '';
 
     const parts = text.split(' ').filter(Boolean);
     if (parts.length > 3) text = parts.slice(0, 3).join(' ');
@@ -239,8 +241,8 @@ async function callOllamaPolishChunk(chunk, model) {
         `아래 한국어 뉴스 제목 ${chunk.length}개에 대해 각각 두 가지를 JSON으로 만들어 주세요.\n` +
         `- t (표시 문구): 포털 실시간 이슈에 보일 자연스러운 간결한 뉴스 헤드라인체 (공백 포함 10~20자, 핵심 인물·사건 완결, 따옴표·기호 금지)\n` +
         `- q (검색어): 통합검색에서 관련 기사가 잘 검색되는 핵심 키워드 (2~3어절, 공백 포함 4~12자)\n` +
-        `- 예시: "[속보]이 대통령, 한준호 행안장관 임명…순방 중 재가" -> {"t":"한준호 행안장관 임명 재가","q":"한준호 행안장관"}\n` +
-        `- 예시: "‘언론사 단전·단수’ 이상민 징역 9년 확정" -> {"t":"이상민 징역 9년 확정","q":"이상민 징역 9년"}\n` +
+        `- 예시: "[속보] 수도권 지하철 요금 다음 달부터 150원 인상" -> {"t":"수도권 지하철 요금 150원 인상","q":"지하철 요금 인상"}\n` +
+        `- 예시: "[단독] 프로야구 개막전 예매 시작 5분 만에 매진" -> {"t":"프로야구 개막전 예매 5분 매진","q":"프로야구 개막전"}\n` +
         `- 1번부터 ${chunk.length}번까지 빠짐없이 출력\n\n` +
         `${lines}\n\n` +
         `출력 형식: {${exampleObj}}`

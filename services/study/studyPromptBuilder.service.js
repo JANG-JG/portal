@@ -19,8 +19,19 @@ function detectReadingGenre(theme = '') {
     return 'creative';
 }
 
+function resolveAgeStageLabel(birthYear) {
+    const by = Number(birthYear);
+    if (!Number.isFinite(by) || by < 2000) return '유아·유치원생';
+    const curYear = new Date().getFullYear();
+    const age = curYear - by;
+    if (age <= 4) return '만 3~4세 유아';
+    if (age <= 6) return '만 5~6세 유치원생';
+    return '초등 저학년';
+}
+
 function buildDiscoveryPromptAndSchema({ subject, level, theme, birthYear, curriculumHint = '', publicDataContext = '' }) {
     const isHistory = subject === 'history';
+    const ageLabel = resolveAgeStageLabel(birthYear);
     const quizTarget = level <= 2 ? 2 : 3;
     const cardTarget = level <= 2 ? 3 : 4;
     const roleTitle = isHistory
@@ -30,7 +41,7 @@ function buildDiscoveryPromptAndSchema({ subject, level, theme, birthYear, curri
     const currLine = curriculumHint ? `\n[교육 단원 기준] ${curriculumHint}` : '';
 
     const prompt =
-        `${roleTitle} 역할입니다. 대상: ${birthYear}년생 유치원생, 과목: ${isHistory ? '역사·우리 문화' : '자연·과학'}, 주제: "${theme}", 난이도: Lv.${level}/5.${currLine}${dataLine}\n` +
+        `${roleTitle} 역할입니다. 대상: ${ageLabel}, 과목: ${isHistory ? '역사·우리 문화' : '자연·과학'}, 주제: "${theme}", 난이도: Lv.${level}/5.${currLine}${dataLine}\n` +
         `필수 규칙:\n` +
         `1) 포켓몬, 마법, 만화 캐릭터 등 판타지 요소는 절대 등장시키지 마세요. 사실적이고 검증된 ${isHistory ? '역사·문화유산' : '자연·과학'} 내용만 순수 한국어로 쉽게 설명하세요.\n` +
         `2) cards는 ${cardTarget}장의 관찰·도감 카드입니다. 각 카드는 title(짧은 소제목), text(유아가 이해하기 쉬운 1~2문장 설명), emoji(표준 단일 이모지 1개), photoKeyword(위키백과·생물도감·국가유산 검색용 핵심 한국어 명사 1단어, 예: "${isHistory ? '첨성대' : '보름달'}")를 포함하세요.\n` +
@@ -88,8 +99,9 @@ function buildDiscoveryPromptAndSchema({ subject, level, theme, birthYear, curri
     return { prompt, schema };
 }
 
-function buildReadingPromptAndSchema({ childName, partnerName, birthYear, level, theme, curriculumHint = '', curatedWords = [] }) {
+function buildReadingPromptAndSchema({ partnerName, birthYear, level, theme, curriculumHint = '', curatedWords = [] }) {
     const genre = detectReadingGenre(theme);
+    const ageLabel = resolveAgeStageLabel(birthYear);
     const quizTarget = level <= 2 ? 2 : 3;
     const pageTarget = level <= 2 ? 4 : 5;
     const currLine = curriculumHint ? `\n[누리과정·읽기 단원] ${curriculumHint}` : '';
@@ -99,14 +111,14 @@ function buildReadingPromptAndSchema({ childName, partnerName, birthYear, level,
 
     let roleLine = '';
     if (genre === 'folktale') {
-        roleLine = `유아 전래동화 작가 역할입니다. 대상: ${birthYear}년생 유치원생, 전래동화 주제: "${theme}", 수준: Lv.${level}/5.\n` +
+        roleLine = `유아 전래동화 작가 역할입니다. 대상: ${ageLabel}, 전래동화 주제: "${theme}", 수준: Lv.${level}/5.\n` +
             `규칙: 원작 전래동화의 주인공, 줄거리, 따뜻한 교훈을 그대로 살려 유아 눈높이로 순화(무섭거나 폭력적인 장면 제외)해 작성하세요. 포켓몬이나 현대 캐릭터는 절대 넣지 마세요. 한국 전통 의성어·의태어(예: 엉금엉금, 덩실덩실)를 자연스럽게 담아 주세요.`;
     } else if (genre === 'classic') {
-        roleLine = `유아 명작·이솝우화 작가 역할입니다. 대상: ${birthYear}년생 유치원생, 동화 주제: "${theme}", 수준: Lv.${level}/5.\n` +
+        roleLine = `유아 명작·이솝우화 작가 역할입니다. 대상: ${ageLabel}, 동화 주제: "${theme}", 수준: Lv.${level}/5.\n` +
             `규칙: 원작 이솝우화·명작동화의 등장인물과 핵심 교훈을 살려 유아 눈높이로 따뜻하게 들려주세요. 포켓몬은 등장시키지 마세요.`;
     } else {
-        roleLine = `유아 창작 그림동화 작가 역할입니다. 주인공: "${childName}"과 단짝 포켓몬 "${partnerName}", 주제: "${theme}", 수준: Lv.${level}/5.\n` +
-            `규칙: 아이와 단짝 포켓몬이 함께 모험하고 서로 돕는 따뜻하고 재미있는 창작 동화를 작성하세요.`;
+        roleLine = `유아 창작 그림동화 작가 역할입니다. 주인공 이름은 반드시 "{{아이이름}}" 표기(치환 토큰) 그대로 쓰고, 단짝 포켓몬은 "${partnerName}", 대상: ${ageLabel}, 주제: "${theme}", 수준: Lv.${level}/5.\n` +
+            `규칙: "{{아이이름}}"과 단짝 포켓몬이 함께 모험하고 서로 돕는 따뜻하고 재미있는 창작 동화를 작성하세요. ("{{아이이름}}" 표기를 절대 임의 이름으로 바꾸지 마세요.)`;
     }
 
     const prompt =
@@ -146,10 +158,11 @@ function buildReadingPromptAndSchema({ childName, partnerName, birthYear, level,
     return { prompt, schema };
 }
 
-function buildMathPromptAndSchema({ childName, birthYear, level, theme, curriculumHint = '' }) {
+function buildMathPromptAndSchema({ birthYear, level, theme, curriculumHint = '' }) {
+    const ageLabel = resolveAgeStageLabel(birthYear);
     const currLine = curriculumHint ? `\n[누리·초등 수학 단원] ${curriculumHint}` : '';
     const prompt =
-        `유치원생 수학 학습지 작가 역할입니다. 대상: ${birthYear}년생(${childName}), 테마: "${theme}", 난이도: Lv.${level}/5.${currLine}\n` +
+        `유치원생 수학 학습지 작가 역할입니다. 대상: ${ageLabel}, 테마: "${theme}", 난이도: Lv.${level}/5.${currLine}\n` +
         `숫자 계산과 정답 검증은 서버가 100% 직접 처리합니다. "${theme}" 테마에 어울리는 친근한 제목 1개(title), 유아 친화 단일 유니코드 이모지 6개(themeEmojis), 그리고 덧셈·뺄셈 문장제에 쓸 짧은 상황 문구 2개(storyContexts: 예 ["숲속 소풍에서", "바구니에 모았더니"])를 JSON으로 주세요.\n` +
         `금지어(폭력/어려운 한자어/부정적 단어)는 절대 쓰지 마세요.`;
 
@@ -165,8 +178,9 @@ function buildMathPromptAndSchema({ childName, birthYear, level, theme, curricul
     return { prompt, schema };
 }
 
-function buildLanguagePromptAndSchema({ childName, birthYear, subject, level, theme, curriculumHint = '', curatedWords = [] }) {
+function buildLanguagePromptAndSchema({ birthYear, subject, level, theme, curriculumHint = '', curatedWords = [] }) {
     const isEnglish = subject === 'english';
+    const ageLabel = resolveAgeStageLabel(birthYear);
     const levelGuide = isEnglish
         ? (level === 1 ? '알파벳 대문자 A~Z 1글자 6개와 대표 뜻'
             : level <= 3 ? '파닉스 기초 3~5글자 단일 영단어 표제어 6개(예: CAT, SUN, APPLE — 공백·복수형 금지)'
@@ -181,7 +195,7 @@ function buildLanguagePromptAndSchema({ childName, birthYear, subject, level, th
         : '';
 
     const prompt =
-        `유치원생(${birthYear}년생 ${childName}) ${isEnglish ? '기초 영어·파닉스' : '한글·우리말'} 교사 역할입니다. ` +
+        `${ageLabel} ${isEnglish ? '기초 영어·파닉스' : '한글·우리말'} 교사 역할입니다. ` +
         `테마: "${theme}", 수준: Lv.${level}/5.${currGuide}${dictGuide}\n` +
         `규칙:\n` +
         `1) ${levelGuide}를 생성하세요. 그림으로 바로 알 수 있는 구체적인 동물·사물·음식·자연물을 우선 고르세요.\n` +
@@ -229,5 +243,6 @@ function buildGeminiPromptAndSchema(opts) {
 
 module.exports = {
     detectReadingGenre,
+    resolveAgeStageLabel,
     buildGeminiPromptAndSchema
 };

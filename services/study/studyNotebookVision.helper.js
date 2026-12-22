@@ -28,9 +28,9 @@ async function resolveGeminiModels() {
         process.env.STUDY_NOTEBOOK_GEMINI_MODEL,
         configured,
         process.env.GEMINI_STUDY_MODEL,
+        'gemini-4-hydrogen',
         'gemini-3.5-flash-lite',
-        'gemini-3.8-flash',
-        'gemini-4-hydrogen'
+        'gemini-3.8-flash'
     ].map((m) => String(m || '').trim()).filter((m, idx, arr) => m && arr.indexOf(m) === idx);
 }
 
@@ -153,7 +153,7 @@ function normalizeVisionResult(parsed, { lang, mode, targetWord }) {
     };
 }
 
-async function callGeminiWithInlineData({ mimeType, base64, prompt, temperature = 0.2, maxOutputTokens = 450 }) {
+async function callGeminiWithInlineData({ mimeType, base64, prompt, temperature = 0.2, maxOutputTokens = 900 }) {
     const apiKey = resolveGeminiApiKey();
     if (!apiKey) throw new Error('GEMINI_API_KEY_MISSING');
     const models = await resolveGeminiModels();
@@ -203,7 +203,7 @@ async function callGeminiWithInlineData({ mimeType, base64, prompt, temperature 
 }
 
 async function callGeminiVision({ mimeType, base64, prompt }) {
-    return callGeminiWithInlineData({ mimeType, base64, prompt, temperature: 0.2, maxOutputTokens: 450 });
+    return callGeminiWithInlineData({ mimeType, base64, prompt, temperature: 0.2, maxOutputTokens: 900 });
 }
 
 async function callOllamaVision({ base64, prompt }) {

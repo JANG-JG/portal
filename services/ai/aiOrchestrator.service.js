@@ -137,7 +137,7 @@ function checkUnauthorizedAdminQuery(prompt, user) {
         return '금융 자산 및 계좌 정보는 관리자 전용 정보입니다. 가족 계정에서는 조회가 제한되어 있어요.';
     }
     if (/(관리자\s*페이지|주\s*서버|보조\s*서버|ai\s*서버|홈\s*서버|노트\s*9|hp\s*15|hp\s*17|ollama|올라마|pm2|서버\s*(설정|가동|상태|현황|점검|cpu|메모리|자원|디스크|업타임)|db\s*관리|시스템\s*(설정|관제|상태|현황)|어린이집|키즈노트)/.test(text)) {
-        return '시스템 관제, 어린이집 수집기 및 관리자 설정은 관리자 전용 기능입니다.';
+        return '서버 관리, 어린이집 수집기 및 관리자 설정은 관리자 전용 기능입니다.';
     }
     if (!isServiceAllowed(user, 'blood') && /(혈압|수축기|이완기|복약|약\s*먹|투약|해열제|체온)/.test(text)) {
         return '건강 관리 서비스 접근 권한이 허용되어 있지 않아요. 관리자 페이지에서 권한을 확인해 주세요.';
@@ -177,9 +177,11 @@ async function prepareOrchestrationContext({ prompt, history = [], user, prefere
         });
     })();
 
+    // 외부 검색 그라운딩 전 PII 마스킹 적용 ([규칙 3-4])
+    const { text: safePrompt, scrubbed: piiScrubbed } = scrubPromptPii(prompt, 2000);
     const [_, grounding] = await Promise.all([
         toolsTask,
-        gatherSearchGrounding({ prompt, user, neededTools }).catch(() => ({ contextText: '', sources: [] }))
+        gatherSearchGrounding({ prompt: safePrompt, user, neededTools }).catch(() => ({ contextText: '', sources: [] }))
     ]);
 
     const picked = selectChatModel(prompt, preference);
@@ -208,7 +210,6 @@ async function prepareOrchestrationContext({ prompt, history = [], user, prefere
         messages.push(...validItems);
     }
 
-    const { text: safePrompt, scrubbed: piiScrubbed } = scrubPromptPii(prompt, 2000);
     let finalUserMessage = safePrompt;
     const contextBlocks = [];
     if (/(20\d{2}\s*년|올해|내년|작년|몇\s*년|몇\s*달|몇\s*개월|며칠|남았|남은|디데이|d-?day|무슨\s*요일|오늘\s*날짜|내일\s*날짜)/i.test(safePrompt)) {

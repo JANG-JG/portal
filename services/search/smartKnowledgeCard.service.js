@@ -167,7 +167,7 @@ async function callOllamaJson(systemPrompt, userPrompt, opts = {}) {
                 { role: 'user', content: userPrompt }
             ]
         };
-        if (/gemma4|qwen3\.5/i.test(String(model || ''))) {
+        if (/gemma4|qwen3/i.test(String(model || ''))) {
             reqBody.think = false;
         }
         const res = await fetch(`${OLLAMA_HOST}/api/chat`, {
@@ -198,14 +198,18 @@ async function callOllamaJson(systemPrompt, userPrompt, opts = {}) {
 
 function callGeminiJson(apiKey, modelName, systemPrompt, userPrompt) {
     return new Promise((resolve) => {
+        const generationConfig = {
+            temperature: 0.2,
+            maxOutputTokens: 2048,
+            responseMimeType: 'application/json'
+        };
+        if (String(modelName || '').startsWith('gemini-4')) {
+            generationConfig.thinkingConfig = { thinkingLevel: 'low' };
+        }
         const payload = JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            generationConfig: {
-                temperature: 0.2,
-                maxOutputTokens: 1400,
-                responseMimeType: 'application/json'
-            }
+            generationConfig
         });
         const req = https.request({
             hostname: 'generativelanguage.googleapis.com',
@@ -229,7 +233,12 @@ function callGeminiJson(apiKey, modelName, systemPrompt, userPrompt) {
                 }
                 try {
                     const json = JSON.parse(body);
-                    const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                    const parts = json?.candidates?.[0]?.content?.parts || [];
+                    const text = parts
+                        .filter((p) => p && typeof p.text === 'string' && !p.thought)
+                        .map((p) => p.text)
+                        .join('')
+                        .trim();
                     const parsed = parseJsonSafe(text);
                     resolve({ ok: Boolean(parsed), parsed, model: modelName });
                 } catch (_) {
@@ -324,7 +333,8 @@ async function generateKnowledgeCard(user, rawQuery, options = {}) {
 
     const mediaAssets = { ...collectCardImages(external, 4), links: collectCardLinks(q, external) };
     const sources = extractCardSources(external);
-    const geminiPrompt = buildKnowledgePrompt(q, category, geminiCtx);
+    const safeGeminiQ = maskSensitiveInfo(q);
+    const geminiPrompt = buildKnowledgePrompt(safeGeminiQ, category, geminiCtx);
     const localPrompt = buildKnowledgePrompt(q, category, localCtx);
     const startMs = Date.now();
     const ttlMs = getCategoryTtlMs(category);

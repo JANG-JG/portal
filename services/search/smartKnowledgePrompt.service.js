@@ -91,7 +91,7 @@ function buildKnowledgePrompt(query, category, contextText) {
         '당신은 JG 통합 검색의 스마트 지식 카드 정리 엔진입니다.',
         '반드시 제공된 공개 검색 자료만을 근거로 자연스러운 한국어 JSON 객체 1개만 출력하세요.',
         '자료에 없는 사실이나 수치는 지어내지 말고 생략하세요.',
-        'facts는 최소 3개~최대 5개로 알차게 채우고, label과 value를 포함한 모든 텍스트는 자연스러운 한국어로 작성하세요(영문 키 금지).',
+        'facts는 최소 3개~최대 5개로 알차게 채우고, 항목명과 내용은 자연스러운 한국어로 작성하세요(JSON 필드 키는 아래 스키마 그대로 유지).',
         'summary는 핵심이 한눈에 들어오도록 1~2문장(최대 120자)으로 작성하세요.',
         'tags는 핵심 키워드 2~3개(각 10자 이내), followUps는 이 주제에서 바로 이어서 검색할 만한 구체적 꼬리 검색어 2~3개(예: "검색어 + 세부주제", 각 18자 이내)를 제안하세요.',
         `출력 JSON 스키마: {"title":"제목","subtitle":"짧은 분류/부제","tags":["키워드1","키워드2"],"summary":"1~2문장 핵심 요약","facts":[{"label":"한국어 항목명","value":"간결한 값"}],"bullets":["핵심 포인트 또는 조리 순서"]${extraSchema},"followUps":["꼬리 검색어1","꼬리 검색어2"]}`
@@ -149,18 +149,28 @@ function sanitizeCompareTable(rawTable) {
     return { headers, rows };
 }
 
+const PLACEHOLDER_ECHO_SET = new Set([
+    '한국어 항목명', '간결한 값', '핵심 포인트 또는 조리 순서', '꼬리 검색어1', '꼬리 검색어2',
+    '키워드1', '키워드2', '주재료 1', '양념 1', '대상A 값', '대상B 값', '1~2문장 핵심 요약',
+    '비교항목', '제목', '짧은 분류/부제'
+]);
+const isEchoPlaceholder = (val) => PLACEHOLDER_ECHO_SET.has(String(val || '').trim());
+
 function sanitizeCardPayload(parsed, query, category, mediaAssets, modelLabel, sources = []) {
     if (!parsed || typeof parsed !== 'object') return null;
     const meta = CATEGORY_META[category] || CATEGORY_META.concept;
-    const title = String(parsed.title || query).trim().slice(0, 60);
-    const subtitle = String(parsed.subtitle || '').trim().slice(0, 80);
-    const summary = String(parsed.summary || '').trim().slice(0, 240);
+    const rawTitle = String(parsed.title || '').trim();
+    const title = (rawTitle && !isEchoPlaceholder(rawTitle) ? rawTitle : String(query || '')).trim().slice(0, 60);
+    const rawSubtitle = String(parsed.subtitle || '').trim();
+    const subtitle = isEchoPlaceholder(rawSubtitle) ? '' : rawSubtitle.slice(0, 80);
+    const rawSummary = String(parsed.summary || '').trim();
+    const summary = isEchoPlaceholder(rawSummary) ? '' : rawSummary.slice(0, 240);
     const tags = Array.isArray(parsed.tags)
-        ? parsed.tags.map((t) => String(t || '').trim().slice(0, 16)).filter(Boolean).slice(0, 3)
+        ? parsed.tags.map((t) => String(t || '').trim().slice(0, 16)).filter((t) => t && !isEchoPlaceholder(t)).slice(0, 3)
         : [];
     const facts = Array.isArray(parsed.facts)
         ? parsed.facts
-            .filter((f) => f && f.label && f.value)
+            .filter((f) => f && f.label && f.value && !isEchoPlaceholder(f.label) && !isEchoPlaceholder(f.value))
             .slice(0, 6)
             .map((f) => ({
                 label: String(f.label).trim().slice(0, 24),
@@ -170,11 +180,11 @@ function sanitizeCardPayload(parsed, query, category, mediaAssets, modelLabel, s
     const bullets = Array.isArray(parsed.bullets)
         ? parsed.bullets
             .map((b) => String(b || '').trim().slice(0, 140))
-            .filter(Boolean)
+            .filter((b) => b && !isEchoPlaceholder(b))
             .slice(0, 6)
         : [];
     const ingredients = category === 'recipe' && Array.isArray(parsed.ingredients)
-        ? parsed.ingredients.map((i) => String(i || '').trim().slice(0, 28)).filter(Boolean).slice(0, 10)
+        ? parsed.ingredients.map((i) => String(i || '').trim().slice(0, 28)).filter((i) => i && !isEchoPlaceholder(i)).slice(0, 10)
         : [];
     const compareTable = category === 'compare' ? sanitizeCompareTable(parsed.compareTable) : null;
     const qNorm = String(query || '').trim().toLowerCase();
@@ -182,7 +192,7 @@ function sanitizeCardPayload(parsed, query, category, mediaAssets, modelLabel, s
         ? [...new Set(
             parsed.followUps
                 .map((f) => String(f || '').trim().slice(0, 28))
-                .filter((f) => f.length >= 2 && f.toLowerCase() !== qNorm)
+                .filter((f) => f.length >= 2 && f.toLowerCase() !== qNorm && !isEchoPlaceholder(f))
         )].slice(0, 3)
         : [];
 

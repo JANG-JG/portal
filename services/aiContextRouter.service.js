@@ -146,13 +146,13 @@ function buildSelectiveContext(summaryContext, intents, user = null) {
         const bloodInfo = blood 
             ? `${blood.systolic}/${blood.diastolic} mmHg (${blood.grade ? blood.grade.name : '정상'}) - ${blood.is_today_measured ? '오늘 측정 완료 ✅' : '오늘 미측정 ⚠️'}` 
             : null;
-        const medInfo = medication && medication.is_today_taken ? '오늘 복약 완료 ✅' : (medication ? '오늘 혈압약 아직 미복용 ⚠️' : null);
+        const medInfo = medication && medication.is_today_taken ? '오늘 약 복용 완료 ✅' : (medication ? '오늘 혈압약 아직 복용 전 ⚠️' : null);
         let hospInfo = null;
         if (hospital) {
             hospInfo = `다음 진료: ${hospital.displayNextVisit || '미정'} (${hospital.nextVisitDDay || '디데이 미정'}), 잔여 처방약: ${hospital.remainingPills || 0}일분`;
         }
         if (bloodInfo) parts.push(`- 🩺 혈압 건강: ${bloodInfo}`);
-        if (medInfo) parts.push(`- 💊 오늘 복약: ${medInfo}`);
+        if (medInfo) parts.push(`- 💊 오늘 약 복용: ${medInfo}`);
         if (hospInfo) parts.push(`- 🏥 병원/처방약: ${hospInfo}`);
     }
 

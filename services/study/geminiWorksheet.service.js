@@ -156,9 +156,30 @@ async function callGeminiWithPromptAndSchema(prompt, schema) {
     return { ok: false, reason: 'gemini_request_failed' };
 }
 
+function replaceChildPlaceholder(value, childName) {
+    if (typeof value === 'string') {
+        return value.replace(/\{\{아이이름\}\}/g, childName);
+    }
+    if (Array.isArray(value)) {
+        return value.map((item) => replaceChildPlaceholder(item, childName));
+    }
+    if (value && typeof value === 'object') {
+        const out = {};
+        for (const [k, v] of Object.entries(value)) {
+            out[k] = replaceChildPlaceholder(v, childName);
+        }
+        return out;
+    }
+    return value;
+}
+
 async function callGeminiStructuredJson(opts) {
     const { prompt, schema } = buildGeminiPromptAndSchema(opts);
-    return callGeminiWithPromptAndSchema(prompt, schema);
+    const res = await callGeminiWithPromptAndSchema(prompt, schema);
+    if (res.ok && res.data && opts?.childName) {
+        return { ...res, data: replaceChildPlaceholder(res.data, String(opts.childName)) };
+    }
+    return res;
 }
 
 async function generateWorksheetPayload({
@@ -403,6 +424,7 @@ async function generateAndSaveWorksheet({ childId, subject, theme = '동물 친�
 
 module.exports = {
     resolveGeminiApiKey,
+    replaceChildPlaceholder,
     generateWorksheetPayload,
     generateAndSaveWorksheet
 };

@@ -9,6 +9,7 @@
  */
 
 const { BANNED_WORDS } = require('./fallbackBank.data');
+const { scrubPromptPii } = require('../ai/aiGuardrails.service');
 
 function clampLevel(level) {
     const num = Number(level);
@@ -325,7 +326,8 @@ async function buildExtendedColoringWorksheet({
     let usedAi = false;
 
     if (typeof callGeminiJson === 'function') {
-        const { prompt, schema } = buildAiCustomColorPromptAndSchema(safeIdea);
+        const { text: maskedIdea } = scrubPromptPii(safeIdea, 40);
+        const { prompt, schema } = buildAiCustomColorPromptAndSchema(maskedIdea || '귀여운 고양이');
         const aiRes = await callGeminiJson(prompt, schema).catch(() => null);
         if (aiRes && aiRes.ok && aiRes.data) {
             const candidateSvg = buildSafeSvgFromShapes(aiRes.data.shapes, safeIdea);
