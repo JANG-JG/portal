@@ -1,0 +1,351 @@
+/**
+ * 🤖 JG 포털 로컬 AI 데일리 브리핑·Ollama HTTP 클라이언트 서비스 (aiDailyBriefing.service.js)
+ * - Ollama HTTP 요청 전송, 헬스체크, 입력 템플릿 제어 토큰 정제
+ * - 건강·날씨·일정 기반 맞춤형 데일리 브리핑 생성 및 SWR 캐시 관리
+ */
+
+const http = require('http');
+const { stripThinkTags } = require('./aiKnowledge.service');
+const { describeFeelKo, koreanizeWeatherWords } = require('./weatherKo.util');
+const { OLLAMA_HOST, getChatModel, getBalancedModel, ensureModelSlot } = require('./aiModelRouter.service');
+const { getTimeSlot } = require('./dailyBriefing.service');
+
+// 브리핑 캐시 (사용자/상태별 1시간 유효 + 동일 시간대 SWR 6시간 + 중복 추론 방지)
+const briefingCacheMap = new Map();
+const userLatestBriefingMap = new Map();
+const inFlightBriefingMap = new Map();
+const CACHE_TTL_MS = 60 * 60 * 1000; // 1시간
+const STALE_TTL_MS = 6 * 60 * 60 * 1000; // 동일 시간대 SWR 최대 6시간
+
+/**
+ * Ollama 서버에 HTTP POST 요청을 보내는 경량 헬퍼 (의존성 제로)
+ */
+async function sendOllamaRequest(endpoint, payload, timeoutMs = 45000) {
+    if (payload && payload.model) {
+        const slot = await ensureModelSlot(payload.model); // 모델 교체 시 상주 모델 언로드 (로딩 무한 대기 방지)
+        if (slot && (slot.offline || slot.forcedFallback)) {
+            return Promise.reject(new Error('OLLAMA_OFFLINE'));
+        }
+    }
+    return new Promise((resolve, reject) => {
+        try {
+            const urlObj = new URL(endpoint, OLLAMA_HOST);
+            const bodyStr = JSON.stringify(payload);
+
+            const req = http.request(urlObj, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Content-Length': Buffer.byteLength(bodyStr)
+                },
+                timeout: timeoutMs
+            }, (res) => {
+                let rawData = '';
+                res.setEncoding('utf8');
+                res.on('data', chunk => { rawData += chunk; });
+                res.on('end', () => {
+                    if (res.statusCode >= 200 && res.statusCode < 300) {
+                        try {
+                            const parsed = JSON.parse(rawData);
+                            if (parsed && typeof parsed.response === 'string') parsed.response = stripThinkTags(parsed.response);
+                            if (parsed && parsed.message && typeof parsed.message.content === 'string') {
+                                parsed.message.content = stripThinkTags(parsed.message.content);
+                            }
+                            resolve(parsed);
+                        } catch (e) {
+                            reject(new Error('응답 JSON 파싱 실패'));
+                        }
+                    } else {
+                        reject(new Error(`Ollama 오류 상태 코드: ${res.statusCode}`));
+                    }
+                });
+            });
+
+            req.on('timeout', () => {
+                req.destroy();
+                reject(new Error('Ollama 요청 시간 초과'));
+            });
+
+            req.on('error', err => reject(err));
+            req.write(bodyStr);
+            req.end();
+        } catch (err) {
+            reject(err);
+        }
+    });
+}
+
+/**
+ * 🛡️ [보안 강화] 프롬프트 템플릿 탈취 및 제어 문자 인젝션 방어 유틸리티
+ */
+function sanitizeInputText(text, maxLength = 1000) {
+    if (!text || typeof text !== 'string') return '';
+    // 모델 템플릿 제어 토큰 (<|system|>, <|user|>, <|assistant|>, <|end_of_turn|> 등) 제거
+    const cleaned = text.replace(/<\|[a-zA-Z0-9_\-:]+\|>/g, '');
+    return cleaned.slice(0, maxLength).trim();
+}
+
+/**
+ * 1. 로컬 AI 엔진 헬스체크
+ */
+async function checkAiHealth() {
+    return new Promise((resolve) => {
+        try {
+            const urlObj = new URL('/api/tags', OLLAMA_HOST);
+            const req = http.get(urlObj, { timeout: 1500 }, (res) => {
+                let data = '';
+                res.on('data', chunk => { data += chunk; });
+                res.on('end', () => {
+                    try {
+                        const parsed = JSON.parse(data);
+                        const modelBase = getChatModel().split(':')[0];
+                        const hasModel = Array.isArray(parsed.models) && parsed.models.some(m => m.name === getChatModel() || m.name === `${getChatModel()}:latest` || (getChatModel().indexOf(':') === -1 && m.name.split(':')[0] === modelBase));
+                        resolve({
+                            online: true,
+                            modelReady: hasModel,
+                            modelName: getChatModel()
+                        });
+                    } catch (e) {
+                        resolve({ online: false, error: 'JSON 응답 오류' });
+                    }
+                });
+            });
+            req.on('timeout', () => { req.destroy(); resolve({ online: false, error: '타임아웃' }); });
+            req.on('error', () => resolve({ online: false, error: '연결 실패' }));
+        } catch (e) {
+            resolve({ online: false, error: e.message });
+        }
+    });
+}
+
+/**
+ * D-Day 항목에서 오늘 기준 남은 일수 계산 (당일: 0, 내일: 1, ...)
+ */
+function parseDDayDiff(ddayItem) {
+    if (!ddayItem) return null;
+    if (ddayItem.targetDate || ddayItem.target_date) {
+        const dateStr = (ddayItem.targetDate || ddayItem.target_date).slice(0, 10);
+        const target = new Date(dateStr + 'T00:00:00+09:00');
+        const now = new Date();
+        const todayStr = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
+        const today = new Date(todayStr + 'T00:00:00+09:00');
+        if (!isNaN(target.getTime()) && !isNaN(today.getTime())) {
+            return Math.round((target - today) / (1000 * 60 * 60 * 24));
+        }
+    }
+    const dStr = String(ddayItem.dday || '').trim();
+    if (dStr === 'D-Day' || dStr === 'D-0') return 0;
+    const m = /^D-(\d+)$/.exec(dStr);
+    if (m) return parseInt(m[1], 10);
+    return null;
+}
+
+/**
+ * 브리핑 말투 후처리: 마크다운 제거 + '님아/님님' 호칭 정리 + 질문형(?) 문장 제거 + 최대 2문장 정제
+ */
+function polishBriefingTone(text) {
+    let t = String(text || '')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/[`#]/g, '')
+        .replace(/\r?\n+/g, ' ')
+        .replace(/님\s*님/g, '님')
+        .replace(/님아(?=[\s,.!~]|$)/g, '님')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    const sentences = t.split(/(?<=[.!?？。])\s+/);
+    const kept = sentences.map(s => s.trim()).filter(s => s && !/[?？]$/.test(s)).slice(0, 2);
+    t = kept.join(' ').trim();
+    return t.length >= 10 ? t : null;
+}
+
+/**
+ * 2. 로컬 AI 기반 오늘 맞춤형 데일리 건강/일정 조언 문장 생성
+ * - [원칙] /api/chat 표준 메시지 배열을 사용하여 Gemma/EXAONE 등 모든 모델 템플릿 호환
+ * - [원칙] 날씨·미세먼지·시간대·복약 상태의 인과관계 모순을 차단하고 자연스러운 1~2문장 생성
+ */
+async function generateAiDailyBriefing({ blood, medication, weather, todayEvents = [], asset = null, wiki = null, album = null, briefingHighlights = [], userName = '가족' }, forceRefresh = false) {
+    const now = Date.now();
+    const kstHour = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' })).getHours();
+    const timeSlot = getTimeSlot(kstHour);
+    const safeHighlights = Array.isArray(briefingHighlights) ? briefingHighlights.slice(0, 4) : [];
+
+    const userSlotKey = `${userName}::${timeSlot.key}`;
+    const cacheKey = [
+        userName,
+        timeSlot.key,
+        weather ? `${weather.city || ''}|${weather.condition || ''}|${weather.temp || ''}` : 'noweather',
+        medication ? (medication.is_today_taken ? 'med1' : 'med0') : 'nomed',
+        blood ? (blood.is_today_measured ? 'bp1' : 'bp0') : 'nobp',
+        Array.isArray(todayEvents) ? todayEvents.length : 0,
+        safeHighlights.map((h) => `${h.key}:${h.text}`).join('|')
+    ].join('::');
+
+    const exactCached = briefingCacheMap.get(cacheKey);
+    if (!forceRefresh && exactCached && (now - exactCached.time < CACHE_TTL_MS)) {
+        return exactCached.data;
+    }
+    const staleCached = !forceRefresh ? userLatestBriefingMap.get(userSlotKey) : null;
+    const hasValidStale = Boolean(staleCached && (now - staleCached.time < STALE_TTL_MS));
+    if (!forceRefresh && inFlightBriefingMap.has(cacheKey)) {
+        if (hasValidStale) return staleCached.data;
+        return inFlightBriefingMap.get(cacheKey);
+    }
+
+    // 1) 오늘 건강 상태 (복약 & 혈압)
+    const bloodText = blood 
+        ? `${blood.systolic}/${blood.diastolic} mmHg (${blood.grade ? blood.grade.name : '정상'}), ${blood.is_today_measured ? '오늘 측정 완료' : '오늘 아직 미측정'}` 
+        : '';
+    const medText = medication
+        ? (medication.is_today_taken ? '오늘 혈압약 복용 완료' : '오늘 혈압약 아직 복용 전(챙겨 드셔야 함)')
+        : '';
+
+    // 2) 오늘 날씨 & 대기질 (모순 없는 사실 위주 요약)
+    let weatherText = '';
+    if (weather) {
+        const feelKo = describeFeelKo(weather.feels_like || weather.temp);
+        const todayFc = (Array.isArray(weather.forecast) && weather.forecast[0]) ? weather.forecast[0] : null;
+        const minT = weather.min_temp || (todayFc ? todayFc.min : '');
+        const maxT = weather.max_temp || (todayFc ? todayFc.max : '');
+        const cond = weather.condition || '맑음';
+        const isKma = (weather.data_source === 'kma' || weather.source_label === '기상청 공식');
+        const prefix = isKma ? '[기상청 공식] ' : '';
+        const tempRange = (minT && maxT) ? `, 최저 ${minT}/최고 ${maxT}` : '';
+        const hasRainCond = /(비|눈|소나기|이슬비)/.test(cond);
+        const guideHasRain = weather.guide && /(비\/눈|우산)/.test(weather.guide);
+        const rainPop = todayFc && todayFc.rain && todayFc.rain !== '-' ? parseInt(todayFc.rain, 10) : 0;
+        const rainStatus = (hasRainCond || (!Number.isNaN(rainPop) && rainPop >= 60) || (guideHasRain && hasRainCond))
+            ? `, 비/눈 소식 있음${!Number.isNaN(rainPop) && rainPop > 0 ? `(강수확률 ${rainPop}%)` : ''}`
+            : ', 비 소식 없음';
+        const pm10Status = (weather.air_quality && weather.air_quality.pm10 && weather.air_quality.pm10 !== '-')
+            ? (weather.air_quality.pm10_status || '보통') : '';
+        const airText = pm10Status ? `, 미세먼지 ${pm10Status}` : '';
+        weatherText = `${prefix}${weather.city || '계룡'} 현재 ${weather.temp || ''}, ${cond}${feelKo ? `, 체감 ${feelKo}` : ''}${tempRange}${rainStatus}${airText}`;
+    }
+
+    // 3) 오늘 당일 캘린더 일정 (오늘 일정이 있는 경우만)
+    let eventText = '';
+    if (Array.isArray(todayEvents) && todayEvents.length > 0) {
+        eventText = todayEvents.map(e => `${e.event_time ? e.event_time.slice(0, 5) + ' ' : ''}${e.title}`).join(', ');
+    }
+
+    // 4) D-Day 엄격 필터링: 오직 오늘 당일(D-Day) 또는 3일 이내 초임박 일정만 허용 (먼 D-Day 완전 배제)
+    let nearDdayText = '';
+    if (wiki && Array.isArray(wiki.ddays)) {
+        const urgentDdays = [];
+        for (const item of wiki.ddays) {
+            const diff = parseDDayDiff(item);
+            if (diff === null) continue;
+            if (diff === 0) urgentDdays.push(`오늘이 [${item.title}] D-Day 당일입니다`);
+            else if (diff === 1) urgentDdays.push(`내일이 [${item.title}] (D-1)입니다`);
+            else if (diff >= 2 && diff <= 3) urgentDdays.push(`[${item.title}] 일정이 D-${diff}일 남았습니다`);
+        }
+        if (urgentDdays.length > 0) nearDdayText = urgentDdays.slice(0, 2).join(', ');
+    }
+
+    // 상황 데이터 조합
+    const situationLines = [
+        `- 사용자: ${userName}님`,
+        `- 현재 시각대: ${timeSlot.label} (${kstHour}시경)`
+    ];
+    if (weatherText) situationLines.push(`- 오늘 날씨: ${weatherText}`);
+    if (medText) situationLines.push(`- 오늘 약 복용: ${medText}`);
+    if (bloodText) situationLines.push(`- 오늘 혈압: ${bloodText}`);
+    if (eventText) situationLines.push(`- 오늘 일정: ${eventText}`);
+    if (nearDdayText) situationLines.push(`- 임박 디데이: ${nearDdayText}`);
+    if (safeHighlights.length > 0) {
+        situationLines.push(`- 생활 한 줄 요약: ${safeHighlights.map((h) => `[${h.label}] ${h.text}`).join(' / ')}`);
+    }
+
+    const situationText = situationLines.join('\n');
+
+    const systemPrompt = `당신은 가족 구성원의 하루를 다정하고 논리적으로 챙겨주는 스마트 홈 비서입니다.
+주어진 [오늘 상황]만을 근거로 가장 중요한 1~2가지를 자연스럽게 연결해 1~2문장의 조언을 작성하세요.
+
+[작성 규칙]
+1. 반드시 "${userName}님,"으로 시작하고, 모든 문장은 부드러운 존댓말 평서문('~세요', '~해요')으로 끝내세요. (질문형 '?' 금지)
+2. 마크다운(**강조**, # 제목, - 목록)이나 줄바꿈 없이 자연스러운 문장으로만 이어 쓰세요.
+3. 문장 간 인과관계가 모순되지 않게 작성하세요.
+   - 미세먼지가 '좋음'/'보통'이고 비·눈 소식이 없으면 실내 대피를 권하지 마세요.
+   - '실내 휴식'과 '외출 추천'을 동시에 쓰지 말고 날씨·시각대에 맞는 한 방향만 권하세요.
+   - 비·눈 소식이 있거나 미세먼지가 '나쁨' 이상일 때만 우산·마스크·실내 활동을 권하세요.
+4. 현재 시각대(${timeSlot.label}, ${kstHour}시경)에 맞춰 아침·낮에는 외출 준비·겉옷·일정을, 저녁·밤에는 휴식·마무리·혈압·약 복용 확인을 권하세요.
+5. 제공된 사실만 사용하고 없는 지역·온도·혈압 수치는 절대 지어내지 마세요.`;
+
+    const userPrompt = `[오늘 상황]\n${situationText}\n\n[조언]:`;
+    const briefingModel = getBalancedModel() || getChatModel();
+
+    const runInference = (async () => {
+        try {
+            const briefingBody = {
+                model: briefingModel,
+                messages: [
+                    { role: 'system', content: systemPrompt },
+                    { role: 'user', content: userPrompt }
+                ],
+                stream: false,
+                keep_alive: '24h',
+                options: {
+                    temperature: 0.4,
+                    top_p: 0.9,
+                    num_ctx: 8192,
+                    num_predict: 220
+                }
+            };
+            if (/gemma4|qwen3/i.test(String(briefingModel || ''))) {
+                briefingBody.think = false;
+            }
+            const result = await sendOllamaRequest('/api/chat', briefingBody, 90000);
+
+            const rawContent = (result && result.message && result.message.content) || (result && result.response) || '';
+            if (rawContent) {
+                let cleanText = koreanizeWeatherWords(rawContent.trim());
+                // 토큰 상한 도달로 문장 중간에서 끊긴 경우: 마지막 완결 문장까지만 사용 (없으면 기본 브리핑 폴백)
+                if (result.done_reason === 'length') {
+                    const lastEnd = Math.max(cleanText.lastIndexOf('.'), cleanText.lastIndexOf('!'), cleanText.lastIndexOf('?'), cleanText.lastIndexOf('요'));
+                    if (lastEnd < 10) return null;
+                    cleanText = cleanText.slice(0, lastEnd + 1).trim();
+                }
+                // 말투 정리: 마크다운 제거 + '님아' 호칭 교정 + 질문형 문장 제거
+                cleanText = polishBriefingTone(cleanText);
+                if (!cleanText) return null;
+                const entry = {
+                    success: true,
+                    message: cleanText,
+                    generatedAt: new Date().toISOString(),
+                    model: briefingModel
+                };
+                const savedAt = Date.now();
+                if (briefingCacheMap.size >= 20) {
+                    briefingCacheMap.delete(briefingCacheMap.keys().next().value);
+                }
+                briefingCacheMap.set(cacheKey, { data: entry, time: savedAt });
+                userLatestBriefingMap.set(userSlotKey, { data: entry, time: savedAt });
+                return entry;
+            }
+        } catch (err) {
+            console.warn('[AiAssistant] 로컬 AI 브리핑 생성 실패 (폴백 사용):', err.message);
+        }
+
+        return null;
+    })();
+
+    inFlightBriefingMap.set(cacheKey, runInference);
+    runInference.finally(() => {
+        if (inFlightBriefingMap.get(cacheKey) === runInference) {
+            inFlightBriefingMap.delete(cacheKey);
+        }
+    });
+
+    if (hasValidStale) {
+        runInference.catch(() => {});
+        return staleCached.data;
+    }
+    return runInference;
+}
+
+module.exports = {
+    sendOllamaRequest,
+    sanitizeInputText,
+    checkAiHealth,
+    generateAiDailyBriefing
+};
