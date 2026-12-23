@@ -45,7 +45,7 @@
                         <td>${remainText}</td>
                         <td>${takenBadge}</td>
                     </tr>`;
-                }).join('') : '<tr><td colspan="5" style="text-align:center; padding:1rem; color:#64748b;">등록된 복약 일정이 없습니다.</td></tr>';
+                }).join('') : '<tr><td colspan="5" style="text-align:center; padding:1rem; color:#64748b;">등록된 약 복용 일정이 없습니다.</td></tr>';
             }
 
             const hospBody = document.getElementById('bloodCareHospBody');

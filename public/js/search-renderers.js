@@ -308,7 +308,7 @@
                     url: 'https://blood.j-jg.cc/dashboard.html#hospital'
                 }));
             });
-            shownCount += appendSection(mount, { icon: '💊', title: '처방약 · 복약 관리' }, r.medications, (sec, items) => {
+            shownCount += appendSection(mount, { icon: '💊', title: '처방약 · 약 챙겨먹기' }, r.medications, (sec, items) => {
                 renderListItems(sec, items, query, (m) => ({
                     title: `${m.med_name} (${m.target_label})`,
                     desc: m.dosage_note,

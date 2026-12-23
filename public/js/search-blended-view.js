@@ -179,7 +179,7 @@
             desc: m.dosage_note || '',
             source: '약 챙겨먹기',
             badgeIcon: '💊',
-            categoryBadge: { label: '💊 복약 관리', tone: 'internal' },
+            categoryBadge: { label: '💊 약 챙겨먹기', tone: 'internal' },
             url: m.url
         }));
         (r.assets || []).slice(0, 1).forEach((a) => internalPool.push({

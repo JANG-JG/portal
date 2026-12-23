@@ -410,6 +410,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     } catch (e) {}
 
+    if (currentAdminTab !== 'tab-overview' && typeof window.loadOverviewData === 'function') window.loadOverviewData();
     if (typeof window.startOverviewPolling === 'function') window.startOverviewPolling();
     initAdminSwipeGestures();
     setTimeout(() => {

@@ -99,10 +99,10 @@
             chip.className = 'briefing-chip chip-warning';
             if (iconEl) iconEl.textContent = '💊';
             titleEl.textContent = health.headline || '오늘 약을 아직 안 챙겨드셨어요';
-            descEl.textContent = health.subText || '규칙적인 복약이 혈압 관리의 기본입니다.';
+            descEl.textContent = health.subText || '규칙적인 약 복용이 혈압 관리의 기본입니다.';
             if (actionWrap) {
                 actionWrap.innerHTML = `
-                    <button type="button" class="briefing-action-btn btn-warning" onclick="handleBriefingQuickMed(event)" title="클릭 시 오늘 복약 즉시 기록">
+                    <button type="button" class="briefing-action-btn btn-warning" onclick="handleBriefingQuickMed(event)" title="클릭 시 오늘 약 복용 즉시 기록">
                         <span>💊</span><span>약 먹었어요</span>
                     </button>
                 `;

@@ -239,7 +239,7 @@
 
     function renderPersonalHealth(mount, d) {
         const card = makeEl('div', 'jg-smart-card jg-sc-card jg-sc-personal');
-        card.appendChild(makeEl('span', 'jg-smart-badge', `💊 ${d.title || '내 건강 · 복약 · 병원'}`));
+        card.appendChild(makeEl('span', 'jg-smart-badge', `💊 ${d.title || '내 건강 · 약 복용 · 병원'}`));
 
         if (Array.isArray(d.meds) && d.meds.length > 0) {
             card.appendChild(makeEl('div', 'jg-sc-sec-title', '복용 중인 약'));

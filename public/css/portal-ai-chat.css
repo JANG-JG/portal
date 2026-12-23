@@ -473,6 +473,15 @@ body:has(#jg-global-breaking-bar.jg-breaking-active) .ai-chat-window {
     body.ai-chat-modal-open { overflow: hidden !important; touch-action: none !important; }
 }
 
+@media (max-width: 480px) {
+    .ai-fab-btn {
+        height: 40px;
+        padding: 0 0.8rem;
+        font-size: 0.78rem;
+        right: 12px;
+    }
+}
+
 /* ==============================================================================
  * 🖥️ 데스크탑 고해상도 시원한 대화창 확대 (가독성 및 정리 텍스트 쾌적 뷰)
  * ============================================================================== */
