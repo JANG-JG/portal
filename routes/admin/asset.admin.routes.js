@@ -151,7 +151,7 @@ router.get('/ai-checkup', async (req, res) => {
                           alert_sent, duration_ms, status, error_message, created_at
                    FROM ai_checkup_reports ORDER BY id DESC LIMIT 20`);
 
-        const [statRow, settingRows, intelStatRow, alertStatRow, stockAlertLogs, snapshotStatRow, benchMetaRow, goalRows, divYieldRow] = await Promise.all([
+        const [statRow, settingRows, intelStatRow, alertStatRow, stockAlertLogs, snapshotStatRow, benchMetaRow, goalRows, divYieldRow, brokerProviders, brokerAccounts, brokerSyncStatRow, brokerSyncLogs] = await Promise.all([
             dbGet(`SELECT COUNT(*) as total_count,
                           COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) as ok_count,
                           COALESCE(AVG(duration_ms), 0) as avg_ms
@@ -163,7 +163,14 @@ router.get('/ai-checkup', async (req, res) => {
             dbGet("SELECT COUNT(*) as snap_days, MAX(snapshot_date) as latest_date FROM portfolio_daily_snapshots WHERE account_scope = 'ALL'"),
             dbGet('SELECT COUNT(*) as sym_count FROM market_history_meta'),
             dbAll('SELECT key, target_krw, updated_at FROM portfolio_goals'),
-            dbGet('SELECT COUNT(*) as cached_div_count FROM dividend_yield_cache')
+            dbGet('SELECT COUNT(*) as cached_div_count FROM dividend_yield_cache'),
+            dbAll('SELECT provider, key_masked, enabled, updated_at FROM broker_credentials ORDER BY provider ASC').catch(() => []),
+            dbAll('SELECT id, account_name, broker, sync_mode, broker_provider, last_synced_at, last_sync_status FROM accounts ORDER BY id ASC').catch(() => []),
+            dbGet(`SELECT COUNT(*) as total_count,
+                          COALESCE(SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END), 0) as ok_count,
+                          COALESCE(SUM(CASE WHEN status != 'success' THEN 1 ELSE 0 END), 0) as err_count
+                   FROM broker_sync_logs`).catch(() => ({})),
+            dbAll('SELECT id, provider, account_name, trigger_type, status, changed_count, duration_ms, message, created_at FROM broker_sync_logs ORDER BY id DESC LIMIT 15').catch(() => [])
         ]);
 
         const reports = (rawReports || []).map((r) => {
@@ -243,6 +250,16 @@ router.get('/ai-checkup', async (req, res) => {
                 goalsCount: (goalRows || []).length,
                 cachedDividendSymbols: divYieldRow?.cached_div_count || 0
             },
+            brokerSync: {
+                providers: brokerProviders || [],
+                accounts: brokerAccounts || [],
+                stats: {
+                    totalCount: brokerSyncStatRow?.total_count || 0,
+                    okCount: brokerSyncStatRow?.ok_count || 0,
+                    errCount: brokerSyncStatRow?.err_count || 0
+                },
+                logs: brokerSyncLogs || []
+            },
             supportedGeminiModels: [
                 'gemini-4-hydrogen',
                 'gemini-3.5-flash-lite',
@@ -258,7 +275,10 @@ router.get('/ai-checkup', async (req, res) => {
                 geminiModel: ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-neon'].includes(settings.gemini_model)
                     ? settings.gemini_model
                     : '',
-                localModel: settings.local_model || ''
+                localModel: settings.local_model || '',
+                aiProvider: ['local_first', 'local_only', 'gemini_first'].includes(settings.ai_provider)
+                    ? settings.ai_provider
+                    : 'local_first'
             },
             reports
         });
@@ -306,6 +326,9 @@ router.put('/ai-checkup/settings', async (req, res) => {
         }
         if (typeof body.localModel === 'string') {
             await dbRun(upsertSql, ['local_model', body.localModel.trim()]);
+        }
+        if (['local_first', 'local_only', 'gemini_first'].includes(body.aiProvider)) {
+            await dbRun(upsertSql, ['ai_provider', body.aiProvider]);
         }
 
         res.json({ success: true, message: '자산 AI 점검 설정이 저장되었습니다.' });

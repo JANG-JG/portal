@@ -151,6 +151,34 @@
                         `;
                     }).join('');
             }
+
+            // 일일 AI 뉴스 브리핑 생성 통계 및 최근 이력
+            const dbStats = data.dailyBriefingStats || {};
+            const dbBadge = document.getElementById('newsDailyBriefingBadge');
+            if (dbBadge) {
+                const avgText = dbStats.avgMs ? ` · 평균 ${(dbStats.avgMs / 1000).toFixed(1)}초` : '';
+                dbBadge.textContent = `누적 ${Number(dbStats.totalCount || 0).toLocaleString()}건 (로컬 ${Number(dbStats.ollamaCount || 0)} · Gemini ${Number(dbStats.geminiCount || 0)})${avgText}`;
+            }
+
+            const dbBody = document.getElementById('newsDailyBriefingsBody');
+            if (dbBody) {
+                const rows = Array.isArray(data.dailyBriefings) ? data.dailyBriefings : [];
+                dbBody.innerHTML = rows.length === 0
+                    ? '<tr><td colspan="5" style="text-align:center; padding:1.2rem; color:#94a3b8;">아직 생성된 일일 AI 뉴스 브리핑 이력이 없습니다.</td></tr>'
+                    : rows.map(b => {
+                        const engLabel = b.engine === 'ollama' ? '로컬 Ollama' : (b.engine === 'gemini' ? 'Gemini' : safeEsc(b.engine || '-'));
+                        const durText = b.duration_ms ? `${(Number(b.duration_ms) / 1000).toFixed(1)}초` : '-';
+                        return `
+                            <tr>
+                                <td style="font-size:0.8rem; white-space:nowrap;"><strong>${safeEsc(b.briefing_date || '-')}</strong> <span style="color:#64748b;">(${safeEsc(b.slot_label || '수동')})</span></td>
+                                <td style="font-size:0.8rem; white-space:nowrap;">${engLabel} <span style="color:#64748b;">${safeEsc(b.model || '')}</span></td>
+                                <td style="font-size:0.8rem; white-space:nowrap;">기사 ${Number(b.article_count || 0)} · 이슈 ${Number(b.cluster_count || 0)} · 종목 ${Number(b.portfolio_match_count || 0)}</td>
+                                <td style="font-size:0.78rem; color:#475569; white-space:nowrap;">${durText}</td>
+                                <td style="font-size:0.77rem; color:#64748b; white-space:nowrap;">${safeEsc(fmtKst(b.created_at, 'short'))}</td>
+                            </tr>
+                        `;
+                    }).join('');
+            }
         } catch (err) {
             console.error('[admin-ai-news-audit] 뉴스 AI 관제 조회 실패:', err);
         }

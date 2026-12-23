@@ -203,7 +203,8 @@ router.get('/events', (req, res) => {
             }
         });
     }).catch(e => {
-        res.status(500).json({ success: false, message: '건강 이벤트 로그 조회 실패: ' + e.message });
+        console.error('[admin/blood/events] 조회 실패:', e && e.message ? e.message : e);
+        res.status(500).json({ success: false, message: '건강 이벤트 로그 조회 실패' });
     });
 });
 
@@ -237,8 +238,10 @@ router.get('/care-summary', (req, res) => {
                FROM health_fever_logs
                ORDER BY taken_at DESC LIMIT 20`),
         dbAll(`SELECT COUNT(*) AS cnt FROM health_child_growth_logs`).catch(() => [{ cnt: 0 }]),
-        dbAll(`SELECT COUNT(*) AS cnt FROM health_child_vaccines WHERE status = 'done'`).catch(() => [{ cnt: 0 }])
-    ]).then(([medications, todayMedLogs, hospitalVisits, childProfiles, feverLogs, growthCntRows, vaxCntRows]) => {
+        dbAll(`SELECT COUNT(*) AS cnt FROM health_child_vaccines WHERE status = 'done'`).catch(() => [{ cnt: 0 }]),
+        dbAll(`SELECT COUNT(*) AS cnt, ROUND(AVG(CASE WHEN duration_ms > 0 THEN duration_ms ELSE NULL END), 0) AS avg_ms FROM health_ai_reports`),
+        dbAll(`SELECT id, user_id, period_days, model_used, engine, duration_ms, created_at FROM health_ai_reports ORDER BY id DESC LIMIT 10`)
+    ]).then(([medications, todayMedLogs, hospitalVisits, childProfiles, feverLogs, growthCntRows, vaxCntRows, aiReportStatRows, aiReports]) => {
         const refillWarnings = medications.filter(
             (m) => m.remain_count !== null && m.remain_count !== undefined &&
                    Number(m.remain_count) <= Number(m.refill_warn_threshold || 3)
@@ -246,6 +249,7 @@ router.get('/care-summary', (req, res) => {
         const upcomingHospitals = hospitalVisits.filter(
             (v) => v.next_visit_date && v.next_visit_date >= today
         ).length;
+        const aiStat = (aiReportStatRows && aiReportStatRows[0]) || {};
 
         res.json({
             success: true,
@@ -258,13 +262,16 @@ router.get('/care-summary', (req, res) => {
                 childCount: childProfiles.length,
                 recentFeverCount: feverLogs.length,
                 childGrowthLogCount: Number((growthCntRows && growthCntRows[0] && growthCntRows[0].cnt) || 0),
-                childVaccineDoneCount: Number((vaxCntRows && vaxCntRows[0] && vaxCntRows[0].cnt) || 0)
+                childVaccineDoneCount: Number((vaxCntRows && vaxCntRows[0] && vaxCntRows[0].cnt) || 0),
+                aiReportTotalCount: Number(aiStat.cnt || 0),
+                aiReportAvgMs: Number(aiStat.avg_ms || 0)
             },
             medications,
             todayMedLogs,
             hospitalVisits,
             childProfiles,
-            feverLogs
+            feverLogs,
+            aiReports: aiReports || []
         });
     }).catch((err) => {
         console.error('[admin/blood/care-summary] 조회 실패:', err.message);

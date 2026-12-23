@@ -81,6 +81,29 @@
                     <td style="font-size:0.82rem; color:#64748b;">${esc(f.memo || '-')}</td>
                 </tr>`).join('') : '<tr><td colspan="5" style="text-align:center; padding:1rem; color:#64748b;">최근 아이 체온·해열제 기록이 없습니다.</td></tr>';
             }
+
+            const aiBadge = document.getElementById('bloodAiReportSummaryBadge');
+            if (aiBadge) {
+                const total = Number(st.aiReportTotalCount || 0);
+                const avgSec = st.aiReportAvgMs ? ` · 평균 ${(Number(st.aiReportAvgMs) / 1000).toFixed(1)}초` : '';
+                aiBadge.textContent = `누적 ${total.toLocaleString()}건${avgSec}`;
+            }
+
+            const aiBody = document.getElementById('bloodAiReportsBody');
+            if (aiBody) {
+                const reports = Array.isArray(data.aiReports) ? data.aiReports : [];
+                aiBody.innerHTML = reports.length ? reports.map((r) => {
+                    const durText = r.duration_ms ? `${(Number(r.duration_ms) / 1000).toFixed(1)}초` : '-';
+                    const engineLabel = r.engine === 'gemini' ? 'Gemini' : (r.engine === 'ollama' ? '로컬 Ollama' : esc(r.engine || '-'));
+                    return `<tr>
+                        <td style="font-size:0.82rem; white-space:nowrap;">${esc((r.created_at || '').replace('T', ' ').slice(0, 16))}</td>
+                        <td><strong>${esc(r.user_id || '-')}</strong></td>
+                        <td>${Number(r.period_days || 0)}일</td>
+                        <td style="font-size:0.82rem;">${engineLabel} <span style="color:#64748b;">${esc(r.model_used || '')}</span></td>
+                        <td style="font-size:0.82rem; white-space:nowrap;">${durText}</td>
+                    </tr>`;
+                }).join('') : '<tr><td colspan="5" style="text-align:center; padding:1rem; color:#64748b;">생성된 AI 건강 리포트 이력이 없습니다.</td></tr>';
+            }
         } catch (err) {
             const medBody = document.getElementById('bloodCareMedsBody');
             if (medBody) medBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1rem; color:#ef4444;">현황을 불러오지 못했습니다.</td></tr>';

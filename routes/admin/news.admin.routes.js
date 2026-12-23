@@ -388,6 +388,24 @@ router.get('/ai-governance', async (req, res) => {
             (e, rows) => r(rows || [])
         ));
 
+        const dailyBriefingStats = await new Promise(r => newsDb.get(
+            `SELECT
+                COUNT(*) AS totalCount,
+                SUM(CASE WHEN engine = 'ollama' THEN 1 ELSE 0 END) AS ollamaCount,
+                SUM(CASE WHEN engine = 'gemini' THEN 1 ELSE 0 END) AS geminiCount,
+                ROUND(AVG(CASE WHEN duration_ms > 0 THEN duration_ms ELSE NULL END), 0) AS avgMs
+             FROM daily_ai_briefings`,
+            (e, row) => r(e ? {} : (row || {}))
+        ));
+
+        const dailyBriefings = await new Promise(r => newsDb.all(
+            `SELECT id, briefing_date, slot_label, engine, model, duration_ms,
+                    article_count, portfolio_match_count, cluster_count, created_at
+             FROM daily_ai_briefings
+             ORDER BY id DESC LIMIT 12`,
+            (e, rows) => r(e ? [] : (rows || []))
+        ));
+
         res.json({
             success: true,
             summaryStats: {
@@ -400,6 +418,13 @@ router.get('/ai-governance', async (req, res) => {
                 geminiQuota
             },
             summaryLogs,
+            dailyBriefingStats: {
+                totalCount: dailyBriefingStats.totalCount || 0,
+                ollamaCount: dailyBriefingStats.ollamaCount || 0,
+                geminiCount: dailyBriefingStats.geminiCount || 0,
+                avgMs: dailyBriefingStats.avgMs || 0
+            },
+            dailyBriefings,
             breaking: {
                 activeCount: activeBreakingRow.cnt || 0,
                 pushLogs: breakingPushLogs,
@@ -412,7 +437,8 @@ router.get('/ai-governance', async (req, res) => {
             telegramHistory
         });
     } catch (e) {
-        res.status(500).json({ success: false, message: '뉴스 AI·속보 관제 데이터 조회 실패: ' + e.message });
+        console.error('[admin/news/ai-governance] 조회 실패:', e && e.message ? e.message : e);
+        res.status(500).json({ success: false, message: '뉴스 AI·속보 관제 데이터 조회 실패' });
     }
 });
 

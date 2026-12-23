@@ -18,6 +18,16 @@ const {
 const { getModuleMetrics, getAllModulesKpiSummary } = require('../services/moduleMetrics.service');
 const { getDashboardState, saveDashboardConfig, resetDashboardConfig } = require('../services/dashboardConfig.service');
 
+const INTERNAL_ERR_RE = /SQLITE_|ENOENT|EACCES|ECONN|TypeError|ReferenceError|SyntaxError|Cannot read|not a function|stack/i;
+function safeClientError(err, fallback, tag) {
+    const msg = err && typeof err.message === 'string' ? err.message.trim() : '';
+    if (!msg || msg.length > 120 || INTERNAL_ERR_RE.test(msg)) {
+        console.error(`[modules:${tag}]`, err && err.message ? err.message : err);
+        return fallback;
+    }
+    return msg;
+}
+
 /**
  * DB에서 사용자의 최신 allowed_services 및 role을 가져오는 헬퍼
  * @param {object} reqUser - JWT 토큰에서 디코딩된 req.user
@@ -133,7 +143,7 @@ router.patch('/admin/:id/toggle', authenticateToken, requireAdmin, (req, res) =>
             module: updated
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '상태 변경 실패' });
+        res.status(400).json({ success: false, message: safeClientError(err, '상태 변경 실패', 'toggle') });
     }
 });
 
@@ -147,7 +157,7 @@ router.post('/admin', authenticateToken, requireAdmin, (req, res) => {
             module: created
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '모듈 등록 실패' });
+        res.status(400).json({ success: false, message: safeClientError(err, '모듈 등록 실패', 'create') });
     }
 });
 
@@ -165,7 +175,7 @@ router.put('/admin/reorder', authenticateToken, requireAdmin, (req, res) => {
             modules: updatedList
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '순서 재정렬 실패' });
+        res.status(400).json({ success: false, message: safeClientError(err, '순서 재정렬 실패', 'reorder') });
     }
 });
 
@@ -180,7 +190,7 @@ router.put('/admin/:id', authenticateToken, requireAdmin, (req, res) => {
             module: updated
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '모듈 수정 실패' });
+        res.status(400).json({ success: false, message: safeClientError(err, '모듈 수정 실패', 'update') });
     }
 });
 
@@ -198,7 +208,7 @@ router.patch('/admin/:id/move', authenticateToken, requireAdmin, (req, res) => {
             modules: updatedList
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '순서 이동 실패' });
+        res.status(400).json({ success: false, message: safeClientError(err, '순서 이동 실패', 'move') });
     }
 });
 
@@ -211,7 +221,7 @@ router.delete('/admin/:id', authenticateToken, requireAdmin, (req, res) => {
             message: `모듈 [${req.params.id}]이(가) 안전하게 삭제되었습니다.`
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '모듈 삭제 실패' });
+        res.status(400).json({ success: false, message: safeClientError(err, '모듈 삭제 실패', 'delete') });
     }
 });
 
@@ -226,7 +236,7 @@ router.get('/:id/metrics', authenticateToken, async (req, res) => {
         const metrics = await getModuleMetrics(req.params.id);
         res.json(metrics);
     } catch (err) {
-        res.status(404).json({ success: false, message: err.message || '메트릭 조회 실패' });
+        res.status(404).json({ success: false, message: safeClientError(err, '메트릭 조회 실패', 'metrics') });
     }
 });
 
@@ -265,7 +275,7 @@ router.put('/dashboard/config', authenticateToken, requireAdmin, (req, res) => {
             sections: saved.sections
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '대시보드 설정 저장 실패' });
+        res.status(400).json({ success: false, message: safeClientError(err, '대시보드 설정 저장 실패', 'saveDashboard') });
     }
 });
 

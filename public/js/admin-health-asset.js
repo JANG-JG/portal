@@ -515,12 +515,20 @@ async function loadAssetAiCheckupAdmin() {
                 </div>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; margin-bottom:12px;">
+                <div style="flex:1; min-width:200px;">
+                    <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:4px;">🧭 1단계 공개 시황 추론 방식</label>
+                    <select id="adminAssetAiProvider" style="width:100%; height:34px; border:1px solid #cbd5e1; border-radius:6px; padding:0 8px; font-size:0.82rem; background:#fff;">
+                        <option value="local_first" ${(cfg.aiProvider || 'local_first') === 'local_first' ? 'selected' : ''}>🏠 로컬 우선 + 실패 시 Gemini 폴백 (기본)</option>
+                        <option value="local_only" ${cfg.aiProvider === 'local_only' ? 'selected' : ''}>🔒 로컬 Ollama 전용 (외부 API 차단)</option>
+                        <option value="gemini_first" ${cfg.aiProvider === 'gemini_first' ? 'selected' : ''}>🌐 Gemini 우선 + 실패 시 로컬 폴백</option>
+                    </select>
+                </div>
                 <div style="flex:1; min-width:180px;">
-                    <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:4px;">🌐 1단계 공개 시황·종목뉴스 모델 (Gemini)</label>
+                    <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:4px;">🌐 1단계 폴백/예비 모델 (Gemini)</label>
                     <select id="adminAssetGeminiModel" style="width:100%; height:34px; border:1px solid #cbd5e1; border-radius:6px; padding:0 8px; font-size:0.82rem; background:#fff;">${geminiOpts}</select>
                 </div>
                 <div style="flex:1; min-width:180px;">
-                    <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:4px;">🏠 2단계 내 자산 모델 (로컬 Ollama)</label>
+                    <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:4px;">🏠 로컬 Ollama 모델 (1·2단계 공용)</label>
                     <select id="adminAssetLocalModel" style="width:100%; height:34px; border:1px solid #cbd5e1; border-radius:6px; padding:0 8px; font-size:0.82rem; background:#fff;">${localOpts}</select>
                 </div>
                 <button type="button" onclick="saveAssetAiCheckupModels()" style="height:34px; padding:0 14px; border:none; border-radius:6px; background:#2563eb; color:#fff; font-size:0.82rem; font-weight:700; cursor:pointer;">모델 저장</button>
@@ -541,12 +549,108 @@ async function loadAssetAiCheckupAdmin() {
                 </div>
             </details>
         `;
+
+        renderAssetBrokerSyncAdmin(panel, data.brokerSync);
     } catch (e) {
         console.error('자산 AI 점검 관리자 로드 오류:', e);
     }
 }
 
+function renderAssetBrokerSyncAdmin(anchorPanel, brokerSync) {
+    if (!anchorPanel || !anchorPanel.parentNode) return;
+    let syncPanel = document.getElementById('adminAssetBrokerSyncPanel');
+    if (!syncPanel) {
+        syncPanel = document.createElement('div');
+        syncPanel.id = 'adminAssetBrokerSyncPanel';
+        syncPanel.className = 'admin-card';
+        syncPanel.style.cssText = 'margin-bottom:1.25rem; background:#ffffff; border:1px solid #e2e8f0;';
+        anchorPanel.parentNode.insertBefore(syncPanel, anchorPanel.nextSibling);
+    }
+
+    const bs = brokerSync || {};
+    const providers = Array.isArray(bs.providers) ? bs.providers : [];
+    const accounts = Array.isArray(bs.accounts) ? bs.accounts : [];
+    const stats = bs.stats || {};
+    const logs = Array.isArray(bs.logs) ? bs.logs : [];
+
+    const providerName = (p) => (p === 'nh_plug' ? 'NH투자증권' : (p === 'toss_openapi' ? '토스증권' : (p || '-')));
+    const modeLabel = (m) => (m === 'api_auto' ? 'API 자동' : (m === 'webhook_auto' ? '웹훅 자동' : '월 1회 수동'));
+
+    const providerBadges = providers.length
+        ? providers.map((p) => {
+            const on = Number(p.enabled) === 1;
+            const style = on
+                ? 'background:#f8fafc; border:1px solid #cbd5e1; color:#0f172a;'
+                : 'background:#f1f5f9; border:1px solid #e2e8f0; color:#64748b;';
+            return `<span style="display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:6px; font-size:0.76rem; ${style}">
+                <strong>${escapeHtml(providerName(p.provider))}</strong>
+                <span>${on ? '연결됨' : '중지'}</span>
+                ${p.key_masked ? `<code style="font-size:0.72rem; color:#475569;">${escapeHtml(p.key_masked)}</code>` : ''}
+            </span>`;
+        }).join('')
+        : '<span style="font-size:0.8rem; color:#64748b;">등록된 증권사 API 자격증명이 없습니다.</span>';
+
+    const apiAutoCount = accounts.filter((a) => a.sync_mode === 'api_auto').length;
+    const webhookCount = accounts.filter((a) => a.sync_mode === 'webhook_auto').length;
+    const manualCount = accounts.filter((a) => a.sync_mode === 'monthly_manual').length;
+
+    const accSummary = accounts.length
+        ? accounts.map((a) => {
+            const statusText = a.last_sync_status === 'success' ? '정상' : (a.last_sync_status ? escapeHtml(a.last_sync_status) : '대기');
+            return `<span style="display:inline-block; padding:2px 7px; border-radius:6px; border:1px solid #e2e8f0; background:#f8fafc; font-size:0.74rem; color:#334155;">
+                ${escapeHtml(a.account_name || a.broker || '계좌')} · ${escapeHtml(modeLabel(a.sync_mode))} (${statusText})
+            </span>`;
+        }).join('')
+        : '<span style="font-size:0.78rem; color:#64748b;">연결된 계좌 없음</span>';
+
+    const logRows = logs.map((l) => {
+        const ok = l.status === 'success';
+        const badge = ok
+            ? '<span style="display:inline-block; padding:2px 7px; border-radius:999px; background:#f1f5f9; color:#166534; border:1px solid #bbf7d0; font-size:0.72rem; font-weight:700; white-space:nowrap;">성공</span>'
+            : '<span style="display:inline-block; padding:2px 7px; border-radius:999px; background:#fef2f2; color:#991b1b; border:1px solid #fecaca; font-size:0.72rem; font-weight:700; white-space:nowrap;">확인필요</span>';
+        const dur = l.duration_ms ? `${(Number(l.duration_ms) / 1000).toFixed(1)}초` : '-';
+        return `
+            <tr>
+                <td style="font-size:0.77rem; color:#64748b; white-space:nowrap;">${escapeHtml((l.created_at || '').replace('T', ' ').slice(0, 16))}</td>
+                <td style="font-size:0.8rem; white-space:nowrap;"><strong>${escapeHtml(providerName(l.provider))}</strong>${l.account_name ? ` <span style="color:#64748b;">(${escapeHtml(l.account_name)})</span>` : ''}</td>
+                <td style="font-size:0.78rem; white-space:nowrap;">${escapeHtml(l.trigger_type || '-')}</td>
+                <td>${badge}</td>
+                <td style="font-size:0.78rem; white-space:nowrap;">${Number(l.changed_count || 0)}건 · ${dur}</td>
+                <td style="font-size:0.78rem; color:#334155; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(l.message || '')}">${escapeHtml(l.message || '-')}</td>
+            </tr>
+        `;
+    }).join('');
+
+    syncPanel.innerHTML = `
+        <div class="admin-card-header" style="flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+            <h3 style="margin:0;">🔄 증권사 자동동기화 현황 · 최근 로그</h3>
+            <span class="badge-admin-chip">성공 ${Number(stats.okCount || 0).toLocaleString()} · 주의 ${Number(stats.errCount || 0).toLocaleString()} / 전체 ${Number(stats.totalCount || 0).toLocaleString()}건</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:0.45rem; margin-bottom:0.65rem;">${providerBadges}</div>
+        <div style="font-size:0.78rem; color:#475569; margin-bottom:0.5rem;">
+            계좌 동기화 구성: API 자동 <strong>${apiAutoCount}</strong> · 웹훅 자동 <strong>${webhookCount}</strong> · 월 1회 수동 <strong>${manualCount}</strong>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:0.35rem; margin-bottom:0.85rem;">${accSummary}</div>
+        <div class="admin-table-container admin-table-scroll" style="max-height:300px;">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>시각</th>
+                        <th>증권사 · 계좌</th>
+                        <th>방식</th>
+                        <th>결과</th>
+                        <th>변동 · 소요</th>
+                        <th>메시지</th>
+                    </tr>
+                </thead>
+                <tbody>${logRows || '<tr><td colspan="6" style="text-align:center; padding:1.25rem; color:#94a3b8;">아직 증권사 동기화 로그가 없습니다.</td></tr>'}</tbody>
+            </table>
+        </div>
+    `;
+}
+
 async function saveAssetAiCheckupModels() {
+    const providerEl = document.getElementById('adminAssetAiProvider');
     const geminiEl = document.getElementById('adminAssetGeminiModel');
     const localEl = document.getElementById('adminAssetLocalModel');
     try {
@@ -554,6 +658,7 @@ async function saveAssetAiCheckupModels() {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+                aiProvider: providerEl ? providerEl.value : 'local_first',
                 geminiModel: geminiEl ? geminiEl.value : '',
                 localModel: localEl ? localEl.value : ''
             })
