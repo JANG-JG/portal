@@ -55,7 +55,7 @@
             <div class="memo-search-row">
                 <div class="memo-search-box">
                     <span class="memo-search-icon">🔍</span>
-                    <input type="text" id="memoSearchInput" class="memo-search-input" placeholder="메모 제목, 내용, 태그 검색..." oninput="handleMemoSearch(this.value)">
+                    <input type="text" id="memoSearchInput" class="memo-search-input" aria-label="메모 검색" placeholder="메모 제목, 내용, 태그 검색..." oninput="handleMemoSearch(this.value)">
                     <button type="button" id="memoSearchClearBtn" class="memo-search-clear" style="display:none;" onclick="clearMemoSearch()" aria-label="검색어 지우기">✕</button>
                 </div>
             </div>
@@ -78,7 +78,7 @@
             <!-- 펼쳐졌을 때 보이는 전체 작성 에디터 (데스크톱 인라인 작성용) -->
             <div id="memoComposerExpanded" class="memo-composer-expanded">
                 <div class="memo-composer-header-row">
-                    <input type="text" id="memoInputTitle" class="memo-input-title" placeholder="제목 또는 핵심 키워드 (선택)..." maxlength="100">
+                    <input type="text" id="memoInputTitle" class="memo-input-title" aria-label="메모 제목" placeholder="제목 또는 핵심 키워드 (선택)..." maxlength="100">
                     <button type="button" class="memo-composer-collapse-btn" onclick="collapseInlineComposer()" title="작성창 접기">접기 ▲</button>
                 </div>
                 
@@ -219,7 +219,7 @@
                 </div>
 
                 <div class="memo-modal-title-wrap">
-                    <input type="text" id="editMemoTitle" class="memo-modal-title-input" placeholder="제목을 입력하세요 (선택)..." maxlength="100">
+                    <input type="text" id="editMemoTitle" class="memo-modal-title-input" aria-label="수정할 메모 제목" placeholder="제목을 입력하세요 (선택)..." maxlength="100">
                 </div>
 
                 <div class="memo-modal-editor-wrap">

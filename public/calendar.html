@@ -143,7 +143,7 @@
                         <div style="display: flex; flex-direction: column; gap: 0.55rem;">
                             <!-- 제목 입력 (자동 완성 지원) -->
                             <div style="position: relative;">
-                                <input type="text" id="inputEventTitle" placeholder="일정 제목 (예: 정기 검진, 은행 업무, 세미나)" autocomplete="off" style="padding: 0.5rem 4.2rem 0.5rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 0.45rem; font-size: 0.85rem; width: 100%;">
+                                <input type="text" id="inputEventTitle" aria-label="일정 제목" placeholder="일정 제목 (예: 정기 검진, 은행 업무, 세미나)" autocomplete="off" style="padding: 0.5rem 4.2rem 0.5rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 0.45rem; font-size: 0.85rem; width: 100%;">
                                 <span style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 0.68rem; font-weight: 700; color: #6366f1; background: #eef2ff; padding: 2px 5px; border-radius: 4px; pointer-events: none; border: 1px solid #e0e7ff;">⚡자동완성</span>
                                 <div id="titleAutocompleteDropdown" class="autocomplete-dropdown" style="display: none;"></div>
                             </div>
@@ -162,14 +162,14 @@
                                 </div>
                                 <div id="timeInputWrapper" style="display: flex; align-items: center; gap: 0.35rem;">
                                     <span style="font-size: 0.78rem; color: #64748b; font-weight: 600;">⏰ 시각</span>
-                                    <input type="time" id="inputEventTime" style="padding: 0.3rem 0.5rem; border: 1px solid #cbd5e1; border-radius: 0.4rem; font-size: 0.82rem;">
+                                    <input type="time" id="inputEventTime" aria-label="일정 시각" style="padding: 0.3rem 0.5rem; border: 1px solid #cbd5e1; border-radius: 0.4rem; font-size: 0.82rem;">
                                 </div>
                             </div>
 
                             <!-- 커스텀 범례/카테고리 선택 & 범례 관리 링크 -->
                             <div>
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
-                                    <label style="font-size: 0.72rem; color: #64748b; font-weight: 700;">🎨 범례(카테고리)</label>
+                                    <label for="inputEventCategorySelect" style="font-size: 0.72rem; color: #64748b; font-weight: 700;">🎨 범례(카테고리)</label>
                                     <button type="button" onclick="openCategoryModal()" style="background: none; border: none; color: #4f46e5; font-size: 0.7rem; font-weight: 700; cursor: pointer;">+ 범례 관리</button>
                                 </div>
                                 <select id="inputEventCategorySelect" onchange="onCategorySelectChange()" style="width: 100%; padding: 0.45rem 0.5rem; border: 1px solid #cbd5e1; border-radius: 0.45rem; font-size: 0.82rem; background: #ffffff;">
@@ -180,7 +180,7 @@
                             <!-- 알림 시점 및 발송 횟수 설정 -->
                             <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 0.45rem;">
                                 <div>
-                                    <label style="display: block; font-size: 0.72rem; color: #64748b; font-weight: 700; margin-bottom: 2px;">🔔 알림 시점</label>
+                                    <label for="inputEventNotifyTiming" style="display: block; font-size: 0.72rem; color: #64748b; font-weight: 700; margin-bottom: 2px;">🔔 알림 시점</label>
                                     <select id="inputEventNotifyTiming" onchange="onNotifyTimingChange()" style="width: 100%; padding: 0.45rem 0.4rem; border: 1px solid #cbd5e1; border-radius: 0.45rem; font-size: 0.8rem; background: #ffffff;">
                                         <option value="exact">정시 (시작 시각)</option>
                                         <option value="5m">5분 전</option>
@@ -197,7 +197,7 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label style="display: block; font-size: 0.72rem; color: #64748b; font-weight: 700; margin-bottom: 2px;">🔁 발송 횟수</label>
+                                    <label for="inputEventNotifyRepeat" style="display: block; font-size: 0.72rem; color: #64748b; font-weight: 700; margin-bottom: 2px;">🔁 발송 횟수</label>
                                     <select id="inputEventNotifyRepeat" style="width: 100%; padding: 0.45rem 0.4rem; border: 1px solid #cbd5e1; border-radius: 0.45rem; font-size: 0.8rem; background: #ffffff;">
                                         <option value="1">1회 발송</option>
                                         <option value="2">2회 (사전 + 정시)</option>
@@ -210,8 +210,8 @@
                                 <!-- 시간 지정 일정: N분/시간/일 전 직접 입력 -->
                                 <div id="customTimingTimeWrapper" style="display: none; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
                                     <span style="font-size: 0.75rem; color: #475569; font-weight: 700;">시작 기준:</span>
-                                    <input type="number" id="inputCustomNotifyValue" min="1" max="999" value="15" style="width: 60px; padding: 0.35rem 0.45rem; border: 1px solid #cbd5e1; border-radius: 0.35rem; font-size: 0.8rem; text-align: center;">
-                                    <select id="inputCustomNotifyUnit" style="padding: 0.35rem 0.45rem; border: 1px solid #cbd5e1; border-radius: 0.35rem; font-size: 0.8rem; background: #ffffff;">
+                                    <input type="number" id="inputCustomNotifyValue" aria-label="직접 입력 알림 시간 값" min="1" max="999" value="15" style="width: 60px; padding: 0.35rem 0.45rem; border: 1px solid #cbd5e1; border-radius: 0.35rem; font-size: 0.8rem; text-align: center;">
+                                    <select id="inputCustomNotifyUnit" aria-label="직접 입력 알림 시간 단위" style="padding: 0.35rem 0.45rem; border: 1px solid #cbd5e1; border-radius: 0.35rem; font-size: 0.8rem; background: #ffffff;">
                                         <option value="m">분 전</option>
                                         <option value="h">시간 전</option>
                                         <option value="d">일 전</option>
@@ -219,18 +219,18 @@
                                 </div>
                                 <!-- 종일 일정: 당일/1일전/2일전 + 희망 시각 직접 입력 -->
                                 <div id="customTimingAllDayWrapper" style="display: none; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-                                    <select id="inputCustomAllDayDays" style="padding: 0.35rem 0.45rem; border: 1px solid #cbd5e1; border-radius: 0.35rem; font-size: 0.8rem; background: #ffffff;">
+                                    <select id="inputCustomAllDayDays" aria-label="종일 일정 알림 날짜" style="padding: 0.35rem 0.45rem; border: 1px solid #cbd5e1; border-radius: 0.35rem; font-size: 0.8rem; background: #ffffff;">
                                         <option value="0">당일</option>
                                         <option value="1">1일 전</option>
                                         <option value="2">2일 전</option>
                                     </select>
-                                    <input type="time" id="inputCustomAllDayTime" value="09:00" style="padding: 0.3rem 0.45rem; border: 1px solid #cbd5e1; border-radius: 0.35rem; font-size: 0.8rem;">
+                                    <input type="time" id="inputCustomAllDayTime" aria-label="종일 일정 알림 시각" value="09:00" style="padding: 0.3rem 0.45rem; border: 1px solid #cbd5e1; border-radius: 0.35rem; font-size: 0.8rem;">
                                     <span style="font-size: 0.75rem; color: #475569; font-weight: 600;">알림</span>
                                 </div>
                             </div>
 
                             <!-- 메모 입력 -->
-                            <input type="text" id="inputEventMemo" placeholder="메모 (장소, 준비물 등 선택 입력)" style="padding: 0.45rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 0.45rem; font-size: 0.82rem; width: 100%;">
+                            <input type="text" id="inputEventMemo" aria-label="일정 메모" placeholder="메모 (장소, 준비물 등 선택 입력)" style="padding: 0.45rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 0.45rem; font-size: 0.82rem; width: 100%;">
 
                             <!-- 버튼 영역 -->
                             <div style="display: flex; gap: 0.4rem; justify-content: flex-end; margin-top: 0.35rem;">
@@ -275,7 +275,7 @@
                 <div style="background: var(--cal-bg-subtle); padding: 0.95rem; border-radius: var(--radius-md); margin-bottom: 1.25rem; border: 1px solid var(--cal-border);">
                     <div style="font-size: 0.82rem; font-weight: 800; color: var(--cal-text-secondary); margin-bottom: 0.55rem;">새 분류 등록</div>
                     <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-                        <input type="text" id="newCategoryName" placeholder="분류 이름 (예: 업무, 운동, 가족, 공부)" style="padding: 0.55rem 0.75rem; border: 1px solid var(--cal-border-strong); border-radius: var(--radius-sm); font-size: 0.85rem; width: 100%; outline: none; background: #ffffff;">
+                        <input type="text" id="newCategoryName" aria-label="새 분류 이름" placeholder="분류 이름 (예: 업무, 운동, 가족, 공부)" style="padding: 0.55rem 0.75rem; border: 1px solid var(--cal-border-strong); border-radius: var(--radius-sm); font-size: 0.85rem; width: 100%; outline: none; background: #ffffff;">
                         
                         <div>
                             <div style="font-size: 0.75rem; color: var(--cal-text-muted); font-weight: 700; margin-bottom: 0.4rem;">색상 선택</div>
@@ -289,7 +289,7 @@
                                 <div class="color-preset-circle" data-color="#db2777" style="background: #db2777;" onclick="selectCategoryColor('#db2777', this)"></div>
                                 <div class="color-preset-circle" data-color="#0d9488" style="background: #0d9488;" onclick="selectCategoryColor('#0d9488', this)"></div>
                                 <div class="color-preset-circle" data-color="#475569" style="background: #475569;" onclick="selectCategoryColor('#475569', this)"></div>
-                                <input type="color" id="newCategoryCustomColor" value="#1a73e8" onchange="onCustomColorPickerChange(this.value)" style="width: 28px; height: 28px; padding: 0; border: none; border-radius: 4px; cursor: pointer; background: none;" title="직접 색상 지정">
+                                <input type="color" id="newCategoryCustomColor" aria-label="분류 색상 직접 지정" value="#1a73e8" onchange="onCustomColorPickerChange(this.value)" style="width: 28px; height: 28px; padding: 0; border: none; border-radius: 4px; cursor: pointer; background: none;" title="직접 색상 지정">
                             </div>
                         </div>
 

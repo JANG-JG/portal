@@ -48,7 +48,7 @@
             <!-- 지난 대화 목록 및 검색 -->
             <div class="ai-history-section">
                 <div class="ai-history-search-wrap">
-                    <input type="search" id="aiHistorySearchInput" class="ai-history-search-input" placeholder="대화 제목/내용 검색..." autocomplete="off">
+                    <input type="search" id="aiHistorySearchInput" class="ai-history-search-input" aria-label="지난 대화 검색" placeholder="대화 제목/내용 검색..." autocomplete="off">
                     <span class="ai-history-search-icon">🔍</span>
                 </div>
                 <div class="ai-history-section-title">
@@ -127,6 +127,7 @@
                             id="aiPromptInput" 
                             class="ai-prompt-textarea" 
                             rows="1" 
+                            aria-label="AI 메시지 입력"
                             placeholder="메시지를 입력하세요..." 
                             autocomplete="off"
                             maxlength="1000"></textarea>

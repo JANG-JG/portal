@@ -23,7 +23,7 @@
             <!-- 🔍 실시간 지역 검색 입력창 -->
             <div class="weather-search-wrap">
                 <span class="weather-search-icon">🔍</span>
-                <input type="text" id="weatherCitySearchInput" class="weather-search-input" placeholder="시·군·구 지역명 검색 (예: 계룡, 대전, 제주, 강남)..." oninput="filterWeatherCities(this.value)" autocomplete="off">
+                <input type="text" id="weatherCitySearchInput" class="weather-search-input" aria-label="날씨 지역명 검색" placeholder="시·군·구 지역명 검색 (예: 계룡, 대전, 제주, 강남)..." oninput="filterWeatherCities(this.value)" autocomplete="off">
                 <button type="button" id="weatherCitySearchClear" class="weather-search-clear" onclick="clearWeatherCitySearch()" style="display:none;" title="검색어 지우기">✕</button>
             </div>
 

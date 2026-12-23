@@ -22,6 +22,7 @@ body {
     color: var(--text-main);
     line-height: 1.6;
     min-height: 100vh;
+    min-height: 100dvh;
     overflow-x: hidden;
     width: 100%;
 }

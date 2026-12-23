@@ -6,7 +6,7 @@
             <!-- 검색 헤더 -->
             <div class="qs-header">
                 <span class="qs-header-icon">🔍</span>
-                <input type="text" id="qsInput" class="qs-input" placeholder="메모, 뉴스 기사, 병원 일정, 보유 자산 검색..." autocomplete="off" spellcheck="false">
+                <input type="text" id="qsInput" class="qs-input" aria-label="통합 검색어 입력" placeholder="메모, 뉴스 기사, 병원 일정, 보유 자산 검색..." autocomplete="off" spellcheck="false">
                 <button type="button" class="qs-clear-btn" id="qsClearBtn" style="display:none;" onclick="clearQsInput()" title="입력 지우기">✕</button>
                 <button type="button" class="qs-close-btn" onclick="closeQuickSearchModal()" title="검색창 닫기" style="background:transparent; border:none; color:var(--text-muted); font-size:1.15rem; cursor:pointer; padding:2px 8px; line-height:1;">✕</button>
                 <kbd class="qs-close-kbd" onclick="closeQuickSearchModal()">ESC</kbd>
