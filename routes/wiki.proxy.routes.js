@@ -367,8 +367,21 @@ router.get('/static/uploads/*', authenticateToken, requireWikiAccess, (req, res)
 });
 
 // ------------------------------------------------------------------------------
-// 4. 위키 웹 화면 라우팅 (/wiki, /wiki/*) - 관리자 삭제 분리 및 포털 단일 인증 필수
+// 4. 위키 PWA 자원 공개 패스스루 및 웹 화면 라우팅 (/wiki, /wiki/*)
 // ------------------------------------------------------------------------------
+router.get('/wiki/manifest.json', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    res.setHeader('CDN-Cache-Control', 'no-store');
+    forwardToSecondaryWiki(req, res, '/wiki/manifest.json', { injectInternalSecret: false });
+});
+
+router.get('/wiki/sw.js', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    res.setHeader('CDN-Cache-Control', 'no-store');
+    res.setHeader('Service-Worker-Allowed', '/wiki/');
+    forwardToSecondaryWiki(req, res, '/wiki/sw.js', { injectInternalSecret: false });
+});
+
 router.post('/wiki/delete/*', verifyWikiCsrfOrigin, authenticateToken, requireAdmin, (req, res) => {
     forwardToSecondaryWiki(req, res, req.originalUrl);
 });
