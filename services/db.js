@@ -151,6 +151,7 @@ const db = attachDbErrorHandler(new sqlite3.Database(BLOOD_DB_PATH, (err) => {
                 album_new_photo_enabled INTEGER DEFAULT 1,
                 album_comment_enabled INTEGER DEFAULT 1,
                 album_mention_enabled INTEGER DEFAULT 1,
+                album_reaction_enabled INTEGER DEFAULT 1,
                 hospital_push_enabled INTEGER DEFAULT 1,
                 breaking_news_enabled INTEGER DEFAULT 1,
                 weather_morning_enabled INTEGER DEFAULT 1,
@@ -186,6 +187,7 @@ const db = attachDbErrorHandler(new sqlite3.Database(BLOOD_DB_PATH, (err) => {
             db.run(`ALTER TABLE notification_settings ADD COLUMN album_new_photo_enabled INTEGER DEFAULT 1`, () => {});
             db.run(`ALTER TABLE notification_settings ADD COLUMN album_comment_enabled INTEGER DEFAULT 1`, () => {});
             db.run(`ALTER TABLE notification_settings ADD COLUMN album_mention_enabled INTEGER DEFAULT 1`, () => {});
+            db.run(`ALTER TABLE notification_settings ADD COLUMN album_reaction_enabled INTEGER DEFAULT 1`, () => {});
             // 🔔 푸시 구독 기기 진단용 메타데이터 컬럼
             db.run(`ALTER TABLE push_subscriptions ADD COLUMN client_type TEXT DEFAULT 'browser'`, () => {});
             db.run(`ALTER TABLE push_subscriptions ADD COLUMN device_type TEXT DEFAULT 'desktop'`, () => {});

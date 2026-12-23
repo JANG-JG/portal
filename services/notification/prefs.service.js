@@ -95,6 +95,7 @@ async function getLegacySettingsObject(userId, isAdmin) {
         album_new_photo_enabled: isOn('album.new_photo', 1),
         album_comment_enabled: isOn('album.comment', 1),
         album_mention_enabled: isOn('album.mention', 1),
+        album_reaction_enabled: isOn('album.reaction', 1),
         hospital_push_enabled: isOn('health.hospital', adminDef),
         breaking_news_enabled: isOn('news.breaking', adminDef),
         weather_morning_enabled: isOn('news.weather', adminDef),
@@ -147,6 +148,7 @@ async function saveLegacySettings(userId, isAdmin, body = {}) {
         ['album.new_photo', body.album_new_photo_enabled !== undefined ? (body.album_new_photo_enabled ? 1 : 0) : 1, null],
         ['album.comment', body.album_comment_enabled !== undefined ? (body.album_comment_enabled ? 1 : 0) : 1, null],
         ['album.mention', body.album_mention_enabled !== undefined ? (body.album_mention_enabled ? 1 : 0) : 1, null],
+        ['album.reaction', body.album_reaction_enabled !== undefined ? (body.album_reaction_enabled ? 1 : 0) : 1, null],
         ['health.hospital', isAdmin ? (body.hospital_push_enabled !== undefined ? (body.hospital_push_enabled ? 1 : 0) : 1) : 0, null],
         ['health.medication', 1, {
             weekday_times: Array.isArray(body.weekday_med_times) ? body.weekday_med_times : ['08:00', '19:00'],

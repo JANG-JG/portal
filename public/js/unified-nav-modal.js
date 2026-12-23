@@ -17,7 +17,7 @@
 
     window.portalNotifSettings = window.portalNotifSettings || {
         enabled: 1,
-        album_push_enabled: 1, album_new_photo_enabled: 1, album_comment_enabled: 1, album_mention_enabled: 1,
+        album_push_enabled: 1, album_new_photo_enabled: 1, album_comment_enabled: 1, album_mention_enabled: 1, album_reaction_enabled: 1,
         hospital_push_enabled: 1, breaking_news_enabled: 1,
         weather_morning_enabled: 1, weather_morning_time: '07:00',
         asset_report_enabled: 1, asset_open_enabled: 1, asset_close_enabled: 1,
@@ -178,6 +178,7 @@
                 setC('notifAlbumNewPhotoEnabled', s.album_new_photo_enabled);
                 setC('notifAlbumCommentEnabled', s.album_comment_enabled);
                 setC('notifAlbumMentionEnabled', s.album_mention_enabled);
+                setC('notifAlbumReactionEnabled', s.album_reaction_enabled);
                 setC('notifBreakingNewsEnabled', s.breaking_news_enabled);
                 setC('notifWeatherMorningEnabled', s.weather_morning_enabled);
                 setC('notifAssetReportEnabled', s.asset_report_enabled);
@@ -199,7 +200,7 @@
     };
 
     window.toggleAlbumSubOptions = function(checked) {
-        ['notifAlbumNewPhotoEnabled', 'notifAlbumCommentEnabled', 'notifAlbumMentionEnabled'].forEach(id => {
+        ['notifAlbumNewPhotoEnabled', 'notifAlbumCommentEnabled', 'notifAlbumMentionEnabled', 'notifAlbumReactionEnabled'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.checked = checked;
         });
@@ -209,8 +210,9 @@
         const pEl = document.getElementById('notifAlbumNewPhotoEnabled');
         const cEl = document.getElementById('notifAlbumCommentEnabled');
         const mEl = document.getElementById('notifAlbumMentionEnabled');
+        const rEl = document.getElementById('notifAlbumReactionEnabled');
         const aEl = document.getElementById('notifAlbumPushEnabled');
-        if (aEl) aEl.checked = Boolean((pEl && pEl.checked) || (cEl && cEl.checked) || (mEl && mEl.checked));
+        if (aEl) aEl.checked = Boolean((pEl && pEl.checked) || (cEl && cEl.checked) || (mEl && mEl.checked) || (rEl && rEl.checked));
     };
 
     window.toggleAssetSubOptions = function(checked) {
@@ -321,7 +323,8 @@
         s.album_new_photo_enabled = getC('notifAlbumNewPhotoEnabled', s.album_new_photo_enabled);
         s.album_comment_enabled = getC('notifAlbumCommentEnabled', s.album_comment_enabled);
         s.album_mention_enabled = getC('notifAlbumMentionEnabled', s.album_mention_enabled);
-        s.album_push_enabled = (s.album_new_photo_enabled || s.album_comment_enabled || s.album_mention_enabled)
+        s.album_reaction_enabled = getC('notifAlbumReactionEnabled', s.album_reaction_enabled);
+        s.album_push_enabled = (s.album_new_photo_enabled || s.album_comment_enabled || s.album_mention_enabled || s.album_reaction_enabled)
             ? 1 : getC('notifAlbumPushEnabled', s.album_push_enabled);
         s.breaking_news_enabled = getC('notifBreakingNewsEnabled', s.breaking_news_enabled);
         s.weather_morning_enabled = getC('notifWeatherMorningEnabled', s.weather_morning_enabled);
@@ -370,9 +373,9 @@
         const setC = (id, val) => { const el = document.getElementById(id); if (el) el.checked = val; };
 
         if (catKey === 'album') {
-            s.album_push_enabled = 0; s.album_new_photo_enabled = 0; s.album_comment_enabled = 0; s.album_mention_enabled = 0;
+            s.album_push_enabled = 0; s.album_new_photo_enabled = 0; s.album_comment_enabled = 0; s.album_mention_enabled = 0; s.album_reaction_enabled = 0;
             setC('notifAlbumPushEnabled', false); setC('notifAlbumNewPhotoEnabled', false);
-            setC('notifAlbumCommentEnabled', false); setC('notifAlbumMentionEnabled', false);
+            setC('notifAlbumCommentEnabled', false); setC('notifAlbumMentionEnabled', false); setC('notifAlbumReactionEnabled', false);
         } else if (catKey === 'breaking') {
             s.breaking_news_enabled = 0; setC('notifBreakingNewsEnabled', false);
         } else if (catKey === 'calendar') {

@@ -194,7 +194,7 @@
                         <div class="np-setting-row">
                             <div class="np-setting-text">
                                 <strong>📸 가족 앨범 알림</strong>
-                                <p>새 사진 등록, 댓글, 멘션(@호출) 시 실시간 웹 푸시를 받습니다.</p>
+                                <p>새 사진 등록, 댓글, 좋아요, 멘션(@호출) 시 실시간 웹 푸시를 받습니다.</p>
                             </div>
                             <input type="checkbox" id="notifAlbumPushEnabled" class="np-switch" switch role="switch" checked onchange="toggleAlbumSubOptions(this.checked)" aria-label="가족 앨범 알림">
                         </div>
@@ -210,6 +210,10 @@
                             <label class="np-sub-chip">
                                 <input type="checkbox" id="notifAlbumMentionEnabled" checked onchange="handleAlbumSubOptionChange()">
                                 <span>📢 멘션(@호출)</span>
+                            </label>
+                            <label class="np-sub-chip">
+                                <input type="checkbox" id="notifAlbumReactionEnabled" checked onchange="handleAlbumSubOptionChange()">
+                                <span>❤️ 좋아요</span>
                             </label>
                         </div>
                     </div>

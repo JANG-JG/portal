@@ -126,6 +126,7 @@ async function migrateNotificationSettings(healthDb, portalDb) {
             { scope: 'album.new_photo', enabled: s.album_new_photo_enabled !== 0 ? 1 : 0, schedule: null },
             { scope: 'album.comment', enabled: s.album_comment_enabled !== 0 ? 1 : 0, schedule: null },
             { scope: 'album.mention', enabled: s.album_mention_enabled !== 0 ? 1 : 0, schedule: null },
+            { scope: 'album.reaction', enabled: s.album_reaction_enabled !== 0 ? 1 : 0, schedule: null },
             { scope: 'health.hospital', enabled: s.hospital_push_enabled ? 1 : 0, schedule: null },
             {
                 scope: 'health.medication',

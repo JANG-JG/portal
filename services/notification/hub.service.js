@@ -73,6 +73,7 @@ function mapLegacyTypeToEvent(type = 'general', subtype = null) {
     if (t === 'album') {
         if (s === 'album_comment') return { service_key: 'album', event_type: 'album.comment' };
         if (s === 'album_mention') return { service_key: 'album', event_type: 'album.mention' };
+        if (s === 'album_reaction') return { service_key: 'album', event_type: 'album.reaction' };
         return { service_key: 'album', event_type: 'album.new_photo' };
     }
     if (t === 'breaking') return { service_key: 'news', event_type: 'news.breaking' };
