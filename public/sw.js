@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jg-portal-v20261223_191935';
+const CACHE_NAME = 'jg-portal-v20261223_193627';
 
 // 오프라인 및 고속 로딩을 위한 필수 정적 에셋 프리캐시 목록
 const PRECACHE_ASSETS = [
@@ -67,6 +67,11 @@ function respondCacheFirst(event, cacheName, req) {
 self.addEventListener('fetch', (event) => {
     const req = event.request;
     const url = new URL(req.url);
+
+    // 외부 CDN/서드파티 요청은 브라우저가 직접 로드하도록 SW 가로채기 제외
+    if (url.origin !== self.location.origin) {
+        return;
+    }
 
     // 1. GET 이외 요청 및 API, SSO 리다이렉트, 소켓 요청은 캐싱 제외
     if (req.method !== 'GET' ||
