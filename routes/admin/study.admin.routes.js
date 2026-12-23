@@ -13,6 +13,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const router = express.Router();
 const { db } = require('../../services/db');
+const { safeErrorMessage } = require('../../utils/safeErrorMessage');
 const {
     dbAll,
     dbRun,
@@ -162,7 +163,7 @@ router.post('/config', async (req, res) => {
 
         res.json({ success: true, message: '학습실 운영 설정이 저장되었습니다.' });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '설정 저장에 실패했습니다.' });
+        res.status(400).json({ success: false, message: safeErrorMessage(err, '설정 저장에 실패했습니다.') });
     }
 });
 
@@ -182,7 +183,7 @@ router.post('/profile', async (req, res) => {
             profile: created
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '학습 프로필 생성 실패' });
+        res.status(400).json({ success: false, message: safeErrorMessage(err, '학습 프로필 생성 실패') });
     }
 });
 
@@ -224,7 +225,7 @@ router.delete('/profile/:childId', async (req, res) => {
         await deleteStudyProfile(req.params.childId);
         res.json({ success: true, message: '학습 프로필이 삭제되었습니다.' });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '프로필 삭제 실패' });
+        res.status(400).json({ success: false, message: safeErrorMessage(err, '프로필 삭제 실패') });
     }
 });
 
@@ -238,7 +239,7 @@ router.post('/telegram/users', async (req, res) => {
             user: added
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '텔레그램 사용자 등록 실패' });
+        res.status(400).json({ success: false, message: safeErrorMessage(err, '텔레그램 사용자 등록 실패') });
     }
 });
 
@@ -262,7 +263,7 @@ router.post('/telegram/users/:id/role', async (req, res) => {
             user: updated
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '권한 변경 실패' });
+        res.status(400).json({ success: false, message: safeErrorMessage(err, '권한 변경 실패') });
     }
 });
 

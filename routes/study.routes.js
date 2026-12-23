@@ -15,6 +15,7 @@ const fs = require('fs');
 const router = express.Router();
 const { authenticateToken } = require('../middleware/auth');
 const { STATIC_ASSET_VERSION } = require('../config/constants');
+const { safeErrorMessage } = require('../utils/safeErrorMessage');
 const {
     normalizeChildId,
     normalizeSubject,
@@ -402,7 +403,7 @@ router.post('/api/study/stamps/manage', authenticateToken, async (req, res) => {
         return res.status(400).json({ success: false, message: '알 수 없는 도장판 작업입니다.' });
     } catch (err) {
         console.error('도장판 수정 오류:', err);
-        return res.status(400).json({ success: false, message: err.message || '도장판 수정 중 오류가 발생했습니다.' });
+        return res.status(400).json({ success: false, message: safeErrorMessage(err, '도장판 수정 중 오류가 발생했습니다.') });
     }
 });
 
@@ -631,7 +632,10 @@ router.post('/api/study/sheets/:id/complete', authenticateToken, async (req, res
     } catch (err) {
         const status = err.statusCode || 500;
         console.error('학습지 완료 처리 오류:', err);
-        res.status(status).json({ success: false, message: err.message || '완료 처리 중 오류가 발생했습니다.' });
+        res.status(status).json({
+            success: false,
+            message: status < 500 ? safeErrorMessage(err, '완료 처리 중 오류가 발생했습니다.') : '완료 처리 중 오류가 발생했습니다.'
+        });
     }
 });
 

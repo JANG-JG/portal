@@ -100,7 +100,7 @@ router.post('/warmup', async (req, res) => {
             message: `${result.model} 모델을 메모리에 미리 올렸습니다 (${result.keepAlive} 유지).`
         });
     } catch (err) {
-        if (err && err.statusCode >= 400 && err.statusCode < 600) {
+        if (err && err.statusCode >= 400 && err.statusCode < 500) {
             return res.status(err.statusCode).json({ success: false, message: err.message });
         }
         console.error('[aiOps.admin] Ollama 워밍업 실패:', err && err.message);
@@ -122,7 +122,7 @@ router.post('/unload', async (req, res) => {
             message: `${result.model} 모델을 메모리에서 내렸습니다.`
         });
     } catch (err) {
-        if (err && err.statusCode >= 400 && err.statusCode < 600) {
+        if (err && err.statusCode >= 400 && err.statusCode < 500) {
             return res.status(err.statusCode).json({ success: false, message: err.message });
         }
         console.error('[aiOps.admin] Ollama 메모리 해제 실패:', err && err.message);

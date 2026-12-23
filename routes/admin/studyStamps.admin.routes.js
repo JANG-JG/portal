@@ -8,6 +8,7 @@
 
 const express = require('express');
 const router = express.Router();
+const { safeErrorMessage } = require('../../utils/safeErrorMessage');
 const {
     normalizeChildId,
     getProfiles,
@@ -70,7 +71,7 @@ router.post('/grant', async (req, res) => {
             ...out
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '도장 부여에 실패했습니다.' });
+        res.status(400).json({ success: false, message: safeErrorMessage(err, '도장 부여에 실패했습니다.') });
     }
 });
 
@@ -84,7 +85,7 @@ router.post('/undo-last', async (req, res) => {
             ...out
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '마지막 도장 삭제 실패' });
+        res.status(400).json({ success: false, message: safeErrorMessage(err, '마지막 도장 삭제 실패') });
     }
 });
 
@@ -99,7 +100,7 @@ router.post('/set-count', async (req, res) => {
             ...out
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '도장 개수 수정 실패' });
+        res.status(400).json({ success: false, message: safeErrorMessage(err, '도장 개수 수정 실패') });
     }
 });
 
@@ -113,7 +114,7 @@ router.post('/reset', async (req, res) => {
             ...out
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '도장판 초기화 실패' });
+        res.status(400).json({ success: false, message: safeErrorMessage(err, '도장판 초기화 실패') });
     }
 });
 
@@ -124,7 +125,7 @@ router.patch('/:stampId', async (req, res) => {
         const out = await updateStampEntry(cid, req.params.stampId, { sourceType, note });
         res.json({ success: true, message: '도장 기록을 수정했습니다.', ...out });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '도장 수정 실패' });
+        res.status(400).json({ success: false, message: safeErrorMessage(err, '도장 수정 실패') });
     }
 });
 
@@ -134,7 +135,7 @@ router.delete('/:stampId', async (req, res) => {
         const out = await deleteStampById(cid, req.params.stampId);
         res.json({ success: true, message: '선택한 도장을 삭제했습니다.', ...out });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '도장 삭제 실패' });
+        res.status(400).json({ success: false, message: safeErrorMessage(err, '도장 삭제 실패') });
     }
 });
 
@@ -149,7 +150,7 @@ router.post('/pokemon/toggle', async (req, res) => {
                 : '학습실 포켓몬 알 부화·도감 기능을 껐습니다.'
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '포켓몬 기능 전환 실패' });
+        res.status(400).json({ success: false, message: safeErrorMessage(err, '포켓몬 기능 전환 실패') });
     }
 });
 
@@ -164,7 +165,7 @@ router.post('/pokemon/reroll', async (req, res) => {
             message: `현재 알 속 포켓몬을 "${nextPokemon.nameKo}" 후보로 다시 뽑았습니다.`
         });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message || '알 다시 뽑기 실패' });
+        res.status(400).json({ success: false, message: safeErrorMessage(err, '알 다시 뽑기 실패') });
     }
 });
 
