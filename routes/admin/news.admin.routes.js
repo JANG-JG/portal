@@ -129,7 +129,7 @@ router.post('/exclude-keywords', (req, res) => {
         `, [jsonStr], (err) => {
             if (err) {
                 console.error('[NewsDB] exclude_keywords 저장 실패:', err);
-                return res.status(500).json({ success: false, message: '저장 실패: ' + err.message });
+                return res.status(500).json({ success: false, message: '수집 제외 키워드 저장에 실패했습니다.' });
             }
             res.json({ success: true, keywords: cleanKws, message: '수집 제외 키워드가 저장되었습니다.' });
         });
@@ -160,7 +160,8 @@ router.get('/summary-model', async (req, res) => {
         }
         res.json({ success: true, currentModel, supportedModels: ALLOWED_SUMMARY_MODELS });
     } catch (e) {
-        res.status(500).json({ success: false, message: '요약 모델 조회 실패: ' + e.message });
+        console.error('[NewsDB] summary-model 조회 실패:', e.message);
+        res.status(500).json({ success: false, message: '요약 모델 조회에 실패했습니다.' });
     }
 });
 
@@ -179,7 +180,7 @@ router.post('/summary-model', (req, res) => {
         `, [model], (err) => {
             if (err) {
                 console.error('[NewsDB] news_ai_summary_model 저장 실패:', err);
-                return res.status(500).json({ success: false, message: '저장 실패: ' + err.message });
+                return res.status(500).json({ success: false, message: '요약 모델 저장에 실패했습니다.' });
             }
             res.json({ success: true, model, message: `뉴스 AI 요약 모델이 '${model}'(으)로 저장되었습니다.` });
         });

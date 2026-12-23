@@ -39,7 +39,7 @@ router.post('/api/study/test/:testId/answer', authenticateToken, async (req, res
         res.json({ success: true, ...outcome });
     } catch (err) {
         console.error('수준 테스트 채점 오류:', err);
-        res.status(500).json({ success: false, message: err.message || '채점 처리 중 오류가 발생했습니다.' });
+        res.status(500).json({ success: false, message: '채점 처리 중 오류가 발생했습니다.' });
     }
 });
 

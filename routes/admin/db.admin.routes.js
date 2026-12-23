@@ -131,7 +131,8 @@ router.get('/:dbKey/tables', (req, res) => {
 
     target.db.all(sql, [], async (err, tables) => {
         if (err) {
-            return res.status(500).json({ success: false, message: '테이블 목록 조회 실패: ' + err.message });
+            console.error('[admin/db] 테이블 목록 조회 실패:', err.message);
+            return res.status(500).json({ success: false, message: '테이블 목록 조회에 실패했습니다.' });
         }
 
         const tableList = tables || [];
@@ -347,7 +348,10 @@ router.put('/:dbKey/table/:table/row', (req, res) => {
     values.push(rowid);
 
     target.db.run(sql, values, function(err) {
-        if (err) return res.status(500).json({ success: false, message: '행 수정 실패: ' + err.message });
+        if (err) {
+            console.error('[admin/db] 행 수정 실패:', err.message);
+            return res.status(500).json({ success: false, message: '레코드 수정에 실패했습니다.' });
+        }
         if (target.isRemote && this.changes > 0) pushRemoteDb(target.key).catch(() => {});
         res.json({ success: true, message: '레코드가 성공적으로 수정되었습니다.', changes: this.changes });
     });
@@ -380,7 +384,10 @@ router.post('/:dbKey/table/:table/row', (req, res) => {
     const sql = `INSERT INTO "${tableName}" (${cols.join(', ')}) VALUES (${placeholders.join(', ')})`;
 
     target.db.run(sql, values, function(err) {
-        if (err) return res.status(500).json({ success: false, message: '행 삽입 실패: ' + err.message });
+        if (err) {
+            console.error('[admin/db] 행 삽입 실패:', err.message);
+            return res.status(500).json({ success: false, message: '레코드 등록에 실패했습니다.' });
+        }
         if (target.isRemote && this.lastID) pushRemoteDb(target.key).catch(() => {});
         res.json({ success: true, message: '새 레코드가 등록되었습니다.', lastID: this.lastID });
     });
@@ -401,7 +408,10 @@ router.delete('/:dbKey/table/:table/row', (req, res) => {
 
     const sql = `DELETE FROM "${tableName}" WHERE rowid = ?`;
     target.db.run(sql, [rowid], function(err) {
-        if (err) return res.status(500).json({ success: false, message: '행 삭제 실패: ' + err.message });
+        if (err) {
+            console.error('[admin/db] 행 삭제 실패:', err.message);
+            return res.status(500).json({ success: false, message: '레코드 삭제에 실패했습니다.' });
+        }
         if (target.isRemote && this.changes > 0) pushRemoteDb(target.key).catch(() => {});
         res.json({ success: true, message: '레코드가 성공적으로 삭제되었습니다.', changes: this.changes });
     });

@@ -31,7 +31,7 @@ router.post('/api/study/missions/start', authenticateToken, async (req, res) => 
         res.json({ success: true, childId: cid, ...result });
     } catch (err) {
         console.error('오늘의 미션 시작 오류:', err);
-        res.status(500).json({ success: false, message: err.message || '미션 학습지를 준비하지 못했어요.' });
+        res.status(500).json({ success: false, message: '미션 학습지를 준비하지 못했어요.' });
     }
 });
 

@@ -189,6 +189,7 @@ router.get('/go/:service', authenticateToken, (req, res) => {
         else if (service === 'asset') baseUrl = 'https://asset.j-jg.cc';
         else if (service === 'blood') baseUrl = 'https://blood.j-jg.cc';
         else if (service === 'album') baseUrl = 'https://album.j-jg.cc';
+        else if (service === 'wiki') baseUrl = (targetPath && targetPath.startsWith('/wiki')) ? 'https://j-jg.cc' : 'https://j-jg.cc/wiki';
         else {
             const mod = getModuleById(service);
             if (mod && mod.baseUrl) baseUrl = mod.baseUrl;

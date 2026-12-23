@@ -422,8 +422,8 @@ body.modal-open {
     background: #ffffff;
     width: 100%;
     max-width: 440px;
-    max-height: calc(100dvh - 2.5rem);
     max-height: calc(100vh - 2.5rem);
+    max-height: calc(100dvh - 2.5rem);
     border-radius: 1rem;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
     display: flex;

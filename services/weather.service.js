@@ -216,8 +216,17 @@ function getSavedKmaWeather(cityKey) {
                     const temp = rawTemp ? `${rawTemp}°C` : (parsedText.temp || '-');
                     const rawFeels = curr.feels_like !== undefined ? String(curr.feels_like).replace('°C', '').trim() : '';
                     const feelsLike = rawFeels ? `${rawFeels}°C` : (parsedText.feels_like || temp);
-                    const minTemp = curr.min_temp ? `${String(curr.min_temp).replace('°C', '').trim()}°C` : (parsedText.min_temp || '');
-                    const maxTemp = curr.max_temp ? `${String(curr.max_temp).replace('°C', '').trim()}°C` : (parsedText.max_temp || '');
+                    let minTemp = curr.min_temp ? `${String(curr.min_temp).replace('°C', '').trim()}°C` : (parsedText.min_temp || '');
+                    let maxTemp = curr.max_temp ? `${String(curr.max_temp).replace('°C', '').trim()}°C` : (parsedText.max_temp || '');
+
+                    // 현재 기온과 최저·최고 기온 간 모순(예: 현재 6°C > 최고 4°C) 자동 보정
+                    const curNum = parseFloat(String(temp).replace('°C', ''));
+                    const minNum = parseFloat(String(minTemp).replace('°C', ''));
+                    const maxNum = parseFloat(String(maxTemp).replace('°C', ''));
+                    if (Number.isFinite(curNum)) {
+                        if (Number.isFinite(maxNum) && maxNum < curNum) maxTemp = `${curNum}°C`;
+                        if (Number.isFinite(minNum) && minNum > curNum) minTemp = `${curNum}°C`;
+                    }
 
                     const rawCity = details.city_display || CITY_KO_MAP[dbCityKey] || details.city || '계룡';
                     const displayName = formatCityDisplayName(rawCity);

@@ -198,7 +198,10 @@ router.put('/members/:username', (req, res) => {
             updateSql,
             [adminMemo, nickname, email, birthdate, servicesJson, targetUsername],
             function (err) {
-                if (err) return res.status(500).json({ success: false, message: '정보 수정 실패: ' + err.message });
+                if (err) {
+                    console.error('[admin/family] 계정 정보 수정 실패:', err.message);
+                    return res.status(500).json({ success: false, message: '정보 수정에 실패했습니다.' });
+                }
                 if (servicesChanged) invalidateTokenVersionCache(targetUsername);
 
                 // 가족 앨범 DB(family_members)도 실시간 닉네임 동기화

@@ -91,16 +91,19 @@ const DEFAULT_RULES = [
     { event_type: 'health.blood_pressure', service_key: 'health', display_name: '혈압 측정 시간 & 리마인드', default_severity: 'normal', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 0, save_in_app: 1, dedup_window_sec: 300 },
     { event_type: 'health.hospital', service_key: 'health', display_name: '병원 진료 예약 오픈 알림', default_severity: 'high', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 0, save_in_app: 1, dedup_window_sec: 3600 },
     { event_type: 'health.child_vaccine_due', service_key: 'health', display_name: '아이 예방접종·영유아 검진 알림 (D-7·D-1)', default_severity: 'normal', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 43200 },
+    { event_type: 'health.med_refill_low', service_key: 'health', display_name: '상비약·처방약 잔여량 부족 알림', default_severity: 'normal', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 43200 },
 
     // 가족 앨범
     { event_type: 'album.new_photo', service_key: 'album', display_name: '새 사진 등록 알림', default_severity: 'normal', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 60 },
     { event_type: 'album.comment', service_key: 'album', display_name: '사진 댓글 알림', default_severity: 'normal', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 30 },
     { event_type: 'album.mention', service_key: 'album', display_name: '가족 멘션(@) 알림', default_severity: 'high', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 30 },
     { event_type: 'album.kindergarten_synced', service_key: 'album', display_name: '유치원 새 사진 저장 완료', default_severity: 'normal', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 300 },
+    { event_type: 'album.reaction', service_key: 'album', display_name: '사진 좋아요·공감 알림', default_severity: 'low', default_channels: '["in_app","webpush"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 1800 },
 
     // 어린이 학습실
     { event_type: 'study.worksheet_completed', service_key: 'study', display_name: '학습지 완료 알림', default_severity: 'normal', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 60 },
     { event_type: 'study.egg_hatched', service_key: 'study', display_name: '도장판 10칸 & 포켓몬 알 부화', default_severity: 'high', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 60 },
+    { event_type: 'study.weekly_digest', service_key: 'study', display_name: '주간 학습 리포트 요약', default_severity: 'normal', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 3600 },
 
     // 일정 & 생활 D-Day
     { event_type: 'calendar.event', service_key: 'calendar', display_name: '캘린더 일정 알림', default_severity: 'high', default_channels: '["in_app","webpush","telegram"]', default_enabled_admin: 1, default_enabled_family: 1, save_in_app: 1, dedup_window_sec: 300 },

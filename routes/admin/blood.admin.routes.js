@@ -101,7 +101,8 @@ router.post('/test-email', (req, res) => {
 
     execFile('node', ['-e', testScript], { cwd: BLOOD_DIR, env: { ...process.env, BLOOD_ENV_PATH: bloodEnvPath } }, (err, stdout, stderr) => {
         if (err) {
-            return res.status(500).json({ success: false, message: `발송 실패: ${stderr || err.message}` });
+            console.error('[admin/blood] SMTP 테스트 실패:', stderr || err.message);
+            return res.status(500).json({ success: false, message: '구글 SMTP 메일 발송 테스트에 실패했습니다. 환경설정과 로그를 확인해주세요.' });
         }
         db.run(
             `INSERT INTO notification_history (user_id, type, title, body, icon, url, created_at)

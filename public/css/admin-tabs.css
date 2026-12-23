@@ -300,8 +300,8 @@
         align-items: flex-start;
     }
     .admin-modal-dialog {
-        max-height: calc(100dvh - 1.5rem);
         max-height: calc(100vh - 1.5rem);
+        max-height: calc(100dvh - 1.5rem);
         border-radius: 0.75rem;
     }
     .admin-modal-header {

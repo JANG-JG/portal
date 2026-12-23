@@ -11,6 +11,9 @@ const { checkPm2Health, checkDiskHealth } = require('../../services/scheduler/sy
 const { getLiveWeatherData } = require('../../services/weather.service');
 const { generateDailyBriefing } = require('../../services/dailyBriefing.service');
 const { runScheduledOrManualSeedCrawl, getWebBotAdminSnapshot } = require('../../services/search/webBotScheduler.service');
+const { checkAndDispatchAssetEvents } = require('../../services/scheduler/assetCalendar.scheduler');
+const { checkAndDispatchChildVaccines } = require('../../services/scheduler/childVaccine.scheduler');
+const { db: healthDb } = require('../../services/db');
 
 const runningJobs = new Set();
 const jobRunHistory = {};
@@ -21,13 +24,17 @@ function nowKst() {
 
 function triggerLocalNewsCollect() {
     return new Promise((resolve, reject) => {
+        const internalSecret = process.env.INTERNAL_API_SECRET || process.env.JWT_SECRET || '';
         const req = http.request({
             hostname: '127.0.0.1',
             port: 5050,
-            path: '/api/collect',
+            path: '/api/internal/collect',
             method: 'POST',
             timeout: 15000,
-            headers: { 'Content-Type': 'application/json' }
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Internal-Secret': internalSecret
+            }
         }, (res) => {
             let body = '';
             res.on('data', (chunk) => { body += chunk; });
@@ -163,6 +170,32 @@ const SCHEDULER_JOBS = [
             const { syncAllSemanticEmbeddings } = require('../../services/knowledge/semanticIndex.service');
             const res = await syncAllSemanticEmbeddings({ force: false, maxUpdates: 250 });
             return res.message || '시맨틱 벡터 색인 동기화 완료';
+        }
+    },
+    {
+        id: 'asset_calendar_d1',
+        name: '자산 배당락·실적발표 D-1 알림',
+        category: '가족 알림',
+        schedule: '매일 08:30 (자동)',
+        description: '보유·관심 종목의 내일 예정된 배당락·실적발표 일정을 확인해 알림 허브로 발송합니다.',
+        canRunNow: true,
+        runner: async () => {
+            const kst = nowKst();
+            const count = await checkAndDispatchAssetEvents(kst.slice(0, 10), kst.slice(11, 16), new Set(), true);
+            return `배당·실적 D-1 알림 점검 완료 (${count}건 발송)`;
+        }
+    },
+    {
+        id: 'child_vaccine_due',
+        name: '아이 예방접종·영유아 검진 알림 (D-7·D-1)',
+        category: '가족 알림',
+        schedule: '매일 09:00 (자동)',
+        description: '아이별 예방접종 및 영유아 건강검진 D-7·D-1 도래 여부를 확인해 알림 허브로 발송합니다.',
+        canRunNow: true,
+        runner: async () => {
+            const kst = nowKst();
+            const count = await checkAndDispatchChildVaccines(healthDb, kst.slice(0, 10), kst.slice(11, 16), new Set(), true);
+            return `아이 접종·검진 알림 점검 완료 (${count}건 발송)`;
         }
     },
     {

@@ -1812,8 +1812,8 @@ body {
     border-radius: 1rem;
     width: 100%;
     max-width: 520px;
-    max-height: calc(100dvh - 2rem);
     max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
     display: flex;
     flex-direction: column;
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.08);
@@ -1936,8 +1936,8 @@ body {
         align-items: center !important;
     }
     .memo-modal-dialog {
-        max-height: calc(100dvh - 1rem) !important;
         max-height: calc(100vh - 1rem) !important;
+        max-height: calc(100dvh - 1rem) !important;
         border-radius: 0.75rem !important;
     }
     .memo-modal-body {

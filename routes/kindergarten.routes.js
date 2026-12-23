@@ -9,7 +9,8 @@ router.get('/config', authenticateToken, requireAdmin, (req, res) => {
         const config = kindergartenService.getPublicConfig();
         return res.json({ success: true, config });
     } catch (err) {
-        return res.status(500).json({ success: false, error: '설정 조회 중 오류가 발생했습니다: ' + err.message });
+        console.error('[kindergarten] 설정 조회 오류:', err.message);
+        return res.status(500).json({ success: false, error: '설정 조회 중 오류가 발생했습니다.' });
     }
 });
 
@@ -28,7 +29,8 @@ router.post('/config', authenticateToken, requireAdmin, async (req, res) => {
         }
         return res.json({ success: true, message: '설정이 안전하게 저장되었습니다.', config: result.config });
     } catch (err) {
-        return res.status(500).json({ success: false, error: '설정 저장 중 오류: ' + err.message });
+        console.error('[kindergarten] 설정 저장 오류:', err.message);
+        return res.status(500).json({ success: false, error: '설정 저장 중 오류가 발생했습니다.' });
     }
 });
 

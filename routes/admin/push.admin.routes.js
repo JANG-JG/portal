@@ -125,7 +125,10 @@ router.patch('/services/:serviceKey', (req, res) => {
             serviceKey
         ],
         function (err) {
-            if (err) return res.status(500).json({ success: false, message: '알림 정책 저장 실패: ' + err.message });
+            if (err) {
+                console.error('[admin/push] 서비스 알림 정책 저장 실패:', err.message);
+                return res.status(500).json({ success: false, message: '알림 정책 저장에 실패했습니다.' });
+            }
             if (!this || this.changes === 0) {
                 return res.status(404).json({ success: false, message: '대상 서비스를 찾을 수 없습니다.' });
             }
@@ -192,7 +195,10 @@ router.post('/devices/:id/force-expire', (req, res) => {
          WHERE id = ?`,
         [id],
         function (err) {
-            if (err) return res.status(500).json({ success: false, message: '상태 변경 실패: ' + err.message });
+            if (err) {
+                console.error('[admin/push] 기기 상태 변경 실패:', err.message);
+                return res.status(500).json({ success: false, message: '기기 상태 변경에 실패했습니다.' });
+            }
             res.json({ success: true, changed: this ? this.changes : 0, message: '해당 기기가 다음 접속 시 자동으로 새 푸시 토큰을 재발급받습니다.' });
         }
     );
@@ -203,7 +209,10 @@ router.delete('/devices/:id', (req, res) => {
     if (!id) return res.status(400).json({ success: false, message: '유효하지 않은 기기 ID입니다.' });
 
     portalDb.run('DELETE FROM push_subscriptions WHERE id = ?', [id], function (err) {
-        if (err) return res.status(500).json({ success: false, message: '기기 삭제 실패: ' + err.message });
+        if (err) {
+            console.error('[admin/push] 기기 삭제 실패:', err.message);
+            return res.status(500).json({ success: false, message: '기기 삭제에 실패했습니다.' });
+        }
         res.json({ success: true, removed: this ? this.changes : 0, message: '선택한 푸시 기기 등록이 삭제되었습니다.' });
     });
 });

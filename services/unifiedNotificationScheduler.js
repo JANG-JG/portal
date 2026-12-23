@@ -264,6 +264,7 @@ function initUnifiedNotificationScheduler(db, sendBroadcastPush, getLiveWeatherD
                                 body: marketSummary ? `${marketSummary}. 오늘의 시장 마감 브리핑을 확인하세요.` : '오늘의 국내 증시가 마감되었습니다. 실시간 증시 환율을 확인하세요.',
                                 url: 'https://news.j-jg.cc/economy',
                                 type: 'economy',
+                                subtype: 'market_close',
                                 tag: 'jg-asset-close',
                                 userId
                             });

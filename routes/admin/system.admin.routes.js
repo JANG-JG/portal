@@ -467,7 +467,8 @@ router.post('/system/test-telegram', async (req, res) => {
             res.status(500).json({ success: false, message: '텔레그램 발송 실패: ' + (result.error || '알 수 없는 오류') });
         }
     } catch (err) {
-        res.status(500).json({ success: false, message: '발송 요청 중 예외 발생: ' + err.message });
+        console.error('[admin/system] 텔레그램 테스트 발송 예외:', err.message);
+        res.status(500).json({ success: false, message: '발송 요청 중 오류가 발생했습니다.' });
     }
 });
 
@@ -475,7 +476,10 @@ router.post('/system/test-telegram', async (req, res) => {
 router.get('/logs/login', (req, res) => {
     const query = 'SELECT l.id, l.username, u.nickname, u.admin_memo, u.role, l.ip, l.status, l.attempted_at FROM login_logs l LEFT JOIN users u ON l.username = u.username ORDER BY l.attempted_at DESC LIMIT 100';
     db.all(query, [], (err, rows) => {
-        if (err) return res.status(500).json({ success: false, message: '로그인 기록 조회 실패: ' + err.message });
+        if (err) {
+            console.error('[admin/system] 로그인 기록 조회 실패:', err.message);
+            return res.status(500).json({ success: false, message: '로그인 기록 조회에 실패했습니다.' });
+        }
         res.json({ success: true, logs: rows || [] });
     });
 });
@@ -483,7 +487,10 @@ router.get('/logs/login', (req, res) => {
 // 2-3. 뉴스 수집 및 발송 이력 조회 API
 router.get('/logs/news', (req, res) => {
     newsDb.all('SELECT id, run_at, status, weather_info, total_collected, saved_count, telegram_sent, details FROM collection_logs ORDER BY id DESC LIMIT 50', [], (err, rows) => {
-        if (err) return res.status(500).json({ success: false, message: '뉴스 수집 기록 조회 실패: ' + err.message });
+        if (err) {
+            console.error('[admin/system] 뉴스 수집 기록 조회 실패:', err.message);
+            return res.status(500).json({ success: false, message: '뉴스 수집 기록 조회에 실패했습니다.' });
+        }
         res.json({ success: true, logs: rows || [] });
     });
 });
