@@ -265,23 +265,23 @@ GET /api/{service}/summary<br>
 
                 <div class="admin-grid-2" style="gap:0.75rem; margin-bottom:0.75rem;">
                     <div>
-                        <label style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">서비스 영문 ID *</label>
+                        <label for="inputModId" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">서비스 영문 ID *</label>
                         <input type="text" id="inputModId" placeholder="예: car, pet" required style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                         <small style="color:#64748b; font-size:0.72rem;">영문 소문자, 숫자, 하이픈(-)만 가능</small>
                     </div>
                     <div>
-                        <label style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">한글 서비스명 *</label>
+                        <label for="inputModName" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">한글 서비스명 *</label>
                         <input type="text" id="inputModName" placeholder="예: 차량 관리" required style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                     </div>
                 </div>
 
                 <div class="admin-grid-2" style="gap:0.75rem; margin-bottom:0.75rem;">
                     <div>
-                        <label style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">대표 이모지 아이콘</label>
+                        <label for="inputModIcon" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">대표 이모지 아이콘</label>
                         <input type="text" id="inputModIcon" placeholder="예: 🚗, 🐶, 🌿" value="📦" style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                     </div>
                     <div>
-                        <label style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">카테고리</label>
+                        <label for="inputModCategory" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">카테고리</label>
                         <select id="inputModCategory" style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box; background:#fff;">
                             <option value="건강">건강 / 의료</option>
                             <option value="자산">금융 / 자산</option>
@@ -294,17 +294,17 @@ GET /api/{service}/summary<br>
                 </div>
 
                 <div style="margin-bottom:0.75rem;">
-                    <label style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">진입 URL (경로 또는 전체 주소) *</label>
+                    <label for="inputModEntryUrl" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">진입 URL (경로 또는 전체 주소) *</label>
                     <input type="text" id="inputModEntryUrl" placeholder="예: /go/car 또는 /car" required style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                 </div>
 
                 <div class="admin-grid-2" style="gap:0.75rem; margin-bottom:0.75rem;">
                     <div>
-                        <label style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">SSO 원본 베이스 URL (선택)</label>
+                        <label for="inputModBaseUrl" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">SSO 원본 베이스 URL (선택)</label>
                         <input type="text" id="inputModBaseUrl" placeholder="예: https://car.j-jg.cc" style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                     </div>
                     <div>
-                        <label style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">노출 정렬 순서 *</label>
+                        <label for="inputModOrder" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">노출 정렬 순서 *</label>
                         <select id="inputModOrder" style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box; background:#fff;">
                             <!-- JS에서 동적으로 채워짐 -->
                         </select>
@@ -313,12 +313,12 @@ GET /api/{service}/summary<br>
                 </div>
 
                 <div style="margin-bottom:0.85rem;">
-                    <label style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">서비스 한 줄 요약 설명</label>
+                    <label for="inputModDesc" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">서비스 한 줄 요약 설명</label>
                     <input type="text" id="inputModDesc" placeholder="서비스에 대한 간단한 설명을 입력하세요" style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                 </div>
 
                 <div style="margin-bottom:0.85rem;">
-                    <label style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">🗄️ 연동 SQLite DB 상대 경로 (선택)</label>
+                    <label for="inputModDbPath" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:0.25rem;">🗄️ 연동 SQLite DB 상대 경로 (선택)</label>
                     <input type="text" id="inputModDbPath" placeholder="예: car/car.db 또는 family-wiki/wiki.db" style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                     <small style="color:#64748b; font-size:0.72rem;">설정 시 [DB 관리자] 탭에 자동 편입되어 실시간 테이블 CRUD 및 일괄 백업에 연동됩니다.</small>
                 </div>

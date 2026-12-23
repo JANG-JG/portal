@@ -1,7 +1,7 @@
 /**
  * 🚀 JG Smart Central UI Loader (jg-ui.js)
  * - 상단 통합 내비게이션 바(unified-nav)와 하단 실시간 뉴스/속보 바(news-ticker)를 단 한 줄로 모든 서비스에 통합 주입합니다.
- * - 사용법: <script src="https://j-jg.cc/js/jg-ui.js" defer></script>
+ * - 사용법: <script src="https://j-jg.cc/api/jg-ui" defer></script>
  * - 옵션: data-nav="false" (상단바 비활성화), data-ticker="false" (하단바 비활성화)
  * - 버전 갱신 시 아래 JG_UI_VERSION만 수정하면 전 사이트에 실시간 동시 반영됩니다.
  */
@@ -12,7 +12,7 @@
     window.__JG_UI_LOADER_INITIALIZED__ = true;
 
     // 🎯 중앙 집중 단일 버전 상수 (여기서 버전만 올리면 전 사이트 자동 갱신!)
-    const JG_UI_VERSION = '20261223_195101';
+    const JG_UI_VERSION = '20261223_200225';
     window.__JG_UI_VERSION__ = JG_UI_VERSION;
 
     // 0. 🛡️ [FOUC & 거대 로고 방지 동기 크리티컬 인라인 CSS 즉시 주입 (0ms 무지연 가드)]

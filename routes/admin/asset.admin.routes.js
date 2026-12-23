@@ -167,8 +167,8 @@ router.get('/ai-checkup', async (req, res) => {
             dbAll('SELECT provider, key_masked, enabled, updated_at FROM broker_credentials ORDER BY provider ASC').catch(() => []),
             dbAll('SELECT id, account_name, broker, sync_mode, broker_provider, last_synced_at, last_sync_status FROM accounts ORDER BY id ASC').catch(() => []),
             dbGet(`SELECT COUNT(*) as total_count,
-                          COALESCE(SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END), 0) as ok_count,
-                          COALESCE(SUM(CASE WHEN status != 'success' THEN 1 ELSE 0 END), 0) as err_count
+                          COALESCE(SUM(CASE WHEN status IN ('ok', 'success') THEN 1 ELSE 0 END), 0) as ok_count,
+                          COALESCE(SUM(CASE WHEN status NOT IN ('ok', 'success', 'skipped') THEN 1 ELSE 0 END), 0) as err_count
                    FROM broker_sync_logs`).catch(() => ({})),
             dbAll('SELECT id, provider, account_name, trigger_type, status, changed_count, duration_ms, message, created_at FROM broker_sync_logs ORDER BY id DESC LIMIT 15').catch(() => [])
         ]);

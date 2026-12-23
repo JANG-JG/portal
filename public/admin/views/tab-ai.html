@@ -25,7 +25,7 @@
             <form id="adminAiConfigForm" onsubmit="saveAdminAiConfig(event)" style="margin-top:1.25rem;">
                 <!-- 1. 첫 환영 인사말 설정 -->
                 <div style="margin-bottom:1.5rem;">
-                    <label style="display:flex; align-items:center; justify-content:space-between; font-weight:700; color:#1e293b; margin-bottom:0.5rem; font-size:0.9rem;">
+                    <label for="inputAiWelcomeMessage" style="display:flex; align-items:center; justify-content:space-between; font-weight:700; color:#1e293b; margin-bottom:0.5rem; font-size:0.9rem;">
                         <span>💬 새 대화 첫 환영 인사말</span>
                         <span id="aiWelcomeLengthCounter" style="font-size:0.8rem; color:#64748b; font-weight:normal;">0/500자</span>
                     </label>
@@ -56,7 +56,7 @@
 
                 <!-- 2. 1회 질문 글자 수 제한 -->
                 <div style="margin-bottom:1.5rem; border-top:1px solid #f1f5f9; padding-top:1.25rem;">
-                    <label style="display:block; font-weight:700; color:#1e293b; margin-bottom:0.5rem; font-size:0.9rem;">
+                    <label for="inputAiMaxPromptLength" style="display:block; font-weight:700; color:#1e293b; margin-bottom:0.5rem; font-size:0.9rem;">
                         📏 1회 질문당 최대 글자 수 제한
                     </label>
                     <p style="font-size:0.82rem; color:#64748b; margin:0 0 0.6rem; line-height:1.4;">
@@ -94,75 +94,75 @@
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap:0.75rem;">
                         <!-- 1. 빠른 대화 (Gemma 4) -->
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">⚡ 빠른 대화 모델 (Ollama)</label>
+                            <label for="inputAiChatModel" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">⚡ 빠른 대화 모델 (Ollama)</label>
                             <input type="text" id="inputAiChatModel" maxlength="100" placeholder="기본값: gemma4:e2b-it-qat" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🏷️ 빠른 대화 화면 표시명</label>
+                            <label for="inputAiChatModelLabel" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🏷️ 빠른 대화 화면 표시명</label>
                             <input type="text" id="inputAiChatModelLabel" maxlength="50" placeholder="예: ⚡ 빠른 대화 (Gemma 4)" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">⚡ 빠른 대화 컨텍스트 창 (토큰)</label>
+                            <label for="inputAiChatNumCtx" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">⚡ 빠른 대화 컨텍스트 창 (토큰)</label>
                             <input type="number" id="inputAiChatNumCtx" min="0" max="131072" step="1024" value="0"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem; font-weight:700; text-align:right;">
                         </div>
 
                         <!-- 2. 균형 대화 (Gemma 4) -->
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">⚖️ 균형 대화 모델 (Ollama)</label>
+                            <label for="inputAiBalancedModel" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">⚖️ 균형 대화 모델 (Ollama)</label>
                             <input type="text" id="inputAiBalancedModel" maxlength="100" placeholder="기본값: gemma4:e2b-it-qat" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🏷️ 균형 대화 화면 표시명</label>
+                            <label for="inputAiBalancedModelLabel" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🏷️ 균형 대화 화면 표시명</label>
                             <input type="text" id="inputAiBalancedModelLabel" maxlength="50" placeholder="예: ⚖️ 균형 대화 (Gemma 4)" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">⚖️ 균형 대화 컨텍스트 창 (토큰)</label>
+                            <label for="inputAiBalancedNumCtx" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">⚖️ 균형 대화 컨텍스트 창 (토큰)</label>
                             <input type="number" id="inputAiBalancedNumCtx" min="0" max="131072" step="1024" value="0"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem; font-weight:700; text-align:right;">
                         </div>
 
                         <!-- 2-2. 정밀 대화 (Gemma 4) -->
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">💎 정밀 대화 모델 (Ollama)</label>
+                            <label for="inputAiGemma4bModel" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">💎 정밀 대화 모델 (Ollama)</label>
                             <input type="text" id="inputAiGemma4bModel" maxlength="100" placeholder="기본값: gemma4:e2b-it-qat" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🏷️ 정밀 대화 화면 표시명</label>
+                            <label for="inputAiGemma4bModelLabel" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🏷️ 정밀 대화 화면 표시명</label>
                             <input type="text" id="inputAiGemma4bModelLabel" maxlength="50" placeholder="예: 💎 정밀 추론 (Gemma 4)" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">💎 정밀 대화 컨텍스트 창 (토큰)</label>
+                            <label for="inputAiGemma4bNumCtx" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">💎 정밀 대화 컨텍스트 창 (토큰)</label>
                             <input type="number" id="inputAiGemma4bNumCtx" min="0" max="131072" step="1024" value="2048"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem; font-weight:700; text-align:right;">
                         </div>
 
                         <!-- 3. 깊은 생각 (Gemma 4) -->
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🧠 깊은 생각 모델 (Ollama)</label>
+                            <label for="inputAiReasoningModel" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🧠 깊은 생각 모델 (Ollama)</label>
                             <input type="text" id="inputAiReasoningModel" maxlength="100" placeholder="기본값: gemma4:e2b-it-qat" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🏷️ 깊은 생각 화면 표시명</label>
+                            <label for="inputAiReasoningModelLabel" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🏷️ 깊은 생각 화면 표시명</label>
                             <input type="text" id="inputAiReasoningModelLabel" maxlength="50" placeholder="예: 🧠 깊은 생각 (Gemma 4)" autocomplete="off"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem;">
                         </div>
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🧠 깊은 생각 컨텍스트 창 (토큰)</label>
+                            <label for="inputAiReasoningNumCtx" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">🧠 깊은 생각 컨텍스트 창 (토큰)</label>
                             <input type="number" id="inputAiReasoningNumCtx" min="0" max="131072" step="1024" value="0"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.95rem; font-weight:700; text-align:right;">
                         </div>
 
                         <!-- 4. 뉴스 AI 요약 -->
                         <div style="min-width:0;">
-                            <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">📰 뉴스 AI 요약 모델 (Gemini)</label>
+                            <label for="inputAiNewsSummaryModel" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">📰 뉴스 AI 요약 모델 (Gemini)</label>
                             <select id="inputAiNewsSummaryModel" onchange="syncNewsSummaryModelFromAiTab(this.value)"
                                 style="width:100%; max-width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.92rem; font-weight:600; color:#1e293b; background:#fff; cursor:pointer;">
                                 <option value="gemini-4-hydrogen" selected>🚀 Gemini 4 Hydrogen (무료 티어 · 최신 권장)</option>
@@ -234,7 +234,7 @@
 
                     <!-- 대표 아이콘 -->
                     <div style="margin-bottom:0.9rem;">
-                        <label style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">
+                        <label for="inputAiHeroIcon" style="display:block; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">
                             대표 아이콘 (이모지 / 심볼)
                         </label>
                         <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
@@ -259,7 +259,7 @@
 
                     <!-- 히어로 카드 제목 -->
                     <div style="margin-bottom:0.9rem;">
-                        <label style="display:flex; justify-content:space-between; align-items:center; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">
+                        <label for="inputAiHeroTitle" style="display:flex; justify-content:space-between; align-items:center; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">
                             <span>메인 타이틀 문구</span>
                             <span id="aiHeroTitleCounter" style="font-size:0.75rem; color:#94a3b8; font-weight:normal;">0/100자</span>
                         </label>
@@ -275,7 +275,7 @@
 
                     <!-- 히어로 카드 설명글 -->
                     <div style="margin-bottom:0.9rem;">
-                        <label style="display:flex; justify-content:space-between; align-items:center; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">
+                        <label for="inputAiHeroDesc" style="display:flex; justify-content:space-between; align-items:center; font-size:0.83rem; font-weight:600; color:#475569; margin-bottom:0.35rem;">
                             <span>안내 설명글</span>
                             <span id="aiHeroDescCounter" style="font-size:0.75rem; color:#94a3b8; font-weight:normal;">0/300자</span>
                         </label>

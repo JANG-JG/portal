@@ -8,7 +8,7 @@
                 <div class="db-control-two-rows">
                     <!-- 1행: DB 선택 (100% 전폭 단독 배치로 긴 이름 및 터치 보장) -->
                     <div class="db-control-field" style="width:100%; min-width:0;">
-                        <label class="db-control-label"><span>🗄️</span> <span>데이터베이스</span></label>
+                        <label for="dbSelect" class="db-control-label"><span>🗄️</span> <span>데이터베이스</span></label>
                         <select id="dbSelect" class="db-control-select" onchange="DbManager.switchDb(this.value)" style="width:100%; min-width:0;">
                             <option value="">데이터베이스 불러오는 중...</option>
                         </select>
@@ -30,7 +30,7 @@
                     <!-- 2행: 테이블 선택 (전폭) + 뷰 모드 스위처 (카드 / 표) -->
                     <div class="db-control-row" style="display:flex; align-items:flex-end; gap:0.5rem; flex-wrap:wrap; margin-top:0.35rem;">
                         <div class="db-control-field db-field-main" style="flex:1 1 180px; min-width:0;">
-                            <label class="db-control-label"><span>📋</span> <span>테이블 선택</span></label>
+                            <label for="tableSelect" class="db-control-label"><span>📋</span> <span>테이블 선택</span></label>
                             <select id="tableSelect" class="db-control-select" onchange="DbManager.switchTable(this.value)" style="width:100%; min-width:0;">
                                 <option value="">테이블 선택</option>
                             </select>
@@ -69,11 +69,11 @@
                         <div class="db-filter-bar">
                             <div class="db-search-box">
                                 <span class="db-search-icon">🔍</span>
-                                <input type="text" id="dbSearchInput" placeholder="테이블 내 텍스트 전체 검색..." oninput="DbManager.handleSearch(this.value)">
+                                <input type="text" id="dbSearchInput" aria-label="테이블 내 텍스트 전체 검색" placeholder="테이블 내 텍스트 전체 검색..." oninput="DbManager.handleSearch(this.value)">
                             </div>
                             <div class="db-limit-box">
-                                <label style="font-size:0.8rem; color:#64748b; font-weight:600;">표시:</label>
-                                <select class="db-limit-select" onchange="DbManager.setLimit(this.value)">
+                                <label for="dbLimitSelect" style="font-size:0.8rem; color:#64748b; font-weight:600;">표시:</label>
+                                <select id="dbLimitSelect" class="db-limit-select" onchange="DbManager.setLimit(this.value)">
                                     <option value="25" selected>25개</option>
                                     <option value="50">50개</option>
                                     <option value="100">100개</option>
@@ -117,7 +117,7 @@
                         </div>
 
                         <!-- SQL 입력 에디터 -->
-                        <textarea id="dbSqlEditor" class="db-sql-editor" rows="5" placeholder="SELECT * FROM users LIMIT 25;"></textarea>
+                        <textarea id="dbSqlEditor" class="db-sql-editor" rows="5" aria-label="SQL 쿼리 입력" placeholder="SELECT * FROM users LIMIT 25;"></textarea>
 
                         <!-- 실행 옵션 및 버튼 -->
                         <div class="db-sql-action-bar">

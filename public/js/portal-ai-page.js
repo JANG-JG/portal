@@ -41,7 +41,12 @@
                     const firstBubble = messageContainerEl ? messageContainerEl.querySelector('.ai-bubble-row.assistant .ai-bubble-content') : null;
                     const activeSession = window.JgAiHistory.getActiveSession();
                     if (firstBubble && activeSession && activeSession.messages && activeSession.messages.length === 1) {
-                        firstBubble.innerHTML = window.JgAiRender ? window.JgAiRender.renderMarkdown(window.JgAiHistory.getCustomWelcomeMessage()) : window.JgAiHistory.getCustomWelcomeMessage();
+                        const welcomeMsg = window.JgAiHistory.getCustomWelcomeMessage();
+                        if (window.JgAiRender) {
+                            firstBubble.innerHTML = window.JgAiRender.renderMarkdown(welcomeMsg);
+                        } else {
+                            firstBubble.textContent = welcomeMsg;
+                        }
                     }
                 }
                 // 3. 현재 화면에 표시된 히어로 카드 즉시 갱신

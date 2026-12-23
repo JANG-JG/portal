@@ -594,9 +594,14 @@ function renderAssetBrokerSyncAdmin(anchorPanel, brokerSync) {
     const webhookCount = accounts.filter((a) => a.sync_mode === 'webhook_auto').length;
     const manualCount = accounts.filter((a) => a.sync_mode === 'monthly_manual').length;
 
+    const triggerLabel = (t) => ({ auto: '자동', manual: '수동', webhook: '웹훅', test: '연결 테스트' }[t] || (t || '-'));
     const accSummary = accounts.length
         ? accounts.map((a) => {
-            const statusText = a.last_sync_status === 'success' ? '정상' : (a.last_sync_status ? escapeHtml(a.last_sync_status) : '대기');
+            const st = a.last_sync_status;
+            const statusText = (st === 'ok' || st === 'success') ? '정상'
+                : st === 'skipped' ? '건너뜀'
+                    : st === 'error' ? '오류'
+                        : (st ? escapeHtml(st) : '대기');
             return `<span style="display:inline-block; padding:2px 7px; border-radius:6px; border:1px solid #e2e8f0; background:#f8fafc; font-size:0.74rem; color:#334155;">
                 ${escapeHtml(a.account_name || a.broker || '계좌')} · ${escapeHtml(modeLabel(a.sync_mode))} (${statusText})
             </span>`;
@@ -604,16 +609,19 @@ function renderAssetBrokerSyncAdmin(anchorPanel, brokerSync) {
         : '<span style="font-size:0.78rem; color:#64748b;">연결된 계좌 없음</span>';
 
     const logRows = logs.map((l) => {
-        const ok = l.status === 'success';
-        const badge = ok
+        const isOk = l.status === 'ok' || l.status === 'success';
+        const isSkipped = l.status === 'skipped';
+        const badge = isOk
             ? '<span style="display:inline-block; padding:2px 7px; border-radius:999px; background:#f1f5f9; color:#166534; border:1px solid #bbf7d0; font-size:0.72rem; font-weight:700; white-space:nowrap;">성공</span>'
-            : '<span style="display:inline-block; padding:2px 7px; border-radius:999px; background:#fef2f2; color:#991b1b; border:1px solid #fecaca; font-size:0.72rem; font-weight:700; white-space:nowrap;">확인필요</span>';
+            : isSkipped
+                ? '<span style="display:inline-block; padding:2px 7px; border-radius:999px; background:#f8fafc; color:#475569; border:1px solid #cbd5e1; font-size:0.72rem; font-weight:700; white-space:nowrap;">건너뜀</span>'
+                : '<span style="display:inline-block; padding:2px 7px; border-radius:999px; background:#fef2f2; color:#991b1b; border:1px solid #fecaca; font-size:0.72rem; font-weight:700; white-space:nowrap;">확인필요</span>';
         const dur = l.duration_ms ? `${(Number(l.duration_ms) / 1000).toFixed(1)}초` : '-';
         return `
             <tr>
                 <td style="font-size:0.77rem; color:#64748b; white-space:nowrap;">${escapeHtml((l.created_at || '').replace('T', ' ').slice(0, 16))}</td>
                 <td style="font-size:0.8rem; white-space:nowrap;"><strong>${escapeHtml(providerName(l.provider))}</strong>${l.account_name ? ` <span style="color:#64748b;">(${escapeHtml(l.account_name)})</span>` : ''}</td>
-                <td style="font-size:0.78rem; white-space:nowrap;">${escapeHtml(l.trigger_type || '-')}</td>
+                <td style="font-size:0.78rem; white-space:nowrap;">${escapeHtml(triggerLabel(l.trigger_type))}</td>
                 <td>${badge}</td>
                 <td style="font-size:0.78rem; white-space:nowrap;">${Number(l.changed_count || 0)}건 · ${dur}</td>
                 <td style="font-size:0.78rem; color:#334155; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(l.message || '')}">${escapeHtml(l.message || '-')}</td>

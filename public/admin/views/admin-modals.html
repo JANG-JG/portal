@@ -11,15 +11,15 @@
             </p>
             <form onsubmit="changeAdminPassword(event)">
                 <div style="margin-bottom:0.85rem;">
-                    <label style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.35rem;">현재 비밀번호</label>
+                    <label for="currentPassInput" style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.35rem;">현재 비밀번호</label>
                     <input type="password" id="currentPassInput" required style="width:100%; padding:0.65rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                 </div>
                 <div style="margin-bottom:0.85rem;">
-                    <label style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.35rem;">새 비밀번호</label>
+                    <label for="newPassInput" style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.35rem;">새 비밀번호</label>
                     <input type="password" id="newPassInput" required style="width:100%; padding:0.65rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                 </div>
                 <div style="margin-bottom:1.15rem;">
-                    <label style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.35rem;">새 비밀번호 확인</label>
+                    <label for="confirmPassInput" style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.35rem;">새 비밀번호 확인</label>
                     <input type="password" id="confirmPassInput" required style="width:100%; padding:0.65rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                 </div>
                 <div style="display:flex; gap:0.5rem; justify-content:flex-end;">
@@ -45,7 +45,7 @@
             </p>
             <form id="addFamilyForm" onsubmit="submitAddFamily(event)">
                 <div style="margin-bottom:0.85rem;">
-                    <label style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.25rem;">관리용 명칭 (가족 호칭 메모) *</label>
+                    <label for="inputAddNickname" style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.25rem;">관리용 명칭 (가족 호칭 메모) *</label>
                     <input type="text" id="inputAddNickname" placeholder="예: 어머니, 둘째, 막내" required style="width:100%; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                 </div>
                 <div style="margin-bottom:1.15rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.5rem; padding:0.75rem;">
@@ -88,19 +88,19 @@
             <form id="editFamilyForm" onsubmit="submitEditFamily(event)">
                 <input type="hidden" id="editFamilyTargetUsername">
                 <div style="margin-bottom:0.75rem;">
-                    <label style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.25rem;">관리용 명칭 (가족 호칭 메모) *</label>
+                    <label for="inputEditAdminMemo" style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.25rem;">관리용 명칭 (가족 호칭 메모) *</label>
                     <input type="text" id="inputEditAdminMemo" required style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                 </div>
                 <div style="margin-bottom:0.75rem;">
-                    <label style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.25rem;">활동 프로필명 (가족 닉네임)</label>
+                    <label for="inputEditNickname" style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.25rem;">활동 프로필명 (가족 닉네임)</label>
                     <input type="text" id="inputEditNickname" style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                 </div>
                 <div style="margin-bottom:0.75rem;">
-                    <label style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.25rem;">이메일 주소</label>
+                    <label for="inputEditEmail" style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.25rem;">이메일 주소</label>
                     <input type="email" id="inputEditEmail" placeholder="example@email.com" style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                 </div>
                 <div style="margin-bottom:0.85rem;">
-                    <label style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.25rem;">생년월일</label>
+                    <label for="inputEditBirthdate" style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.25rem;">생년월일</label>
                     <input type="text" id="inputEditBirthdate" placeholder="예: 1995-05-15 또는 950515" style="width:100%; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; box-sizing:border-box;">
                 </div>
                 <div style="margin-bottom:1.15rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.5rem; padding:0.75rem;">
@@ -146,7 +146,7 @@
             <form onsubmit="submitResetPin(event)">
                 <input type="hidden" id="resetPinTargetUsername">
                 <div style="margin-bottom:1.15rem;">
-                    <label style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.25rem;">새 임시 숫자 6자리 PIN</label>
+                    <label for="inputResetNewPin" style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:0.25rem;">새 임시 숫자 6자리 PIN</label>
                     <input type="text" id="inputResetNewPin" value="123456" maxlength="6" inputmode="numeric" required style="width:100%; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-family:monospace; font-size:1.1rem; letter-spacing:2px; box-sizing:border-box;">
                     <span style="font-size:0.75rem; color:#64748b; display:block; margin-top:0.25rem;">가족에게 전달 후, 로그인하면 본인만의 PIN으로 즉시 변경됩니다.</span>
                 </div>

@@ -33,7 +33,7 @@
                                 지정한 시각에 자동으로 최신 뉴스를 수집하고 AI 브리핑을 텔레그램으로 전송합니다.
                             </p>
                             <div style="display:flex; gap:0.4rem; align-items:center; margin-bottom:0.6rem;">
-                                <input type="time" id="adminInputBriefingTime" value="07:30" style="padding:0.4rem 0.6rem; border:1px solid #cbd5e1; border-radius:0.4rem; font-size:0.88rem;">
+                                <input type="time" id="adminInputBriefingTime" aria-label="텔레그램 브리핑 전송 시각" value="07:30" style="padding:0.4rem 0.6rem; border:1px solid #cbd5e1; border-radius:0.4rem; font-size:0.88rem;">
                                 <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="addAdminBriefingTime()">추가 +</button>
                             </div>
                             <div id="adminBriefingChipsContainer" style="display:flex; flex-wrap:wrap; gap:0.4rem; min-height:36px; padding:0.5rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.5rem; align-items:center;">
@@ -51,7 +51,7 @@
                                 기사 제목, 언론사, 요약문에 해당 단어가 포함된 경우 수집 단계에서 즉시 차단합니다.
                             </p>
                             <div style="display:flex; gap:0.4rem; align-items:center; margin-bottom:0.6rem;">
-                                <input type="text" id="adminInputExcludeKeyword" placeholder="제외할 단어 입력 후 [추가] 또는 엔터" onkeydown="if(event.key === 'Enter'){ event.preventDefault(); if(event.isComposing || event.keyCode === 229) return; addAdminExcludeKeyword(); }" style="flex:1; padding:0.4rem 0.6rem; border:1px solid #cbd5e1; border-radius:0.4rem; font-size:0.88rem;">
+                                <input type="text" id="adminInputExcludeKeyword" aria-label="수집 제외 키워드" placeholder="제외할 단어 입력 후 [추가] 또는 엔터" onkeydown="if(event.key === 'Enter'){ event.preventDefault(); if(event.isComposing || event.keyCode === 229) return; addAdminExcludeKeyword(); }" style="flex:1; padding:0.4rem 0.6rem; border:1px solid #cbd5e1; border-radius:0.4rem; font-size:0.88rem;">
                                 <button type="button" class="btn-admin btn-admin-outline btn-admin-sm" onclick="addAdminExcludeKeyword()">추가 +</button>
                             </div>
                             <div id="adminExcludeChipsContainer" style="display:flex; flex-wrap:wrap; gap:0.4rem; min-height:36px; padding:0.5rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.5rem; align-items:center;">
@@ -69,7 +69,7 @@
                                 뉴스 기사 요약 및 모닝 브리핑 생성 시 최우선으로 사용할 Gemini 초저가 모델을 선택합니다.
                             </p>
                             <div style="display:flex; flex-direction:column; gap:0.5rem;">
-                                <select id="adminSelectNewsSummaryModel" style="width:100%; box-sizing:border-box; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.88rem; font-weight:600; color:#1e293b; background:#fff; cursor:pointer;">
+                                <select id="adminSelectNewsSummaryModel" aria-label="뉴스 AI 요약 모델" style="width:100%; box-sizing:border-box; padding:0.55rem 0.75rem; border:1px solid #cbd5e1; border-radius:0.5rem; font-size:0.88rem; font-weight:600; color:#1e293b; background:#fff; cursor:pointer;">
                                     <option value="gemini-4-hydrogen" selected>🚀 Gemini 4 Hydrogen (무료 티어 · 최신 권장)</option>
                                     <option value="gemini-3.5-flash-lite">⚡ Gemini 3.5 Flash-Lite (초고속 경량 백업)</option>
                                     <option value="gemini-3.8-flash">🧠 Gemini 3.8 Flash (레거시 플래시)</option>
@@ -174,7 +174,7 @@
                     <div class="admin-card-header" style="margin-bottom:0.75rem; flex-wrap:wrap; gap:0.5rem;">
                         <h3>📜 뉴스 수집기 및 스케줄러 상세 파일 로그 (최근 120줄)</h3>
                         <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-                            <select id="newsLogTypeSelect" onchange="fetchNewsFileLogs()" style="padding:0.35rem 0.65rem; font-size:0.82rem; border-radius:0.375rem; border:1px solid #cbd5e1; background:#f8fafc; font-weight:600; color:#334155; cursor:pointer;">
+                            <select id="newsLogTypeSelect" aria-label="뉴스 로그 종류 선택" onchange="fetchNewsFileLogs()" style="padding:0.35rem 0.65rem; font-size:0.82rem; border-radius:0.375rem; border:1px solid #cbd5e1; background:#f8fafc; font-weight:600; color:#334155; cursor:pointer;">
                                 <option value="collector">🤖 수집기 로그 (collector.log)</option>
                                 <option value="scheduler">⏱️ 스케줄러 로그 (scheduler.log)</option>
                             </select>
