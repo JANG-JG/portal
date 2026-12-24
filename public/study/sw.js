@@ -57,10 +57,12 @@ const PRECACHE_ASSETS = [
     '/js/study-draw-chrome.js',
     '/js/study-draw-modes.js',
     '/js/study-color-block.js',
+    '/js/study-play-match.js',
     '/js/study-play-blocks.js',
     '/js/study-sheet-result.js',
     '/js/study-sheet-stepper.js',
     '/js/study-review.js',
+    '/js/study-sheet-trace.js',
     '/js/study-sheet.js'
 ];
 
