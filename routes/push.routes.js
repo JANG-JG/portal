@@ -205,12 +205,12 @@ router.post('/rotate', (req, res) => {
     if (!oldEndpoint || !oldAuth || !newSub || !newSub.endpoint || !newSub.keys || !newSub.keys.p256dh || !newSub.keys.auth || !isAllowedWebPushEndpoint(newSub.endpoint)) {
         return res.status(400).json({ success: false, message: '유효하지 않은 토큰 회전 요청입니다.' });
     }
-
     portalDb.get(
         'SELECT id, user_id, keys_auth FROM push_subscriptions WHERE endpoint = ?',
         [oldEndpoint],
         (err, row) => {
-            if (err || !row || row.keys_auth !== oldAuth) {
+            const isAuthMatch = row && typeof row.keys_auth === 'string' && Buffer.byteLength(row.keys_auth) === Buffer.byteLength(oldAuth) && crypto.timingSafeEqual(Buffer.from(row.keys_auth), Buffer.from(oldAuth));
+            if (err || !isAuthMatch) {
                 return res.status(403).json({ success: false, message: '기존 구독 검증 실패' });
             }
             portalDb.run(

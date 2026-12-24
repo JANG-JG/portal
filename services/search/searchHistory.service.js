@@ -7,7 +7,7 @@
 
 const crypto = require('crypto');
 const { portalDb, wikiDb, newsDb } = require('../db');
-const { ADMIN_USERS } = require('../../config/constants');
+const { ADMIN_USERS, JWT_SECRET } = require('../../config/constants');
 const { isServiceAllowed } = require('../moduleRegistry.service');
 const { encryptMemoText, decryptMemoText } = require('../crypto.service');
 const { isChosungOnly, matchesQuery } = require('./chosung.util');
@@ -47,8 +47,7 @@ function ensureSearchTables() {
 }
 
 function hashUserQuery(userId, query) {
-    const secret = process.env.JWT_SECRET || 'jg_search_fallback_salt';
-    return crypto.createHmac('sha256', secret).update(`${userId}::${query.toLowerCase()}`).digest('hex');
+    return crypto.createHmac('sha256', JWT_SECRET).update(`${userId}::${query.toLowerCase()}`).digest('hex');
 }
 
 async function getAutoSaveSetting(userId) {
