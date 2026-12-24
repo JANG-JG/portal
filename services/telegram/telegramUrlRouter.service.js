@@ -11,6 +11,7 @@
 const crypto = require('crypto');
 const net = require('net');
 const { isInboxRouteEnabled } = require('./telegramInboxConfig.service');
+const { validateSafePublicUrl } = require('../search/webBotFetcher.service');
 const { saveParsedOutingFromTelegram } = require('./telegramOuting.service');
 const { saveAndEnrichFromTelegram } = require('./telegramClip.service');
 const { executeAction } = require('../aiActionAgent.service');
@@ -123,13 +124,30 @@ async function fetchUrlPreviewMeta(targetUrl) {
     if (!isSafePublicHttpUrl(targetUrl)) return fallback;
 
     try {
-        const res = await fetch(targetUrl, {
-            method: 'GET',
-            redirect: 'follow',
-            headers: { 'User-Agent': 'Mozilla/5.0 (compatible; JGPortalInbox/1.0)' },
-            signal: AbortSignal.timeout(4000)
-        });
-        if (!res.ok || !isSafePublicHttpUrl(res.url || targetUrl)) return fallback;
+        let currentUrl = targetUrl;
+        let res = null;
+        for (let hop = 0; hop <= 3; hop += 1) {
+            if (!isSafePublicHttpUrl(currentUrl)) return fallback;
+            try {
+                await validateSafePublicUrl(currentUrl);
+            } catch (_) {
+                return fallback;
+            }
+            res = await fetch(currentUrl, {
+                method: 'GET',
+                redirect: 'manual',
+                headers: { 'User-Agent': 'Mozilla/5.0 (compatible; JGPortalInbox/1.0)' },
+                signal: AbortSignal.timeout(4000)
+            });
+            if (res.status >= 300 && res.status < 400) {
+                const loc = res.headers.get('location');
+                if (!loc || hop === 3) return fallback;
+                currentUrl = new URL(loc, currentUrl).toString();
+                continue;
+            }
+            break;
+        }
+        if (!res || !res.ok || !isSafePublicHttpUrl(res.url || currentUrl)) return fallback;
         const contentType = String(res.headers.get('content-type') || '').toLowerCase();
         if (!contentType.includes('text/html') && !contentType.includes('application/xhtml')) return fallback;
 

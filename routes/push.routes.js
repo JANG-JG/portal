@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const router = express.Router();
 const { portalDb, newsDb } = require('../services/db');
-const { authenticateToken, getClientIp, revokedTokens } = require('../middleware/auth');
+const { authenticateToken, getClientIp, getUserTokenVersionState, revokedTokens } = require('../middleware/auth');
 const { JWT_SECRET, INTERNAL_API_SECRET, ADMIN_USERS } = require('../config/constants');
 const {
     VAPID_PUBLIC_KEY, getVapidKeyFingerprint, isAllowedWebPushEndpoint,
@@ -473,7 +473,8 @@ async function handleInternalEventPublish(req, res) {
         try {
             const decoded = jwt.verify(rawToken, JWT_SECRET, { algorithms: ['HS256'] });
             if (decoded && decoded.username && !decoded.purpose && (decoded.role === 'admin' || ADMIN_USERS.has(decoded.username))) {
-                isAdminTokenValid = true;
+                const state = await getUserTokenVersionState(decoded.username);
+                if (state.exists && Number(decoded.tv || 1) === Number(state.tokenVersion || 1)) isAdminTokenValid = true;
             }
         } catch (err) {}
     }
@@ -496,5 +497,4 @@ async function handleInternalEventPublish(req, res) {
 router.post('/events', handleInternalEventPublish);
 router.post('/broadcast', handleInternalEventPublish);
 router.use('/dnd', require('./dnd.routes'));
-
 module.exports = router;
