@@ -1,0 +1,411 @@
+/* outing.css 분리 모듈 4/5 */
+
+/* =====================================================================
+ * 2탭 탐색 리뉴얼 & 더보기 팝오버 & 1탭 찜 카드 (360px 모바일 퍼스트)
+ * ===================================================================== */
+.outing-header-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.outing-more-btn {
+    flex-shrink: 0;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 7px 11px;
+    border-radius: 10px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.outing-more-btn:hover {
+    background: #f8fafc;
+}
+
+.outing-main-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.outing-main-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 3px;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.outing-main-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.outing-main-tab {
+    flex: none;
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 8px 14px;
+    border-radius: 9px;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.outing-main-tab.is-active {
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.outing-tab-count {
+    font-size: 11px;
+    font-weight: 700;
+    background: #e2e8f0;
+    color: #334155;
+    border-radius: 999px;
+    padding: 1px 6px;
+}
+
+.outing-main-tab.is-active .outing-tab-count {
+    background: #0f172a;
+    color: #ffffff;
+}
+
+.outing-stats-compact {
+    gap: 4px;
+}
+
+/* Popover 더보기 패널 (viewport-aware-dropdowns 규격 준수) */
+@supports not selector(:popover-open) {
+    .outing-more-popover:not(.\:popover-open) {
+        display: none;
+    }
+}
+
+.outing-more-popover {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 6px;
+    min-width: 180px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+}
+
+.outing-more-popover:is(:popover-open, .\:popover-open) {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+@supports (position-area: block-end) {
+    [popover].outing-more-popover {
+        inset: auto;
+        margin: 6px 0 0;
+        position-area: block-end span-inline-start;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
+}
+
+@supports not (position-area: block-end) {
+    [popover].outing-more-popover {
+        position: fixed;
+        inset: auto 12px 16px 12px;
+        width: auto;
+        margin: 0;
+    }
+}
+
+.outing-more-item {
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: transparent;
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.outing-more-item:hover {
+    background: #f1f5f9;
+}
+
+/* 탐색 컨트롤 & 원터치 테마 칩 */
+.outing-discover-controls {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 12px;
+    margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.outing-scope-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+
+.outing-scope-badge {
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    padding: 4px 10px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.outing-discover-search-row {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+}
+
+.outing-discover-search-row .outing-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.outing-search-submit,
+.outing-search-reset {
+    flex-shrink: 0;
+    padding: 0 14px;
+    min-height: 40px;
+    white-space: nowrap;
+}
+
+.outing-theme-chips,
+.outing-chips-scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+}
+
+.outing-theme-chips::-webkit-scrollbar,
+.outing-chips-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+.outing-theme-chips .outing-chip,
+.outing-chips-scroll .outing-chip {
+    flex: none;
+    white-space: nowrap;
+}
+
+.outing-nearby-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 9px 12px;
+    margin-bottom: 12px;
+}
+
+.outing-nearby-text {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    min-width: 0;
+}
+
+.outing-nearby-back {
+    flex: 0 0 auto;
+    padding: 0 10px;
+    min-height: 30px;
+}
+
+/* 탐색 결과 그리드 & 카드 (화이트 서피스 + 1px 뉴트럴 테두리) */
+.outing-discover-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.outing-discover-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.outing-discover-main {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+}
+
+.outing-discover-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.outing-discover-name {
+    margin: 4px 0 2px;
+    font-size: 15.5px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.3;
+    word-break: keep-all;
+}
+
+.outing-discover-desc {
+    margin: 5px 0 0;
+    font-size: 12.5px;
+    color: #475569;
+    line-height: 1.4;
+}
+
+.outing-discover-thumb-wrap {
+    width: 84px;
+    height: 84px;
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+}
+
+.outing-discover-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.outing-badge-drive {
+    background: #f1f5f9;
+    color: #0f172a;
+    border-color: #cbd5e1;
+}
+
+.outing-badge-new {
+    background: #f8fafc;
+    color: #334155;
+    border-color: #cbd5e1;
+}
+
+.outing-discover-links {
+    margin-top: 0;
+}
+
+.outing-discover-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.outing-save-tap-btn {
+    flex: 1 1 110px;
+    min-height: 36px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 9px;
+    cursor: pointer;
+    padding: 0 12px;
+}
+
+.outing-save-tap-btn.is-saved {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+.outing-link-btn {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.outing-mini-btn.is-saved {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+/* 로딩 스켈레톤 */
+.outing-discover-skeleton {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.outing-skel-line {
+    height: 12px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    width: 100%;
+}
+
+.outing-skel-line.is-short {
+    width: 45%;
+    height: 18px;
+}
+
+.outing-skel-line.is-title {
+    width: 72%;
+    height: 18px;
+}
+
+/* 내 리스트 상단 컴팩트 바 */
+.outing-saved-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.outing-sort-compact {
+    width: auto;
+    min-width: 112px;
+}

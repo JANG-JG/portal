@@ -1,0 +1,471 @@
+/* unified-nav.css 분리 모듈 5/6 */
+
+/* 카테고리 뱃지 다크 테마 고대비 */
+#notificationModal.dark-zinc .cat-album,
+#notificationModal.theme-dark .cat-album,
+body.dark #notificationModal .cat-album {
+    background: rgba(236, 72, 153, 0.2) !important;
+    color: #f472b6 !important;
+}
+
+#notificationModal.dark-zinc .cat-breaking,
+#notificationModal.theme-dark .cat-breaking,
+body.dark #notificationModal .cat-breaking {
+    background: rgba(239, 68, 68, 0.2) !important;
+    color: #f87171 !important;
+}
+
+#notificationModal.dark-zinc .cat-calendar,
+#notificationModal.theme-dark .cat-calendar,
+body.dark #notificationModal .cat-calendar {
+    background: rgba(99, 102, 241, 0.2) !important;
+    color: #a5b4fc !important;
+}
+
+#notificationModal.dark-zinc .cat-weather,
+#notificationModal.theme-dark .cat-weather,
+body.dark #notificationModal .cat-weather {
+    background: rgba(14, 165, 233, 0.2) !important;
+    color: #7dd3fc !important;
+}
+
+#notificationModal.dark-zinc .cat-finance,
+#notificationModal.theme-dark .cat-finance,
+body.dark #notificationModal .cat-finance {
+    background: rgba(245, 158, 11, 0.2) !important;
+    color: #fcd34d !important;
+}
+
+#notificationModal.dark-zinc .cat-health,
+#notificationModal.theme-dark .cat-health,
+body.dark #notificationModal .cat-health {
+    background: rgba(236, 72, 153, 0.2) !important;
+    color: #f472b6 !important;
+}
+
+#notificationModal.dark-zinc .cat-system,
+#notificationModal.theme-dark .cat-system,
+body.dark #notificationModal .cat-system {
+    background: rgba(168, 85, 247, 0.2) !important;
+    color: #d8b4fe !important;
+}
+
+#notificationModal.dark-zinc .cat-general,
+#notificationModal.theme-dark .cat-general,
+body.dark #notificationModal .cat-general {
+    background: #27272a !important;
+    color: #a1a1aa !important;
+}
+
+/* 더보기 메뉴 드롭다운 */
+#notificationModal.dark-zinc .notif-dropdown-menu,
+#notificationModal.theme-dark .notif-dropdown-menu,
+body.dark #notificationModal .notif-dropdown-menu {
+    background: #18181b !important;
+    border: 1px solid #27272a !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6) !important;
+}
+
+#notificationModal.dark-zinc .notif-dropdown-btn,
+#notificationModal.theme-dark .notif-dropdown-btn,
+body.dark #notificationModal .notif-dropdown-btn {
+    color: #d4d4d8 !important;
+}
+
+#notificationModal.dark-zinc .notif-dropdown-btn:hover,
+#notificationModal.theme-dark .notif-dropdown-btn:hover,
+body.dark #notificationModal .notif-dropdown-btn:hover {
+    background: #27272a !important;
+    color: #ffffff !important;
+}
+
+#notificationModal.dark-zinc .notif-dropdown-btn.btn-action-delete:hover,
+#notificationModal.theme-dark .notif-dropdown-btn.btn-action-delete:hover,
+body.dark #notificationModal .notif-dropdown-btn.btn-action-delete:hover {
+    background: rgba(239, 68, 68, 0.2) !important;
+    color: #f87171 !important;
+}
+
+#notificationModal.dark-zinc .notif-dropdown-btn.btn-action-mute:hover,
+#notificationModal.theme-dark .notif-dropdown-btn.btn-action-mute:hover,
+body.dark #notificationModal .notif-dropdown-btn.btn-action-mute:hover {
+    background: rgba(245, 158, 11, 0.2) !important;
+    color: #fcd34d !important;
+}
+
+/* 목록 끝 안내 블록 */
+#notificationModal.dark-zinc .notif-list-end-notice,
+#notificationModal.theme-dark .notif-list-end-notice,
+body.dark #notificationModal .notif-list-end-notice {
+    background: #121215 !important;
+    border: 1px dashed #27272a !important;
+}
+
+#notificationModal.dark-zinc .notif-end-text,
+#notificationModal.theme-dark .notif-end-text,
+body.dark #notificationModal .notif-end-text {
+    color: #a1a1aa !important;
+}
+
+#notificationModal.dark-zinc .notif-end-sub,
+#notificationModal.theme-dark .notif-end-sub,
+body.dark #notificationModal .notif-end-sub {
+    color: #71717a !important;
+}
+
+/* 설정 뷰 */
+#notificationModal.dark-zinc .notif-perm-banner,
+#notificationModal.theme-dark .notif-perm-banner,
+body.dark #notificationModal .notif-perm-banner {
+    background: rgba(37, 99, 235, 0.12) !important;
+    border: 1px solid rgba(59, 130, 246, 0.3) !important;
+    color: #93c5fd !important;
+}
+
+#notificationModal.dark-zinc .notif-card-group,
+#notificationModal.theme-dark .notif-card-group,
+body.dark #notificationModal .notif-card-group {
+    background: #121215 !important;
+    border: 1px solid #27272a !important;
+    color: #f4f4f5 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2) !important;
+}
+
+#notificationModal.dark-zinc .notif-card-group.admin-only-section,
+#notificationModal.theme-dark .notif-card-group.admin-only-section,
+body.dark #notificationModal .notif-card-group.admin-only-section {
+    background: rgba(245, 158, 11, 0.08) !important;
+    border-color: rgba(245, 158, 11, 0.25) !important;
+}
+
+#notificationModal.dark-zinc .notif-toggle-content strong,
+#notificationModal.theme-dark .notif-toggle-content strong,
+body.dark #notificationModal .notif-toggle-content strong,
+#notificationModal.dark-zinc .notif-card-group strong,
+#notificationModal.theme-dark .notif-card-group strong {
+    color: #f4f4f5 !important;
+}
+
+#notificationModal.dark-zinc .notif-toggle-content p,
+#notificationModal.theme-dark .notif-toggle-content p,
+body.dark #notificationModal .notif-toggle-content p,
+#notificationModal.dark-zinc .notif-card-group p,
+#notificationModal.theme-dark .notif-card-group p {
+    color: #71717a !important;
+}
+
+#notificationModal.dark-zinc .notif-inline-time,
+#notificationModal.theme-dark .notif-inline-time,
+body.dark #notificationModal .notif-inline-time {
+    background: #18181b !important;
+    color: #a1a1aa !important;
+    border: 1px solid #27272a !important;
+}
+
+#notificationModal.dark-zinc input[type="time"],
+#notificationModal.theme-dark input[type="time"],
+body.dark #notificationModal input[type="time"] {
+    background: #18181b !important;
+    border: 1px solid #3f3f46 !important;
+    color: #f4f4f5 !important;
+    color-scheme: dark !important;
+}
+
+#notificationModal.dark-zinc .notif-time-box,
+#notificationModal.theme-dark .notif-time-box,
+body.dark #notificationModal .notif-time-box {
+    background: #18181b !important;
+    border: 1px solid #27272a !important;
+}
+
+#notificationModal.dark-zinc .notif-time-chip,
+#notificationModal.theme-dark .notif-time-chip,
+body.dark #notificationModal .notif-time-chip {
+    background: #27272a !important;
+    border: 1px solid #3f3f46 !important;
+    color: #f4f4f5 !important;
+}
+
+#notificationModal.dark-zinc .notif-time-chip button,
+#notificationModal.theme-dark .notif-time-chip button,
+body.dark #notificationModal .notif-time-chip button {
+    color: #71717a !important;
+}
+
+#notificationModal.dark-zinc .notif-time-chip button:hover,
+#notificationModal.theme-dark .notif-time-chip button:hover,
+body.dark #notificationModal .notif-time-chip button:hover {
+    color: #f87171 !important;
+}
+
+#notificationModal.dark-zinc .notif-sub-tabs,
+#notificationModal.theme-dark .notif-sub-tabs,
+body.dark #notificationModal .notif-sub-tabs {
+    background: #18181b !important;
+}
+
+#notificationModal.dark-zinc .notif-sub-tabs button,
+#notificationModal.theme-dark .notif-sub-tabs button,
+body.dark #notificationModal .notif-sub-tabs button {
+    color: #71717a !important;
+}
+
+#notificationModal.dark-zinc .notif-sub-tabs button.active,
+#notificationModal.theme-dark .notif-sub-tabs button.active,
+body.dark #notificationModal .notif-sub-tabs button.active {
+    background: #27272a !important;
+    color: #f4f4f5 !important;
+}
+
+#notificationModal.dark-zinc .notif-sub-option-box,
+#notificationModal.theme-dark .notif-sub-option-box,
+body.dark #notificationModal .notif-sub-option-box {
+    background: #18181b !important;
+    border: 1px solid #27272a !important;
+}
+
+#notificationModal.dark-zinc .notif-sub-option-box label,
+#notificationModal.theme-dark .notif-sub-option-box label,
+body.dark #notificationModal .notif-sub-option-box label {
+    color: #a1a1aa !important;
+}
+
+/* 모달 푸터 */
+#notificationModal.dark-zinc .notif-modal-footer,
+#notificationModal.theme-dark .notif-modal-footer,
+body.dark #notificationModal .notif-modal-footer {
+    background: #121215 !important;
+    border-top: 1px solid #27272a !important;
+}
+
+#notificationModal.dark-zinc .btn-notif-close,
+#notificationModal.theme-dark .btn-notif-close,
+body.dark #notificationModal .btn-notif-close {
+    background: #27272a !important;
+    color: #f4f4f5 !important;
+}
+
+#notificationModal.dark-zinc .btn-notif-close:hover,
+#notificationModal.theme-dark .btn-notif-close:hover,
+body.dark #notificationModal .btn-notif-close:hover {
+    background: #3f3f46 !important;
+}
+
+/* 🌙 알림 방해금지(DND) 카드 (360px 모바일 퍼스트 + 절제된 뉴트럴 톤) */
+#notificationModal .notif-dnd-card {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 0.85rem;
+}
+#notificationModal .notif-dnd-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+#notificationModal .notif-dnd-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    cursor: pointer;
+    margin: 0;
+    min-width: 0;
+}
+#notificationModal .notif-dnd-title-wrap input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: #2563eb;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+#notificationModal .notif-dnd-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+}
+#notificationModal .notif-dnd-desc {
+    margin: 0.35rem 0 0.65rem;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: #64748b;
+}
+#notificationModal .notif-dnd-quick-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid #e2e8f0;
+}
+#notificationModal .notif-dnd-sublabel {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #475569;
+}
+#notificationModal .notif-dnd-quick-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+#notificationModal .notif-dnd-quick-btn {
+    flex: 1 1 auto;
+    min-height: 34px;
+    padding: 0.35rem 0.65rem;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+#notificationModal .notif-dnd-quick-btn:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+#notificationModal .notif-dnd-quick-active {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #1e293b;
+}
+#notificationModal .notif-dnd-clear-btn {
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #dc2626;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+#notificationModal .notif-dnd-schedule-box {
+    margin-top: 0.65rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid #e2e8f0;
+}
+#notificationModal .notif-dnd-split-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #334155;
+    cursor: pointer;
+    margin-bottom: 0.55rem;
+}
+#notificationModal .notif-dnd-split-toggle input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: #2563eb;
+}
+#notificationModal .notif-dnd-time-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.45rem;
+}
+#notificationModal .notif-dnd-day-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #475569;
+    min-width: 72px;
+}
+#notificationModal .notif-dnd-time-inputs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    max-width: 100%;
+    flex-wrap: nowrap;
+}
+#notificationModal .notif-dnd-time-inputs input[type="time"] {
+    min-height: 34px;
+    padding: 0.25rem 0.45rem;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    font-size: 0.82rem;
+    max-width: 122px;
+    box-sizing: border-box;
+}
+#notificationModal .notif-dnd-tilde {
+    font-size: 0.82rem;
+    color: #64748b;
+}
+#notificationModal .notif-dnd-feedback {
+    margin-top: 0.45rem;
+    font-size: 0.76rem;
+    font-weight: 600;
+}
+
+#notificationModal.dark-zinc .notif-dnd-badge,
+#notificationModal.theme-dark .notif-dnd-badge,
+body.dark #notificationModal .notif-dnd-badge {
+    background: #27272a !important;
+    color: #e4e4e7 !important;
+    border-color: #3f3f46 !important;
+}
+#notificationModal.dark-zinc .notif-dnd-desc,
+#notificationModal.theme-dark .notif-dnd-desc,
+body.dark #notificationModal .notif-dnd-desc,
+#notificationModal.dark-zinc .notif-dnd-sublabel,
+#notificationModal.theme-dark .notif-dnd-sublabel,
+body.dark #notificationModal .notif-dnd-sublabel,
+#notificationModal.dark-zinc .notif-dnd-day-label,
+#notificationModal.theme-dark .notif-dnd-day-label,
+body.dark #notificationModal .notif-dnd-day-label {
+    color: #a1a1aa !important;
+}
+#notificationModal.dark-zinc .notif-dnd-quick-section,
+#notificationModal.theme-dark .notif-dnd-quick-section,
+body.dark #notificationModal .notif-dnd-quick-section,
+#notificationModal.dark-zinc .notif-dnd-schedule-box,
+#notificationModal.theme-dark .notif-dnd-schedule-box,
+body.dark #notificationModal .notif-dnd-schedule-box {
+    border-top-color: #27272a !important;
+}
+#notificationModal.dark-zinc .notif-dnd-quick-btn,
+#notificationModal.theme-dark .notif-dnd-quick-btn,
+body.dark #notificationModal .notif-dnd-quick-btn,
+#notificationModal.dark-zinc .notif-dnd-clear-btn,
+#notificationModal.theme-dark .notif-dnd-clear-btn,
+body.dark #notificationModal .notif-dnd-clear-btn {
+    background: #18181b !important;
+    border-color: #3f3f46 !important;
+    color: #e4e4e7 !important;
+}
+#notificationModal.dark-zinc .notif-dnd-clear-btn,
+#notificationModal.theme-dark .notif-dnd-clear-btn,
+body.dark #notificationModal .notif-dnd-clear-btn {
+    color: #f87171 !important;
+}
+#notificationModal.dark-zinc .notif-dnd-quick-active,
+#notificationModal.theme-dark .notif-dnd-quick-active,
+body.dark #notificationModal .notif-dnd-quick-active {
+    background: #18181b !important;
+    border-color: #3f3f46 !important;
+    color: #f4f4f5 !important;
+}
+#notificationModal.dark-zinc .notif-dnd-split-toggle,
+#notificationModal.theme-dark .notif-dnd-split-toggle,
+body.dark #notificationModal .notif-dnd-split-toggle {
+    color: #e4e4e7 !important;
+}

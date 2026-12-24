@@ -1,0 +1,421 @@
+/* index.css 분리 모듈 4/12 */
+
+.breaking-dropdown-item {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.75rem !important;
+    padding: 0.55rem 0.75rem !important;
+    border-radius: var(--radius-sm) !important;
+    text-decoration: none !important;
+    color: var(--text-primary) !important;
+    font-size: 0.82rem !important;
+    background: transparent !important;
+    transition: background 0.15s ease, color 0.15s ease !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+    box-sizing: border-box !important;
+}
+
+.breaking-dropdown-item:last-child {
+    border-bottom: none !important;
+}
+
+.breaking-dropdown-item:hover {
+    background: var(--bg-hover) !important;
+    color: var(--status-rose) !important;
+}
+
+.breaking-dropdown-item-title {
+    font-weight: 500 !important;
+    flex: 1 !important;
+    min-width: 0 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    text-align: left !important;
+    color: inherit !important;
+}
+
+.breaking-dropdown-item-meta {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    font-size: 0.72rem !important;
+    color: var(--text-muted) !important;
+    flex-shrink: 0 !important;
+    background: var(--bg-subtle) !important;
+    padding: 2px 6px !important;
+    border-radius: 4px !important;
+    border: 1px solid var(--border-color) !important;
+    white-space: nowrap !important;
+}
+
+/* ==============================================================================
+ * 🍱 BENTO GRID CORE (Linear / Raycast High-Density)
+ * ============================================================================== */
+.bento-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.15rem;
+    width: 100%;
+    align-items: stretch;
+}
+
+.bento-grid > .bento-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+}
+
+/* 카드 기본 쉘 */
+.bento-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: none !important;
+    min-width: 0;
+    transition: border-color 0.15s ease;
+}
+
+.bento-card:hover {
+    border-color: var(--border-strong);
+}
+
+.bento-card.clickable {
+    cursor: pointer;
+}
+
+/* 카드 상단 헤더 */
+.bento-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0.65rem;
+    margin-bottom: 0.85rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.bento-card-title-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.bento-card-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+    margin: 0;
+}
+
+.bento-card-link {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-family: var(--font-mono);
+    transition: color 0.12s ease;
+}
+
+.bento-card:hover .bento-card-link {
+    color: var(--text-primary);
+}
+
+.cmd-dot-pulse {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: var(--status-emerald);
+}
+
+/* 공통 뱃지 토큰 */
+.bento-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 0.72rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.badge-emerald {
+    background: var(--status-emerald-bg);
+    color: var(--status-emerald);
+    border: 1px solid var(--status-emerald-border);
+}
+
+.badge-amber {
+    background: var(--status-amber-bg);
+    color: var(--status-amber);
+    border: 1px solid var(--status-amber-border);
+}
+
+.badge-rose {
+    background: var(--status-rose-bg);
+    color: var(--status-rose);
+    border: 1px solid var(--status-rose-border);
+}
+
+.badge-gray {
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-color);
+}
+
+.badge-blue {
+    background: rgba(59, 130, 246, 0.12);
+    color: #3b82f6;
+    border: 1px solid rgba(59, 130, 246, 0.25);
+}
+
+/* ==============================================================================
+ * 🏷️ 동적 JS 바인딩 뱃지 완벽 오버라이드 (밝은 파스텔색 완전 차단)
+ * ============================================================================== */
+.today-widget-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+    font-size: 0.72rem !important;
+    font-family: var(--font-mono) !important;
+    font-weight: 700 !important;
+    padding: 2px 6px !important;
+    border-radius: 4px !important;
+    text-decoration: none !important;
+    line-height: 1.3 !important;
+}
+
+.badge-state-ok,
+.bp-badge-normal {
+    background: var(--status-emerald-bg) !important;
+    color: var(--status-emerald) !important;
+    border: 1px solid var(--status-emerald-border) !important;
+}
+
+.badge-state-warn,
+.bp-badge-elevated,
+.bp-badge-pre {
+    background: var(--status-amber-bg) !important;
+    color: var(--status-amber) !important;
+    border: 1px solid var(--status-amber-border) !important;
+}
+
+.badge-state-danger,
+.bp-badge-stage1,
+.bp-badge-stage2 {
+    background: var(--status-rose-bg) !important;
+    color: var(--status-rose) !important;
+    border: 1px solid var(--status-rose-border) !important;
+}
+
+.badge-state-info,
+.bp-badge-low {
+    background: var(--bg-subtle) !important;
+    color: var(--text-secondary) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+.badge-med {
+    background: var(--bg-subtle) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    font-family: var(--font-mono) !important;
+    font-size: 0.75rem !important;
+    padding: 2px 6px !important;
+    border-radius: 4px !important;
+}
+
+.badge-pill {
+    background: var(--status-rose-bg) !important;
+    color: var(--status-rose) !important;
+    border: 1px solid var(--status-rose-border) !important;
+    font-family: var(--font-mono) !important;
+    font-size: 0.75rem !important;
+    padding: 2px 6px !important;
+    border-radius: 4px !important;
+}
+
+.badge-pill.safe {
+    background: var(--status-emerald-bg) !important;
+    color: var(--status-emerald) !important;
+    border: 1px solid var(--status-emerald-border) !important;
+}
+
+/* ==============================================================================
+ * 1. 🩸💊 건강 관리 (혈압·약·병원 통합 카드 2열 동적 배치)
+ * ============================================================================== */
+.col-blood,
+.col-health {
+    grid-column: span 1;
+}
+
+.bento-health-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.bento-health-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+@media (max-width: 679px) {
+    .bento-health-grid {
+        grid-template-columns: 1fr;
+        gap: 0.65rem;
+    }
+}
+
+.bento-stat-3col {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0.75rem 0.5rem;
+    text-align: center;
+    margin-bottom: 0.85rem;
+}
+
+.bento-stat-box {
+    min-width: 0;
+}
+
+.bento-stat-box.border-x {
+    border-left: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+}
+
+.bento-stat-label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-weight: 600;
+    margin-bottom: 2px;
+}
+
+.bento-stat-val {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.1;
+}
+
+.bento-stat-unit {
+    font-size: 0.7rem;
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+.bento-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--border-color);
+}
+
+/* ==============================================================================
+ * 2. 💰 총 자산 포트폴리오 (2열 동적 배치)
+ * ============================================================================== */
+.col-asset {
+    grid-column: span 1;
+}
+
+.bento-asset-summary {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0.85rem 1rem;
+    margin-bottom: 0.85rem;
+}
+
+.bento-asset-big-val {
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+}
+
+.bento-asset-diff-tag {
+    font-size: 0.82rem;
+    font-weight: 800;
+    font-family: var(--font-mono);
+    color: var(--status-rose);
+}
+
+.bento-asset-rows {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0.5rem;
+}
+
+.bento-asset-row-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    padding: 0.35rem 0.2rem;
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+}
+
+.bento-asset-row-item:last-child {
+    border-bottom: none;
+}
+
+/* ==============================================================================
+ * 3. 📅 복약 & 병원 진료 (2열 동적 배치)
+ * ============================================================================== */
+.col-infra {
+    grid-column: span 1;
+}
+
+.bento-ops-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.bento-ops-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 0.85rem;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+}
+
+.bento-ops-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.bento-ops-name {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.bento-ops-sub {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+}

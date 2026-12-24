@@ -1,0 +1,468 @@
+/* index.css 분리 모듈 3/12 */
+
+/* ==============================================================================
+ * ⚡ 환영 & 날씨 & 검색 헤더 영역 (다크 Command Center 오버라이드)
+ * ============================================================================== */
+.welcome-section {
+    margin-bottom: 1.25rem;
+    width: 100%;
+}
+
+.welcome-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.65rem;
+}
+
+.welcome-header-row h2 {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+    margin: 0;
+}
+
+.weather-compact-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.75rem;
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: var(--radius-sm) !important;
+    font-size: 0.8rem !important;
+    font-weight: 600;
+    color: var(--text-secondary) !important;
+    text-decoration: none;
+    font-family: var(--font-mono);
+    box-shadow: none !important;
+    transform: none !important;
+    transition: all 0.12s ease;
+}
+
+.weather-compact-badge:hover {
+    background: var(--bg-hover) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--text-primary) !important;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+.weather-compact-temp {
+    color: var(--status-emerald) !important;
+    font-weight: 700 !important;
+}
+
+.weather-compact-desc {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+}
+
+.btn-pwa-install {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.75rem;
+    background: var(--bg-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: var(--radius-sm) !important;
+    font-size: 0.78rem !important;
+    font-weight: 700;
+    color: var(--text-primary) !important;
+    cursor: pointer;
+    box-shadow: none !important;
+    transform: none !important;
+    transition: all 0.12s ease;
+}
+
+.btn-pwa-install:hover {
+    background: var(--bg-hover) !important;
+    border-color: var(--border-strong) !important;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+/* 🔍 통합 퀵 검색 트리거 바 (Ctrl + K) */
+.quick-search-trigger-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: var(--radius-sm) !important;
+    padding: 0.55rem 0.85rem !important;
+    margin: 0.65rem 0 0 !important;
+    cursor: pointer;
+    box-shadow: none !important;
+    transform: none !important;
+    transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.quick-search-trigger-bar:hover {
+    border-color: var(--border-strong) !important;
+    background: var(--bg-subtle) !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+.quick-search-left {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: var(--text-muted) !important;
+    font-size: 0.84rem;
+    min-width: 0;
+    flex: 1;
+}
+
+.quick-search-placeholder {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.quick-search-shortcut {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--font-mono);
+    color: var(--text-subtle);
+    font-size: 0.72rem;
+    flex-shrink: 0;
+}
+
+.quick-search-kbd {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    padding: 2px 5px;
+    border-radius: 3px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+}
+
+.quick-search-plus {
+    color: var(--text-subtle);
+}
+
+/* ==============================================================================
+ * 🌟 포털 메인 스티키 탭 네비게이션 바 (다크 Command Center)
+ * ============================================================================== */
+.portal-tab-bar {
+    background: var(--bg-page);
+    border-bottom: 1px solid var(--border-color);
+    position: sticky;
+    top: 54px;
+    z-index: 40;
+    margin-bottom: 1.25rem;
+}
+
+.portal-tab-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    overflow-x: auto;
+    padding: 0.5rem 0;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.portal-tab-nav::-webkit-scrollbar {
+    display: none;
+}
+
+.portal-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0.45rem 0.85rem;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.12s ease;
+}
+
+.portal-tab-btn:hover {
+    color: var(--text-primary);
+    background: var(--bg-surface);
+}
+
+.portal-tab-btn.active {
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    border-color: var(--border-color);
+    font-weight: 700;
+}
+
+/* ==============================================================================
+ * ⚡ 12-Column 원터치 퀵 커맨드 스트립 (빠른 실행)
+ * ============================================================================== */
+.cmd-strip {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 0.65rem 0.85rem;
+    margin-bottom: 0.65rem;
+}
+
+.cmd-strip-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.65rem;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.72rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.cmd-strip-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 0.65rem;
+}
+
+.cmd-strip-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 0.65rem 0.5rem;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    text-decoration: none;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.cmd-strip-btn:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+}
+
+.cmd-strip-icon {
+    font-size: 1.1rem;
+    line-height: 1;
+}
+
+/* ==============================================================================
+ * 🚨 실시간 속보 배너 (Dark Command Center)
+ * ============================================================================== */
+.breaking-banner-bar {
+    position: relative !important;
+    display: none !important;
+    align-items: center !important;
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+    border-left: 3px solid var(--status-rose) !important;
+    border-radius: var(--radius-sm) !important;
+    padding: 0.4rem 0.75rem !important;
+    min-height: 40px !important;
+    box-sizing: border-box !important;
+    z-index: 30 !important;
+}
+
+.breaking-banner-bar.has-breaking {
+    display: flex !important;
+}
+
+.breaking-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    background: var(--status-rose-bg) !important;
+    color: var(--status-rose) !important;
+    border: 1px solid var(--status-rose-border) !important;
+    border-radius: 4px !important;
+    font-size: 0.74rem !important;
+    font-weight: 700 !important;
+    padding: 2px 7px !important;
+    flex-shrink: 0 !important;
+    margin-right: 0.65rem !important;
+    white-space: nowrap !important;
+}
+
+.breaking-pulse-dot {
+    background-color: var(--status-rose) !important;
+    width: 6px !important;
+    height: 6px !important;
+    border-radius: 50% !important;
+    animation: jgPulse 1.2s infinite ease-in-out !important;
+}
+
+.breaking-ticker-viewport {
+    flex: 1 !important;
+    height: 26px !important;
+    line-height: 26px !important;
+    overflow: hidden !important;
+    position: relative !important;
+    min-width: 0 !important;
+    text-align: left !important;
+}
+
+.breaking-ticker-track {
+    position: relative !important;
+    opacity: 1;
+    transition: opacity 0.25s ease, transform 0.25s ease !important;
+    will-change: opacity, transform !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    width: 100% !important;
+}
+
+.breaking-ticker-track.fade-out {
+    opacity: 0 !important;
+}
+
+.breaking-ticker-item {
+    height: 26px !important;
+    line-height: 26px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    gap: 0.5rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    text-decoration: none !important;
+    color: var(--text-primary) !important;
+    font-size: 0.82rem !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    width: 100% !important;
+}
+
+.breaking-ticker-item:hover .breaking-item-title {
+    color: var(--status-rose) !important;
+}
+
+.breaking-item-title {
+    color: var(--text-primary) !important;
+    font-size: 0.82rem !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    text-align: left !important;
+}
+
+.breaking-more-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.25rem !important;
+    background: var(--bg-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: var(--radius-sm) !important;
+    color: var(--text-secondary) !important;
+    font-size: 0.72rem !important;
+    font-weight: 600 !important;
+    padding: 3px 8px !important;
+    text-decoration: none !important;
+    margin-left: 0.5rem !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    transition: all 0.12s ease !important;
+}
+
+.breaking-more-btn:hover {
+    color: var(--text-primary) !important;
+    background: var(--bg-hover) !important;
+    border-color: var(--border-strong) !important;
+}
+
+.breaking-arrow {
+    font-size: 0.95rem !important;
+    line-height: 1 !important;
+}
+
+.breaking-dropdown-panel {
+    position: absolute !important;
+    top: calc(100% + 6px) !important;
+    left: 0 !important;
+    right: 0 !important;
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-strong) !important;
+    border-radius: var(--radius-md) !important;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7) !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    transform: translateY(-6px) !important;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    z-index: 100 !important;
+    pointer-events: none !important;
+    max-height: 380px !important;
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+.breaking-banner-bar:hover .breaking-dropdown-panel,
+.breaking-banner-bar.active .breaking-dropdown-panel,
+.breaking-dropdown-panel.active,
+.breaking-dropdown-panel:hover {
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: translateY(0) !important;
+    pointer-events: auto !important;
+}
+
+.breaking-dropdown-top {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    padding: 0.65rem 0.85rem !important;
+    background: var(--bg-subtle) !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-top-left-radius: var(--radius-md) !important;
+    border-top-right-radius: var(--radius-md) !important;
+}
+
+.breaking-dropdown-title {
+    font-size: 0.82rem !important;
+    font-weight: 700 !important;
+    color: var(--status-rose) !important;
+}
+
+.breaking-dropdown-link {
+    font-size: 0.75rem !important;
+    font-weight: 600 !important;
+    color: var(--status-rose) !important;
+    text-decoration: none !important;
+    padding: 2px 6px !important;
+    border-radius: var(--radius-sm) !important;
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+.breaking-dropdown-link:hover {
+    background: var(--bg-hover) !important;
+}
+
+.breaking-dropdown-items {
+    padding: 0.4rem 0.5rem !important;
+    overflow-y: auto !important;
+    max-height: 280px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.2rem !important;
+}

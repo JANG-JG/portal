@@ -1,0 +1,427 @@
+/* index.css 분리 모듈 2/12 */
+
+/* 자주 찾는 주요 도시 칩 그룹 */
+.weather-quick-chips-wrap {
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.weather-quick-chips-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.weather-quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.weather-quick-chip {
+    padding: 3px 8px;
+    border-radius: 12px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #334155;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.weather-quick-chip:hover {
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+    color: #0369a1;
+}
+
+.weather-quick-chip.active {
+    background: #0284c7;
+    border-color: #0284c7;
+    color: #ffffff;
+}
+
+.weather-city-grid-wrap {
+    margin-bottom: 12px;
+}
+
+.weather-modal-footer {
+    padding-top: 10px;
+    border-top: 1px solid #e2e8f0;
+    text-align: center;
+}
+
+.btn-weather-briefing-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #0284c7;
+    text-decoration: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    transition: all 0.15s ease;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.btn-weather-briefing-link:hover {
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+    color: #0369a1;
+}
+
+.cmd-nav-search-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.cmd-nav-search-btn:hover {
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+    background: var(--bg-subtle);
+}
+
+.cmd-search-text {
+    font-size: 0.78rem;
+}
+
+/* 🔔 상단 알림 센터 버튼 */
+.cmd-nav-notif-btn {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.12s ease;
+    padding: 0;
+}
+
+.cmd-nav-notif-btn:hover {
+    background: var(--bg-subtle);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+.cmd-notif-icon {
+    font-size: 0.95rem;
+    line-height: 1;
+}
+
+.cmd-notif-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    background: var(--status-rose);
+    color: #ffffff;
+    border-radius: 9999px;
+    padding: 0 4px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 14px;
+    min-width: 14px;
+    text-align: center;
+    border: 1.5px solid var(--bg-page);
+}
+
+/* 9-dot 서브 앱 런처 */
+.cmd-launcher-wrap {
+    position: relative;
+}
+
+.cmd-launcher-btn {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.cmd-launcher-btn:hover {
+    background: var(--bg-subtle);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+.cmd-launcher-menu {
+    position: absolute;
+    right: 0;
+    top: 38px;
+    width: 220px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 0.65rem;
+    z-index: 101;
+    box-shadow: none !important;
+}
+
+.cmd-launcher-header {
+    font-size: 0.7rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--text-muted);
+    padding-bottom: 0.4rem;
+    margin-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border-color);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.cmd-launcher-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.4rem;
+}
+
+.cmd-launcher-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 0.65rem 0.4rem;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    text-decoration: none;
+    font-size: 0.75rem;
+    font-weight: 600;
+    transition: all 0.12s ease;
+}
+
+.cmd-launcher-item:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+}
+
+.cmd-launcher-icon {
+    font-size: 1.1rem;
+    line-height: 1;
+}
+
+.cmd-nav-logout {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: all 0.12s ease;
+    flex-shrink: 0;
+}
+
+.cmd-nav-logout:hover {
+    color: var(--status-rose);
+    border-color: var(--status-rose);
+    background: var(--bg-subtle);
+}
+
+.cmd-logout-text {
+    display: none !important;
+}
+
+/* 모바일 & 태블릿 반응형 네비게이션 최적화 (날씨, 알림, 로그아웃, 9-dot 앱 런처 상시 노출) */
+@media (max-width: 768px) {
+    .cmd-nav-container {
+        height: 48px;
+        padding: 0 0.5rem;
+        gap: 0.35rem;
+    }
+    .cmd-nav-left {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 1;
+        min-width: 0;
+        overflow: hidden;
+    }
+    .cmd-nav-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        flex-shrink: 0;
+    }
+    .cmd-brand-title {
+        font-size: 0.85rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .cmd-family-greeting-badge {
+        font-size: 0.72rem;
+        padding: 2px 6px;
+        margin-left: 2px;
+        max-width: 105px;
+    }
+    .cmd-nav-tabs {
+        display: none !important;
+    }
+    .cmd-nav-right {
+        gap: 4px !important;
+        flex-shrink: 0 !important;
+        align-items: center;
+    }
+    .cmd-nav-weather {
+        display: inline-flex !important;
+        align-items: center;
+        gap: 2px;
+        padding: 3px 5px;
+        font-size: 0.72rem;
+        flex-shrink: 0;
+    }
+    .cmd-nav-logout {
+        display: inline-flex !important;
+        width: 30px;
+        height: 30px;
+        flex-shrink: 0 !important;
+    }
+    .cmd-logout-text {
+        display: none !important;
+    }
+    .cmd-nav-search-btn {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        justify-content: center;
+        flex-shrink: 0 !important;
+    }
+    .cmd-nav-search-btn .cmd-search-text,
+    .cmd-nav-search-btn .cmd-kbd {
+        display: none !important;
+    }
+    .cmd-nav-notif-btn {
+        width: 30px;
+        height: 30px;
+        flex-shrink: 0 !important;
+    }
+    .cmd-launcher-wrap {
+        flex-shrink: 0 !important;
+    }
+    .cmd-launcher-btn {
+        width: 30px;
+        height: 30px;
+        flex-shrink: 0 !important;
+    }
+    .cmd-nav-mobile-strip {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        align-items: center;
+        gap: 4px;
+        overflow-x: auto;
+        scroll-behavior: smooth;
+        -webkit-overflow-scrolling: touch;
+        padding: 0.35rem 0.5rem;
+        border-top: 1px solid var(--border-color);
+        background: var(--bg-page);
+        scrollbar-width: none;
+    }
+    .cmd-nav-mobile-strip .portal-tab-btn {
+        flex-shrink: 0 !important;
+        white-space: nowrap !important;
+    }
+    .cmd-nav-mobile-strip::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+/* 📱 360px 초소형 모바일 뷰포트 최적화 (버튼 찌그러짐/텍스트 잘림 원천 차단 - Rule 6 준수) */
+@media (max-width: 380px) {
+    .cmd-nav-container {
+        padding: 0 0.35rem !important;
+        gap: 2px !important;
+    }
+    .cmd-brand-title {
+        display: none !important; /* 360px 화면: 로고 아이콘만 남겨 우측 버튼 및 사용자명 공간 완벽 확보 */
+    }
+    .cmd-family-greeting-badge {
+        max-width: 88px !important;
+        font-size: 0.70rem !important;
+        padding: 2px 4px !important;
+    }
+    .cmd-nav-weather {
+        padding: 2px 6px !important;
+        gap: 3px !important;
+    }
+    .cmd-nav-weather #welcomeWeatherCity {
+        display: inline-block !important; /* 모바일에서도 지역명 상시 노출 */
+        font-weight: 700 !important;
+        color: #38bdf8 !important;
+        max-width: 100px !important;
+        overflow: visible !important;
+        white-space: nowrap !important;
+        line-height: 1.2;
+    }
+    .cmd-nav-right {
+        gap: 2px !important;
+    }
+    .cmd-nav-logout,
+    .cmd-nav-search-btn,
+    .cmd-nav-notif-btn,
+    .cmd-launcher-btn {
+        width: 28px !important;
+        height: 28px !important;
+    }
+}
+
+@media (min-width: 769px) and (max-width: 1180px) {
+    .cmd-nav-container {
+        padding: 0 0.75rem;
+        gap: 0.5rem;
+    }
+    .cmd-nav-tabs {
+        flex-shrink: 1 !important;
+        min-width: 0 !important;
+        overflow-x: auto !important;
+    }
+    .cmd-nav-tabs .portal-tab-btn {
+        padding: 4px 7px !important;
+        font-size: 0.76rem !important;
+    }
+    .cmd-nav-search-btn .cmd-kbd {
+        display: none !important;
+    }
+    .cmd-nav-right {
+        gap: 0.35rem !important;
+        flex-shrink: 0 !important;
+    }
+}
+
+@media (min-width: 769px) {
+    .cmd-nav-mobile-strip {
+        display: none !important;
+    }
+}

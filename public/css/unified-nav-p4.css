@@ -1,0 +1,421 @@
+/* unified-nav.css 분리 모듈 4/6 */
+
+/* ⋮ 더보기 메뉴 버튼 & 드롭다운 */
+.notif-more-menu-wrapper {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+}
+.btn-notif-more {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    border: none !important;
+    color: #64748b !important;
+    font-size: 1.15rem !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    line-height: 1 !important;
+    transition: all 0.15s ease !important;
+}
+.btn-notif-more:hover,
+.btn-notif-more:active {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+}
+.notif-dropdown-menu {
+    display: none;
+    position: absolute !important;
+    top: calc(100% + 4px) !important;
+    right: 0 !important;
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.18), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
+    z-index: 1000 !important;
+    min-width: 145px !important;
+    overflow: hidden !important;
+    padding: 4px 0 !important;
+}
+.notif-dropdown-menu.show {
+    display: flex !important;
+    flex-direction: column !important;
+    animation: notifMenuPop 0.15s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+@keyframes notifMenuPop {
+    from { opacity: 0; transform: scale(0.92) translateY(-4px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.notif-dropdown-btn {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+    padding: 0.55rem 0.85rem !important;
+    background: none !important;
+    border: none !important;
+    width: 100% !important;
+    text-align: left !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+    color: #334155 !important;
+    cursor: pointer !important;
+    transition: background 0.12s ease !important;
+    font-family: inherit !important;
+    white-space: nowrap !important;
+}
+.notif-dropdown-btn:hover {
+    background: #f8fafc !important;
+}
+.notif-dropdown-btn.btn-action-delete:hover {
+    background: #fee2e2 !important;
+    color: #dc2626 !important;
+}
+.notif-dropdown-btn.btn-action-mute:hover {
+    background: #fef3c7 !important;
+    color: #b45309 !important;
+}
+
+.notif-card-title-row {
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    gap: 0.5rem !important;
+    margin-bottom: 0.35rem !important;
+}
+.notif-card-title {
+    font-size: 0.94rem !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    line-height: 1.4 !important;
+    flex: 1 !important;
+    word-break: break-word !important;
+}
+.notif-card-body {
+    font-size: 0.84rem !important;
+    color: #475569 !important;
+    line-height: 1.45 !important;
+    margin: 0 !important;
+    word-break: break-word !important;
+}
+
+/* 📄 알림 목록 마지막 안내 블록 */
+.notif-list-end-notice {
+    text-align: center !important;
+    padding: 1.5rem 1rem 1.25rem !important;
+    margin: 0.4rem 0 !important;
+    border-radius: 12px !important;
+    background: #f8fafc !important;
+    border: 1px dashed #cbd5e1 !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.25rem !important;
+}
+.notif-end-icon {
+    font-size: 1.35rem !important;
+    line-height: 1 !important;
+    margin-bottom: 0.15rem !important;
+}
+.notif-end-text {
+    font-size: 0.86rem !important;
+    font-weight: 700 !important;
+    color: #1e293b !important;
+    margin: 0 !important;
+}
+.notif-end-sub {
+    font-size: 0.76rem !important;
+    color: #64748b !important;
+    margin: 0 !important;
+}
+.notif-end-sub strong {
+    color: #2563eb !important;
+    font-weight: 700 !important;
+}
+
+/* ==============================================================================
+ * 🌙 [전 사이트 공통 통합 알림 센터 능동형 다크징크 테마] (Dark Zinc Adaptive Theme)
+ * - 발동 기준: #notificationModal.dark-zinc, #notificationModal.theme-dark,
+ *             body.dark #notificationModal, html[data-theme="dark"] #notificationModal,
+ *             html[data-color-scheme="dark"] #notificationModal,
+ *             :root:has(meta[name="color-scheme"][content*="dark"]) #notificationModal
+ * - 컬러 토큰: Zinc-950 (#09090b), Surface (#121215), Card (#18181b), Border (#27272a)
+ * ============================================================================== */
+#notificationModal.dark-zinc,
+#notificationModal.theme-dark,
+body.dark #notificationModal,
+html[data-theme="dark"] #notificationModal,
+html[data-color-scheme="dark"] #notificationModal {
+    background: rgba(0, 0, 0, 0.85) !important;
+}
+
+#notificationModal.dark-zinc .notif-modal-dialog,
+#notificationModal.theme-dark .notif-modal-dialog,
+body.dark #notificationModal .notif-modal-dialog,
+html[data-theme="dark"] #notificationModal .notif-modal-dialog,
+html[data-color-scheme="dark"] #notificationModal .notif-modal-dialog {
+    background: #09090b !important;
+    border: 1px solid #27272a !important;
+    color: #f4f4f5 !important;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.8) !important;
+}
+
+#notificationModal.dark-zinc .notif-modal-header,
+#notificationModal.theme-dark .notif-modal-header,
+body.dark #notificationModal .notif-modal-header,
+html[data-theme="dark"] #notificationModal .notif-modal-header,
+html[data-color-scheme="dark"] #notificationModal .notif-modal-header {
+    background: #121215 !important;
+    border-bottom: 1px solid #27272a !important;
+    color: #f4f4f5 !important;
+}
+
+#notificationModal.dark-zinc .notif-header-title,
+#notificationModal.theme-dark .notif-header-title,
+body.dark #notificationModal .notif-header-title {
+    color: #f4f4f5 !important;
+}
+
+#notificationModal.dark-zinc .notif-master-toggle-label,
+#notificationModal.theme-dark .notif-master-toggle-label,
+body.dark #notificationModal .notif-master-toggle-label {
+    color: #a1a1aa !important;
+}
+
+#notificationModal.dark-zinc .notif-close-x,
+#notificationModal.theme-dark .notif-close-x,
+body.dark #notificationModal .notif-close-x {
+    background: #18181b !important;
+    border: 1px solid #27272a !important;
+    color: #a1a1aa !important;
+}
+
+#notificationModal.dark-zinc .notif-close-x:hover,
+#notificationModal.theme-dark .notif-close-x:hover,
+body.dark #notificationModal .notif-close-x:hover {
+    background: #27272a !important;
+    color: #ffffff !important;
+    border-color: #3f3f46 !important;
+}
+
+#notificationModal.dark-zinc .notif-main-tabs,
+#notificationModal.theme-dark .notif-main-tabs,
+body.dark #notificationModal .notif-main-tabs {
+    background: #121215 !important;
+    border-bottom: 1px solid #27272a !important;
+}
+
+#notificationModal.dark-zinc .notif-tab-item,
+#notificationModal.theme-dark .notif-tab-item,
+body.dark #notificationModal .notif-tab-item {
+    color: #71717a !important;
+    background: transparent !important;
+}
+
+#notificationModal.dark-zinc .notif-tab-item.active,
+#notificationModal.theme-dark .notif-tab-item.active,
+body.dark #notificationModal .notif-tab-item.active {
+    color: #f4f4f5 !important;
+    background: #18181b !important;
+    border-bottom-color: #3b82f6 !important;
+}
+
+#notificationModal.dark-zinc .notif-modal-scroll,
+#notificationModal.theme-dark .notif-modal-scroll,
+body.dark #notificationModal .notif-modal-scroll {
+    background: #09090b !important;
+    color: #f4f4f5 !important;
+}
+
+#notificationModal.dark-zinc .notif-category-bar,
+#notificationModal.theme-dark .notif-category-bar,
+body.dark #notificationModal .notif-category-bar {
+    background: #121215 !important;
+    border-bottom: 1px solid #27272a !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+}
+
+#notificationModal.dark-zinc .notif-cat-chip,
+#notificationModal.theme-dark .notif-cat-chip,
+body.dark #notificationModal .notif-cat-chip {
+    background: #18181b !important;
+    border: 1px solid #27272a !important;
+    color: #a1a1aa !important;
+}
+
+#notificationModal.dark-zinc .notif-cat-chip:hover,
+#notificationModal.theme-dark .notif-cat-chip:hover,
+body.dark #notificationModal .notif-cat-chip:hover {
+    background: #27272a !important;
+    color: #f4f4f5 !important;
+    border-color: #3f3f46 !important;
+}
+
+#notificationModal.dark-zinc .notif-cat-chip.active,
+#notificationModal.theme-dark .notif-cat-chip.active,
+body.dark #notificationModal .notif-cat-chip.active {
+    background: #2563eb !important;
+    color: #ffffff !important;
+    border-color: #3b82f6 !important;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35) !important;
+}
+
+#notificationModal.dark-zinc .notif-cat-badge,
+#notificationModal.theme-dark .notif-cat-badge,
+body.dark #notificationModal .notif-cat-badge {
+    background: #27272a !important;
+    color: #a1a1aa !important;
+}
+
+#notificationModal.dark-zinc .notif-cat-chip.active .notif-cat-badge,
+#notificationModal.theme-dark .notif-cat-chip.active .notif-cat-badge,
+body.dark #notificationModal .notif-cat-chip.active .notif-cat-badge {
+    background: rgba(255, 255, 255, 0.25) !important;
+    color: #ffffff !important;
+}
+
+#notificationModal.dark-zinc .notif-subtoolbar,
+#notificationModal.theme-dark .notif-subtoolbar,
+body.dark #notificationModal .notif-subtoolbar {
+    background: #121215 !important;
+    border-bottom: 1px solid #27272a !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2) !important;
+}
+
+#notificationModal.dark-zinc #notifHistoryCountLabel,
+#notificationModal.dark-zinc .notif-count-label,
+#notificationModal.theme-dark #notifHistoryCountLabel,
+#notificationModal.theme-dark .notif-count-label,
+body.dark #notificationModal .notif-count-label {
+    color: #a1a1aa !important;
+}
+
+#notificationModal.dark-zinc .btn-history-tool,
+#notificationModal.theme-dark .btn-history-tool,
+body.dark #notificationModal .btn-history-tool {
+    background: #18181b !important;
+    border: 1px solid #27272a !important;
+    color: #a1a1aa !important;
+}
+
+#notificationModal.dark-zinc .btn-history-tool:hover,
+#notificationModal.theme-dark .btn-history-tool:hover,
+body.dark #notificationModal .btn-history-tool:hover {
+    background: #27272a !important;
+    border-color: #3f3f46 !important;
+    color: #f4f4f5 !important;
+}
+
+#notificationModal.dark-zinc .btn-danger-tool,
+#notificationModal.theme-dark .btn-danger-tool,
+body.dark #notificationModal .btn-danger-tool {
+    background: rgba(239, 68, 68, 0.15) !important;
+    border-color: rgba(239, 68, 68, 0.3) !important;
+    color: #f87171 !important;
+}
+
+#notificationModal.dark-zinc .btn-danger-tool:hover,
+#notificationModal.theme-dark .btn-danger-tool:hover,
+body.dark #notificationModal .btn-danger-tool:hover {
+    background: rgba(239, 68, 68, 0.25) !important;
+    color: #fca5a5 !important;
+}
+
+#notificationModal.dark-zinc .notif-info-btn,
+#notificationModal.theme-dark .notif-info-btn,
+body.dark #notificationModal .notif-info-btn {
+    border: 1.5px solid #71717a !important;
+    color: #a1a1aa !important;
+}
+
+#notificationModal.dark-zinc .notif-info-btn:hover,
+#notificationModal.theme-dark .notif-info-btn:hover,
+body.dark #notificationModal .notif-info-btn:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #f4f4f5 !important;
+}
+
+#notificationModal.dark-zinc .notif-info-tooltip,
+#notificationModal.theme-dark .notif-info-tooltip,
+body.dark #notificationModal .notif-info-tooltip {
+    background: #18181b !important;
+    border: 1px solid #3f3f46 !important;
+    color: #e4e4e7 !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5) !important;
+}
+
+#notificationModal.dark-zinc .notif-info-tooltip::before,
+#notificationModal.theme-dark .notif-info-tooltip::before,
+body.dark #notificationModal .notif-info-tooltip::before {
+    border-bottom-color: #18181b !important;
+}
+
+#notificationModal.dark-zinc .notif-card-item,
+#notificationModal.theme-dark .notif-card-item,
+body.dark #notificationModal .notif-card-item {
+    background: #121215 !important;
+    border: 1px solid #27272a !important;
+    color: #f4f4f5 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2) !important;
+}
+
+#notificationModal.dark-zinc .notif-card-item:hover,
+#notificationModal.theme-dark .notif-card-item:hover,
+body.dark #notificationModal .notif-card-item:hover {
+    border-color: #3b82f6 !important;
+    background: #16161a !important;
+}
+
+#notificationModal.dark-zinc .notif-card-item.is-unread,
+#notificationModal.theme-dark .notif-card-item.is-unread,
+body.dark #notificationModal .notif-card-item.is-unread {
+    background: #18181b !important;
+    border-color: #3f3f46 !important;
+    border-left: 4px solid #3b82f6 !important;
+}
+
+#notificationModal.dark-zinc .notif-card-item.is-read,
+#notificationModal.theme-dark .notif-card-item.is-read,
+body.dark #notificationModal .notif-card-item.is-read {
+    background: #121215 !important;
+    border-color: #1f1f23 !important;
+    opacity: 0.72 !important;
+}
+
+#notificationModal.dark-zinc .notif-card-title,
+#notificationModal.theme-dark .notif-card-title,
+body.dark #notificationModal .notif-card-title {
+    color: #f4f4f5 !important;
+}
+
+#notificationModal.dark-zinc .notif-card-body,
+#notificationModal.theme-dark .notif-card-body,
+body.dark #notificationModal .notif-card-body {
+    color: #a1a1aa !important;
+}
+
+#notificationModal.dark-zinc .notif-card-time,
+#notificationModal.theme-dark .notif-card-time,
+body.dark #notificationModal .notif-card-time {
+    color: #71717a !important;
+}
+
+#notificationModal.dark-zinc .btn-notif-more,
+#notificationModal.theme-dark .btn-notif-more,
+body.dark #notificationModal .btn-notif-more {
+    color: #71717a !important;
+}
+
+#notificationModal.dark-zinc .btn-notif-more:hover,
+#notificationModal.theme-dark .btn-notif-more:hover,
+body.dark #notificationModal .btn-notif-more:hover {
+    background: #27272a !important;
+    color: #f4f4f5 !important;
+}

@@ -1,0 +1,153 @@
+/* outing.css 분리 모듈 5/5 */
+
+/* 초간단 다녀왔어요 3단 퀵 리액션 + 접힘 details */
+.outing-reaction-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.outing-reaction-btn {
+    min-height: 42px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 10px;
+    cursor: pointer;
+    padding: 6px 4px;
+    white-space: nowrap;
+}
+
+.outing-reaction-btn.is-active {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+}
+
+.outing-sub-details {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+    margin-top: 8px;
+}
+
+.outing-sub-details > summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 700;
+    color: #334155;
+    padding: 10px 12px;
+    list-style: none;
+}
+
+.outing-sub-details > summary::-webkit-details-marker {
+    display: none;
+}
+
+.outing-sub-details > summary::after {
+    content: ' ▾';
+    color: #64748b;
+}
+
+.outing-sub-details[open] > summary::after {
+    content: ' ▴';
+}
+
+.outing-sub-details-body {
+    padding: 0 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+@media (max-width: 720px) {
+    .outing-discover-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 420px) {
+    .outing-main-tab {
+        padding: 7px 10px;
+        font-size: 12.5px;
+    }
+    .outing-discover-thumb-wrap {
+        width: 72px;
+        height: 72px;
+    }
+    .outing-reaction-btn {
+        font-size: 12px;
+    }
+    .outing-discover-search-row {
+        flex-wrap: wrap;
+    }
+    .outing-discover-search-row .outing-input {
+        flex: 1 1 100%;
+    }
+    .outing-search-submit,
+    .outing-search-reset {
+        flex: 1 1 0;
+    }
+}
+
+/* 나들이 ↔ 가족 사진첩 썸네일 스트립 */
+.outing-photo-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 2px 0;
+    -webkit-overflow-scrolling: touch;
+}
+
+.outing-photo-strip.is-compact {
+    margin-top: 2px;
+}
+
+.outing-photo-thumb-link {
+    display: block;
+    width: 72px;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    flex-shrink: 0;
+    text-decoration: none;
+}
+
+.outing-photo-strip.is-compact .outing-photo-thumb-link {
+    width: 64px;
+}
+
+.outing-photo-thumb-link img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.outing-photo-thumb-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    height: 48px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 700;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+
+
+

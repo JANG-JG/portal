@@ -1,0 +1,351 @@
+/* index.css 분리 모듈 8/12 */
+
+/* 🏷️ 알림 카테고리 칩 & 카드 다크 테마 고대비 오버라이드 */
+.notif-cat-chip {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-secondary) !important;
+}
+.notif-cat-chip:hover {
+    background: var(--bg-hover) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-strong) !important;
+}
+.notif-cat-chip.active {
+    background: #2563eb !important;
+    color: #ffffff !important;
+    border-color: #3b82f6 !important;
+}
+.notif-cat-badge {
+    background: var(--bg-subtle) !important;
+    color: var(--text-secondary) !important;
+}
+.notif-cat-chip.active .notif-cat-badge {
+    background: rgba(255, 255, 255, 0.25) !important;
+    color: #ffffff !important;
+}
+
+/* 알림 카드 다크 테마 */
+.notif-card-item {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+}
+.notif-card-item.is-unread {
+    background: #18181b !important;
+    border-color: #3f3f46 !important;
+}
+.notif-card-item.is-read {
+    background: #121215 !important;
+    border-color: #27272a !important;
+}
+.notif-card-title {
+    color: var(--text-primary) !important;
+}
+.notif-card-body {
+    color: var(--text-secondary) !important;
+}
+.notif-card-time {
+    color: var(--text-muted) !important;
+}
+
+/* 툴바 및 버튼 다크 테마 */
+.btn-history-tool {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-secondary) !important;
+}
+.btn-history-tool:hover {
+    background: var(--bg-hover) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-strong) !important;
+}
+.btn-danger-tool {
+    color: var(--status-rose) !important;
+}
+.notif-time-chip {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+}
+.notif-time-box-header span {
+    color: var(--text-primary) !important;
+}
+.notif-perm-banner {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+}
+.notif-settings-actions {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+}
+.notif-settings-actions > div:first-child {
+    color: var(--text-secondary) !important;
+}
+.btn-notif-save {
+    background: #2563eb !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+.btn-notif-save:hover {
+    background: #1d4ed8 !important;
+}
+.btn-notif-test {
+    background: var(--bg-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+}
+.btn-notif-test:hover {
+    background: var(--bg-hover) !important;
+    border-color: var(--border-strong) !important;
+}
+#notifLoadMoreBox {
+    background: var(--bg-page) !important;
+    border-top: 1px solid var(--border-color) !important;
+}
+#btnNotifLoadMore {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+}
+#btnNotifLoadMore:hover {
+    background: var(--bg-hover) !important;
+    border-color: var(--border-strong) !important;
+}
+.notif-info-tooltip {
+    background: #18181b !important;
+    border: 1px solid #3f3f46 !important;
+    color: #f4f4f5 !important;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5) !important;
+}
+
+#notificationModal input[type="time"] {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+    color-scheme: dark !important;
+}
+
+.notif-sub-tabs {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+.notif-sub-tabs button {
+    color: var(--text-muted) !important;
+    background: transparent !important;
+}
+
+.notif-sub-tabs button.active {
+    background: var(--bg-hover) !important;
+    color: var(--status-blue) !important;
+    border: 1px solid var(--border-strong) !important;
+}
+
+.bp-guide-table {
+    border-collapse: collapse;
+    width: 100%;
+    color: #ffffff !important;
+    background: transparent !important;
+}
+
+.bp-guide-table tr {
+    background: transparent !important;
+    transition: background 0.12s ease;
+}
+
+/* 🛡️ 모달 호버 시 글씨 또렷하게 고대비 유지 */
+.bp-guide-table tr:hover {
+    background: #1f1f23 !important;
+}
+
+.bp-guide-table tr:hover td {
+    background: #1f1f23 !important;
+    color: #ffffff !important;
+}
+
+.bp-guide-table th {
+    background: #18181b !important;
+    color: #d4d4d8 !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    font-family: var(--font-sans);
+    font-weight: 700;
+    font-size: 0.78rem;
+    padding: 0.65rem 0.6rem;
+}
+
+.bp-guide-table td {
+    border-bottom: 1px solid var(--border-color) !important;
+    color: #f4f4f5 !important;
+    font-size: 0.84rem;
+    font-weight: 600;
+    padding: 0.65rem 0.6rem;
+}
+
+/* 🏷️ 대한고혈압학회 6단계 다크 테마 고대비 뱃지 */
+.bp-badge-normal {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: rgba(16, 185, 129, 0.2) !important;
+    color: #34d399 !important;
+    border: 1px solid rgba(52, 211, 153, 0.5) !important;
+}
+
+.bp-badge-elevated {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: rgba(245, 158, 11, 0.2) !important;
+    color: #fbbf24 !important;
+    border: 1px solid rgba(251, 191, 36, 0.5) !important;
+}
+
+.bp-badge-pre {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: rgba(249, 115, 22, 0.2) !important;
+    color: #fb923c !important;
+    border: 1px solid rgba(251, 146, 60, 0.5) !important;
+}
+
+.bp-badge-stage1 {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: rgba(239, 68, 68, 0.2) !important;
+    color: #f87171 !important;
+    border: 1px solid rgba(248, 113, 113, 0.5) !important;
+}
+
+.bp-badge-stage2 {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    background: rgba(220, 38, 38, 0.28) !important;
+    color: #fca5a5 !important;
+    border: 1px solid rgba(252, 165, 165, 0.6) !important;
+}
+
+.bp-badge-low {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: rgba(56, 189, 248, 0.2) !important;
+    color: #38bdf8 !important;
+    border: 1px solid rgba(56, 189, 248, 0.5) !important;
+}
+
+/* 🔀 구분 텍스트 칼럼 고대비 색상 */
+.bp-sep-and {
+    color: #a1a1aa !important;
+    font-size: 0.76rem;
+    font-weight: 600;
+}
+
+.bp-sep-or-amber {
+    color: #fb923c !important;
+    font-size: 0.76rem;
+    font-weight: 800;
+}
+
+.bp-sep-or-rose {
+    color: #f87171 !important;
+    font-size: 0.76rem;
+    font-weight: 800;
+}
+
+.bp-sep-or-blue {
+    color: #38bdf8 !important;
+    font-size: 0.76rem;
+    font-weight: 800;
+}
+
+.bp-guide-notice-box {
+    background: #18181b !important;
+    border: 1px solid #3f3f46 !important;
+    color: #e4e4e7 !important;
+    border-radius: var(--radius-sm) !important;
+    padding: 0.85rem !important;
+    font-size: 0.82rem !important;
+    line-height: 1.6;
+    margin-top: 0.85rem;
+}
+
+.bp-guide-notice-box strong {
+    color: #ffffff !important;
+}
+
+/* ==============================================================================
+ * 🌟 신규 컴포넌트 스타일: 헤더 인라인 기준표 버튼, 시장지표 롤링 바, 서버 듀얼 그리드
+ * ============================================================================== */
+
+/* 1. 혈압 헤더 인라인 판정 기준표 버튼 */
+.btn-bp-guide-inline {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    padding: 2px 7px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-family: var(--font-sans);
+    transition: all 0.12s ease;
+}
+
+.btn-bp-guide-inline:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+}
+
+/* 2. 자산 카드 시장지표 롤링 티커 바 */
+.bento-market-ticker-box {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0.45rem 0.65rem;
+    margin-bottom: 0.65rem;
+    overflow: hidden;
+}
+
+.market-ticker-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    min-height: 20px;
+    transition: opacity 0.25s ease;
+}
+
+.market-ticker-inner.fade-out {
+    opacity: 0;
+}
+
+.market-ticker-inner .ticker-label {
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+
+.market-ticker-inner .ticker-val {
+    color: var(--text-primary);
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}

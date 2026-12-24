@@ -4,7 +4,8 @@
   "description": "JG 통합 포털 및 단일 로그인 허브",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test --test-force-exit tests/*.test.js"
   },
   "dependencies": {
     "axios": "^1.20.0",

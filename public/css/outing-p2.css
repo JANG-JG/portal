@@ -1,0 +1,432 @@
+/* outing.css 분리 모듈 2/5 */
+
+.outing-mini-btn:hover {
+    background: #f8fafc;
+}
+
+.outing-empty {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 36px 16px;
+    text-align: center;
+}
+
+.outing-empty-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #334155;
+}
+
+.outing-empty-desc {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: #64748b;
+}
+
+/* 네이티브 Modal Dialog (Modern Web Guidance 준수) */
+dialog.outing-dialog {
+    margin: auto;
+    width: min(520px, calc(100vw - 24px));
+    max-height: 90dvh;
+    padding: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.16);
+}
+
+dialog.outing-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+dialog.outing-dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog.outing-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.45);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+.outing-dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid #e2e8f0;
+    flex-shrink: 0;
+}
+
+.outing-dialog-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.outing-dialog-close {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.outing-dialog-body {
+    padding: 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+}
+
+.outing-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.outing-field label,
+.outing-field-label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #334155;
+}
+
+.outing-field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.outing-tag-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.outing-tag-toggle {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.outing-tag-toggle.is-selected {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+}
+
+.outing-notice-banner {
+    font-size: 12.5px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    line-height: 1.45;
+}
+
+.outing-dialog-foot {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 6px;
+}
+
+.outing-dialog-subfoot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.outing-dialog-place-name {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.outing-subpanel {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.outing-subpanel-title {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.outing-checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #334155;
+    cursor: pointer;
+}
+
+.outing-visit-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.outing-visit-item {
+    border: 1px solid #f1f5f9;
+    background: #f8fafc;
+    border-radius: 10px;
+    padding: 10px;
+    font-size: 12.5px;
+}
+
+.outing-visit-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.outing-toast {
+    position: fixed;
+    inset: auto auto calc(74px + env(safe-area-inset-bottom, 0px)) 50%;
+    margin: 0;
+    border: 0;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #ffffff;
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 9999;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    text-align: center;
+}
+
+@media (min-width: 720px) {
+    .outing-header-main {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .outing-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .outing-weekend-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .outing-map-canvas {
+        height: 460px;
+    }
+}
+
+@media (min-width: 1040px) {
+    .outing-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* ===== 2단계: 이번 주말 추천 & 가족 투표 (차분한 화이트 서피스 + 네이티브 details) ===== */
+.outing-weekend-panel {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    margin-bottom: 14px;
+    overflow: hidden;
+}
+
+.outing-weekend-summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 16px;
+    cursor: pointer;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #0f172a;
+    user-select: none;
+}
+
+.outing-weekend-summary::-webkit-details-marker {
+    display: none;
+}
+
+.outing-weekend-summary::before {
+    content: "";
+    inline-size: 0.65em;
+    block-size: 0.65em;
+    flex-shrink: 0;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+}
+
+.outing-weekend-panel[open] > .outing-weekend-summary::before {
+    transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .outing-weekend-summary::before {
+        transition: transform 0.2s ease;
+    }
+    .outing-weekend-panel::details-content {
+        interpolate-size: allow-keywords;
+        overflow: clip;
+        contain: layout;
+        transition: block-size 0.25s ease, content-visibility 0.25s ease allow-discrete;
+    }
+    .outing-weekend-panel:not([open])::details-content {
+        block-size: 0;
+    }
+}
+
+.outing-weekend-badge {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+    background: #f1f5f9;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.outing-weekend-body {
+    padding: 0 16px 16px;
+    border-top: 1px solid #f1f5f9;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.outing-weekend-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 12px;
+}
+
+.outing-weekend-refresh-btn {
+    flex: 0 0 auto;
+    padding: 0 12px;
+}
+
+.outing-weekend-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.outing-weekend-pill {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 4px 9px;
+    border-radius: 999px;
+}
+
+.outing-weekend-briefing {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #334155;
+}
+
+.outing-weekend-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+}
+
+.outing-weekend-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.outing-weekend-card.is-confirmed {
+    border-color: #0284c7;
+    background: #ffffff;
+}
+
+.outing-weekend-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.outing-weekend-card-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 4px;
+}
+
+.outing-weekend-card-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+    word-break: keep-all;
+}
+
+.outing-weekend-card-sub {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.outing-weekend-card-desc {
+    margin: 0;
+    font-size: 12.5px;
+    color: #475569;
+    line-height: 1.45;
+}
+
+.outing-weekend-card-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: auto;
+}
+
+.outing-weekend-empty {
+    margin: 0;
+    font-size: 13px;
+    color: #64748b;
+}

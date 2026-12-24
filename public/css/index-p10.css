@@ -1,0 +1,439 @@
+/* index.css 분리 모듈 10/12 */
+
+/* ==============================================================================
+ * 🚪 로그아웃 확인 모달 (Logout Confirmation Modal)
+ * - Benchmark: Linear / Raycast Confirm Dialog
+ * - Color: Zinc-950 (#09090b), Surface (#121215), Border (#27272a)
+ * ============================================================================== */
+.logout-modal-backdrop {
+    position: fixed !important;
+    inset: 0 !important;
+    background: rgba(0, 0, 0, 0.78) !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    z-index: 10000005 !important;
+    display: none;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 1rem !important;
+    box-sizing: border-box !important;
+}
+
+.logout-modal-backdrop.active,
+.logout-modal-backdrop.open {
+    display: flex !important;
+    animation: logoutFadeIn 0.15s ease-out;
+}
+
+.logout-modal-dialog {
+    background: var(--bg-surface, #121215) !important;
+    border: 1px solid var(--border-color, #27272a) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.75) !important;
+    color: var(--text-primary, #f4f4f5) !important;
+    width: 100% !important;
+    max-width: 380px !important;
+    box-sizing: border-box !important;
+    padding: 1.5rem !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1.15rem !important;
+    transform: scale(0.98);
+    animation: logoutScaleIn 0.15s ease-out forwards;
+}
+
+.logout-modal-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+}
+
+.logout-modal-icon-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgba(244, 63, 94, 0.12);
+    border: 1px solid rgba(244, 63, 94, 0.25);
+    color: #f43f5e;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.logout-modal-close {
+    background: transparent;
+    border: none;
+    color: var(--text-muted, #71717a);
+    font-size: 1.25rem;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: color 0.15s, background 0.15s;
+    line-height: 1;
+}
+
+.logout-modal-close:hover {
+    color: var(--text-primary, #f4f4f5);
+    background: var(--bg-hover, #222226);
+}
+
+.logout-modal-body {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.35rem !important;
+}
+
+.logout-modal-title {
+    font-size: 1.2rem !important;
+    font-weight: 700 !important;
+    color: #ffffff !important;
+    margin: 0 !important;
+    line-height: 1.35 !important;
+    letter-spacing: -0.02em !important;
+}
+
+.logout-modal-desc {
+    font-size: 0.88rem !important;
+    color: var(--text-secondary, #a1a1aa) !important;
+    margin: 0 !important;
+    line-height: 1.5 !important;
+    word-break: keep-all !important;
+}
+
+.logout-modal-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.75rem !important;
+    margin-top: 0.25rem !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+.logout-btn-cancel {
+    flex: 1 !important;
+    height: 44px !important;
+    background: var(--bg-subtle, #18181b) !important;
+    border: 1px solid var(--border-color, #27272a) !important;
+    border-radius: 8px !important;
+    color: var(--text-primary, #f4f4f5) !important;
+    font-size: 0.95rem !important;
+    font-weight: 600 !important;
+    font-family: inherit !important;
+    cursor: pointer !important;
+    transition: background 0.15s, border-color 0.15s !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 1rem !important;
+    box-sizing: border-box !important;
+}
+
+.logout-btn-cancel:hover {
+    background: var(--bg-hover, #222226) !important;
+    border-color: var(--border-strong, #3f3f46) !important;
+}
+
+.logout-btn-confirm {
+    flex: 1 !important;
+    height: 44px !important;
+    background: #e11d48 !important;
+    border: 1px solid #f43f5e !important;
+    border-radius: 8px !important;
+    color: #ffffff !important;
+    font-size: 0.95rem !important;
+    font-weight: 600 !important;
+    font-family: inherit !important;
+    cursor: pointer !important;
+    transition: background 0.15s, transform 0.05s !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 1rem !important;
+    box-sizing: border-box !important;
+}
+
+.logout-btn-confirm:hover {
+    background: #be123c !important;
+    border-color: #e11d48 !important;
+}
+
+.logout-btn-confirm:active {
+    transform: scale(0.98);
+}
+
+@keyframes logoutFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes logoutScaleIn {
+    from { transform: scale(0.95); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+
+@media (max-width: 420px) {
+    .logout-modal-dialog {
+        padding: 1.25rem !important;
+        max-width: 100% !important;
+    }
+    .logout-modal-title {
+        font-size: 1.1rem !important;
+    }
+    .logout-modal-desc {
+        font-size: 0.84rem !important;
+    }
+}
+
+/* ==============================================================================
+ * 📸 가족 앨범 최신 사진 위젯 & 📅 스마트 캘린더 다가오는 일정 스타일
+ * ============================================================================== */
+.col-album, .col-calendar {
+    grid-column: 1 / -1 !important;
+}
+
+/* 앨범 썸네일 스트립 트랙 */
+.album-thumb-strip-container {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 0.4rem 0 0.6rem 0;
+}
+.album-thumb-strip-container::-webkit-scrollbar {
+    display: none;
+}
+.album-thumb-track {
+    display: flex;
+    gap: 0.75rem;
+    align-items: stretch;
+}
+.album-thumb-card {
+    flex: 0 0 135px;
+    background: var(--bg-subtle, #1e293b);
+    border: 1px solid var(--border-color, #334155);
+    border-radius: var(--radius-md, 8px);
+    overflow: hidden;
+    text-decoration: none;
+    color: inherit;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+    cursor: pointer;
+}
+.album-thumb-card:hover {
+    transform: translateY(-2px);
+    border-color: #ec4899;
+}
+.album-thumb-img-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: #0f172a;
+    overflow: hidden;
+}
+.album-thumb-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.2s ease;
+}
+.album-thumb-card:hover .album-thumb-img {
+    transform: scale(1.05);
+}
+.album-thumb-batch-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    background: rgba(0, 0, 0, 0.65);
+    color: #ffffff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 2px 5px;
+    border-radius: 4px;
+    backdrop-filter: blur(4px);
+}
+.album-thumb-meta {
+    padding: 0.5rem 0.55rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: 0.72rem;
+}
+.album-thumb-caption {
+    font-weight: 600;
+    color: var(--text-primary, #f1f5f9);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.2;
+}
+.album-thumb-author-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--text-muted, #94a3b8);
+    font-size: 0.68rem;
+}
+.album-thumb-placeholder {
+    padding: 1.5rem;
+    text-align: center;
+    color: var(--text-muted, #94a3b8);
+    font-size: 0.82rem;
+    width: 100%;
+}
+
+/* 📅 캘린더 다가오는 일정 위젯 */
+.calendar-upcoming-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 0.65rem;
+    padding: 0.35rem 0;
+}
+.cal-upcoming-card {
+    background: var(--bg-subtle, #1e293b);
+    border: 1px solid var(--border-color, #334155);
+    border-radius: var(--radius-md, 8px);
+    padding: 0.65rem 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 0.15s ease, background 0.15s ease;
+    border-left: 3px solid #6366f1;
+}
+.cal-upcoming-card:hover {
+    border-color: #6366f1;
+    background: var(--bg-hover, #334155);
+}
+.cal-upcoming-date-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.05);
+    padding: 0.35rem 0.5rem;
+    border-radius: 6px;
+    min-width: 44px;
+    flex-shrink: 0;
+}
+.cal-upcoming-month {
+    font-size: 0.62rem;
+    font-weight: 600;
+    color: var(--text-muted, #94a3b8);
+    line-height: 1;
+}
+.cal-upcoming-day {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1.1;
+    font-family: var(--font-mono, monospace);
+}
+.cal-upcoming-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+.cal-upcoming-title {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-primary, #f8fafc);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.cal-upcoming-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.7rem;
+    color: var(--text-muted, #94a3b8);
+}
+.cal-dday-badge {
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: var(--font-mono, monospace);
+    background: rgba(99, 102, 241, 0.2);
+    color: #818cf8;
+}
+.cal-dday-badge.today {
+    background: rgba(244, 63, 94, 0.2);
+    color: #fb7185;
+}
+.calendar-upcoming-loading, .calendar-upcoming-empty {
+    padding: 1.25rem;
+    text-align: center;
+    color: var(--text-muted, #94a3b8);
+    font-size: 0.82rem;
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 480px) {
+    .album-thumb-card {
+        flex: 0 0 115px;
+    }
+    .calendar-upcoming-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* 🏡 오늘 가족 루틴 & 소모품 D-Day 주기 위젯 */
+.col-wiki {
+    grid-column: 1 / -1;
+}
+
+/* 1. 상단 임박 소모품 / D-Day 하이라이트 띠 */
+.portal-imminent-dday-box {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-md, 8px);
+    padding: 0.65rem 0.85rem;
+    margin-top: 0.5rem;
+    margin-bottom: 0.85rem;
+}
+.portal-imminent-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.45rem;
+}
+.portal-imminent-title {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-primary, #f8fafc);
+}
+.portal-imminent-count {
+    font-size: 0.68rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    font-weight: 700;
+}
+.count-alert {
+    background: rgba(244, 63, 94, 0.2);
+    color: #f43f5e;
+    border: 1px solid rgba(244, 63, 94, 0.35);
+}
+.count-normal {
+    background: rgba(16, 185, 129, 0.15);
+    color: #10b981;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+.portal-imminent-more {
+    font-size: 0.72rem;
+    color: #38bdf8;
+    text-decoration: none;
+    font-weight: 600;
+}
+.portal-imminent-more:hover {
+    text-decoration: underline;
+}

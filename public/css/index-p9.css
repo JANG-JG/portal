@@ -1,0 +1,366 @@
+/* index.css 분리 모듈 9/12 */
+
+/* 3. 서버 인프라 관리: 전환 단추 & 균일 2단 그리드 */
+.server-pill-toggle {
+    display: inline-flex;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 2px;
+    gap: 2px;
+    margin-left: 4px;
+}
+
+.server-pill-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    font-family: var(--font-sans);
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.server-pill-btn:hover {
+    color: var(--text-primary);
+}
+
+.server-pill-btn.active {
+    background: var(--bg-hover);
+    color: var(--status-emerald);
+    font-weight: 700;
+}
+
+.server-dual-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 0.5rem;
+    margin-bottom: 0.6rem;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+@media (max-width: 679px) {
+    .server-dual-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.server-unit-card {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0.6rem 0.7rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    transition: border-color 0.12s ease;
+    min-width: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.server-unit-card:hover {
+    border-color: var(--border-strong);
+}
+
+.server-unit-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.server-unit-title {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.server-unit-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.4rem;
+}
+
+.server-metric-item {
+    display: flex;
+    flex-direction: column;
+}
+
+.server-metric-item .metric-label {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+}
+
+.server-metric-item .metric-val {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.1;
+}
+
+.server-unit-meta {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 0.3rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.server-unit-sub-details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 0.4rem;
+    margin-top: 0.15rem;
+}
+
+.server-sub-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    line-height: 1.25;
+}
+
+.server-sub-row .sub-label {
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    flex-shrink: 0;
+}
+
+.server-sub-row .sub-val {
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 알림 센터 모달 다크 테마 */
+.notif-main-tabs {
+    background: var(--bg-subtle) !important;
+    border-bottom: 1px solid var(--border-color) !important;
+}
+
+.notif-tab-item {
+    color: var(--text-muted) !important;
+    border-bottom: 2px solid transparent !important;
+}
+
+.notif-tab-item.active {
+    color: var(--text-primary) !important;
+    border-bottom-color: var(--status-emerald) !important;
+    font-weight: 700;
+}
+
+.notif-card-group {
+    background: var(--bg-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: var(--radius-sm) !important;
+    color: var(--text-primary) !important;
+    margin-bottom: 0.65rem;
+}
+
+.notif-subtoolbar {
+    background: var(--bg-surface) !important;
+    border-bottom: 1px solid var(--border-color) !important;
+}
+
+.btn-history-tool {
+    background: var(--bg-subtle) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-secondary) !important;
+    border-radius: var(--radius-sm) !important;
+}
+
+.btn-history-tool:hover {
+    background: var(--bg-hover) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--text-primary) !important;
+}
+
+/* ==============================================================================
+ * 📦 독립 운영을 위한 흡수 컴포넌트 스타일 (style.css 의존성 완전 제거)
+ * ============================================================================== */
+
+/* 1. 공통 유틸리티 */
+.text-muted {
+    color: var(--text-muted) !important;
+}
+
+.bento-command-center {
+    width: 100%;
+}
+
+/* 2. 🚨 실시간 속보 바 서브 컴포넌트 */
+.breaking-ticker-viewport {
+    flex: 1;
+    height: 28px;
+    line-height: 28px;
+    overflow: hidden;
+    position: relative;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.breaking-ticker-track {
+    position: relative;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    will-change: opacity, transform;
+}
+
+.breaking-ticker-item {
+    height: 28px;
+    line-height: 28px;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-decoration: none;
+    color: var(--text-primary);
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+
+.breaking-ticker-item:hover {
+    color: var(--status-rose);
+}
+
+.breaking-arrow {
+    font-size: 0.95rem;
+    line-height: 1;
+}
+
+.breaking-dropdown-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.7rem 1rem;
+    background: var(--bg-subtle);
+    border-bottom: 1px solid var(--border-color);
+    border-top-left-radius: var(--radius-md);
+    border-top-right-radius: var(--radius-md);
+}
+
+.breaking-dropdown-title {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--status-rose);
+}
+
+.breaking-dropdown-link {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--status-rose);
+    text-decoration: none;
+    padding: 0.2rem 0.5rem;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+}
+
+.breaking-dropdown-link:hover {
+    background: var(--bg-hover);
+}
+
+.breaking-dropdown-items {
+    padding: 0.4rem 0.5rem;
+    overflow-y: auto;
+    max-height: 300px;
+}
+
+@media (max-width: 640px) {
+    .breaking-badge-text-full { display: none !important; }
+    .breaking-badge-text-mobile { display: inline !important; }
+    .breaking-more-text-full { display: none !important; }
+    .breaking-more-text-mobile { display: inline !important; }
+    .breaking-ticker-viewport { height: 26px !important; line-height: 26px !important; }
+    .breaking-ticker-item { height: 26px !important; line-height: 26px !important; font-size: 0.82rem !important; }
+}
+
+/* 3. 🩸 혈압/복약 보조 스타일 */
+.btn-widget-quick-med {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.28rem 0.6rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #ffffff;
+    background: var(--status-emerald);
+    border: 1px solid var(--status-emerald-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    margin-top: 0.25rem;
+    transition: opacity 0.15s ease;
+}
+
+.btn-widget-quick-med:hover {
+    opacity: 0.9;
+}
+
+.bp-modal-body {
+    padding: 1.25rem;
+}
+
+/* 4. 🔍 퀵 검색 (Ctrl+K) Command Palette 보조 스타일 */
+.qs-empty-state {
+    padding: 1.5rem 0.5rem;
+    text-align: center;
+}
+
+.qs-quick-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 0.65rem;
+}
+
+.qs-quick-icon {
+    font-size: 1.5rem;
+}
+
+.qs-quick-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.qs-no-results-icon {
+    font-size: 2.5rem;
+    margin-bottom: 0.6rem;
+}
+
+.qs-footer-keys {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+}
+
+.qs-footer-key-item {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+@media (max-width: 640px) {
+    .qs-footer-keys {
+        display: none !important;
+    }
+}

@@ -1,0 +1,398 @@
+/* unified-nav.css 분리 모듈 3/6 */
+.notif-time-chip {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.25rem !important;
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    padding: 0.15rem 0.5rem !important;
+    border-radius: 12px !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+    color: #1e293b !important;
+}
+.notif-time-chip button {
+    background: transparent !important;
+    border: none !important;
+    color: #94a3b8 !important;
+    cursor: pointer !important;
+    font-size: 0.85rem !important;
+    padding: 0 !important;
+    line-height: 1 !important;
+    width: auto !important;
+}
+.notif-time-chip button:hover {
+    color: #ef4444 !important;
+}
+.notif-modal-footer {
+    display: flex !important;
+    gap: 0.5rem !important;
+    padding: 0.75rem 1.1rem !important;
+    background: #ffffff !important;
+    border-top: 1px solid #e2e8f0 !important;
+    flex-shrink: 0 !important;
+    flex-wrap: wrap !important;
+    box-sizing: border-box !important;
+}
+.btn-notif-save {
+    flex: 1 !important;
+    min-width: 140px !important;
+    background: #10b981 !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 7px !important;
+    padding: 0.6rem 0.9rem !important;
+    font-weight: 700 !important;
+    font-size: 0.88rem !important;
+    cursor: pointer !important;
+    transition: background 0.15s !important;
+    font-family: inherit !important;
+    width: auto !important;
+}
+.btn-notif-save:hover { background: #059669 !important; }
+.btn-notif-test {
+    background: #3b82f6 !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 7px !important;
+    padding: 0.6rem 0.8rem !important;
+    font-weight: 600 !important;
+    font-size: 0.84rem !important;
+    cursor: pointer !important;
+    font-family: inherit !important;
+    width: auto !important;
+}
+.btn-notif-test:hover { background: #2563eb !important; }
+.btn-notif-close {
+    background: #64748b !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 7px !important;
+    padding: 0.6rem 0.85rem !important;
+    font-weight: 600 !important;
+    font-size: 0.84rem !important;
+    cursor: pointer !important;
+    font-family: inherit !important;
+    width: auto !important;
+}
+.btn-notif-close:hover { background: #475569 !important; }
+.btn-history-tool {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 5px !important;
+    padding: 0.25rem 0.55rem !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+    color: #475569 !important;
+    cursor: pointer !important;
+    font-family: inherit !important;
+    width: auto !important;
+}
+.btn-danger-tool {
+    background: #fee2e2 !important;
+    border-color: #fecaca !important;
+    color: #dc2626 !important;
+}
+/* 🏷️ 카테고리 필터 칩 바 (상단 고정 Sticky) */
+.notif-category-bar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 50 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    padding: 0.45rem 5px !important; /* 좌우 여백 약 5px로 최소화 */
+    background: #ffffff !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+}
+.notif-category-bar::-webkit-scrollbar {
+    display: none !important;
+}
+.notif-cat-chip {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.3rem !important;
+    padding: 0.38rem 0.75rem !important;
+    border-radius: 20px !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+    color: #475569 !important;
+    background: #f1f5f9 !important;
+    border: 1px solid transparent !important;
+    cursor: pointer !important;
+    white-space: nowrap !important;
+    transition: all 0.15s ease !important;
+    user-select: none !important;
+    line-height: 1 !important;
+}
+.notif-cat-chip:hover {
+    background: #e2e8f0 !important;
+    color: #0f172a !important;
+}
+.notif-cat-chip.active {
+    background: #0f172a !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25) !important;
+}
+.notif-cat-badge {
+    font-size: 0.7rem !important;
+    padding: 1px 5px !important;
+    border-radius: 10px !important;
+    background: #e2e8f0 !important;
+    color: #334155 !important;
+    font-weight: 700 !important;
+}
+.notif-cat-chip.active .notif-cat-badge {
+    background: rgba(255, 255, 255, 0.25) !important;
+    color: #ffffff !important;
+}
+.notif-cat-unread-dot {
+    width: 6px !important;
+    height: 6px !important;
+    border-radius: 50% !important;
+    background: #ef4444 !important;
+    display: inline-block !important;
+}
+
+/* 툴바 (스크롤 시 함께 위로 이동) */
+.notif-subtoolbar {
+    position: relative !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    padding: 0.45rem 6px !important; /* 좌우 6px 최소화 */
+    border-bottom: 1px solid #e2e8f0 !important;
+    background: #f8fafc !important;
+    flex-wrap: wrap !important;
+    gap: 0.35rem !important;
+    flex-shrink: 0 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03) !important;
+}
+.notif-count-box {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    min-width: 0 !important;
+}
+.notif-subtoolbar-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    margin-left: auto !important;
+}
+#notifHistoryCountLabel,
+.notif-count-label {
+    font-size: 0.8rem !important;
+    color: #334155 !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+}
+
+/* ℹ️ 글씨와 테두리만 검정, 투명 배경의 미니멀 원형 i 아이콘 (맨 우측 배치) */
+.notif-info-btn {
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 18px !important;
+    min-height: 18px !important;
+    border-radius: 50% !important;
+    background: transparent !important;
+    border: 1.5px solid #000000 !important;
+    color: #000000 !important;
+    font-size: 0.72rem !important;
+    font-weight: 800 !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+    font-style: normal !important;
+    cursor: pointer !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    line-height: 1 !important;
+    box-shadow: none !important;
+    transition: all 0.15s ease !important;
+    outline: none !important;
+    user-select: none !important;
+    box-sizing: border-box !important;
+}
+.notif-info-btn:hover,
+.notif-info-btn:active,
+.notif-info-tooltip-wrapper.active .notif-info-btn {
+    background: rgba(0, 0, 0, 0.08) !important;
+    transform: scale(1.1) !important;
+}
+.notif-info-tooltip-wrapper {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    margin-left: 0.2rem !important;
+}
+.notif-info-tooltip {
+    display: none;
+    position: absolute !important;
+    top: calc(100% + 8px) !important;
+    right: 0 !important; /* 우측 기준으로 좌측 방향으로 노출 */
+    left: auto !important;
+    background: #0f172a !important;
+    color: #f8fafc !important;
+    font-size: 0.76rem !important;
+    font-weight: 500 !important;
+    line-height: 1.45 !important;
+    padding: 0.45rem 0.75rem !important;
+    border-radius: 8px !important;
+    width: max-content !important;
+    max-width: min(85vw, 290px) !important;
+    white-space: normal !important;
+    word-break: keep-all !important;
+    text-align: left !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25) !important;
+    z-index: 1000 !important;
+    pointer-events: none !important;
+    border: 1px solid #334155 !important;
+}
+.notif-info-tooltip strong {
+    color: #60a5fa !important;
+    font-weight: 700 !important;
+}
+.notif-info-tooltip::before {
+    content: '' !important;
+    position: absolute !important;
+    bottom: 100% !important;
+    right: 4px !important; /* i 버튼 중심에 맞춤 */
+    left: auto !important;
+    border: 5px solid transparent !important;
+    border-bottom-color: #0f172a !important;
+}
+.notif-info-tooltip-wrapper:hover .notif-info-tooltip,
+.notif-info-tooltip-wrapper.active .notif-info-tooltip {
+    display: block !important;
+    animation: notifTooltipFadeIn 0.15s ease-out !important;
+}
+@keyframes notifTooltipFadeIn {
+    from { opacity: 0; transform: translateY(-3px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* 📜 알림 카드 컨테이너 (좌우 여백 6px로 카드가 화면 거의 꽉 차도록 확장, 데스크톱 2열 동적 배치) */
+.notif-history-scroll {
+    flex: 1 !important;
+    overflow-y: visible !important;
+    padding: 0.5rem 6px 2rem !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.6rem !important;
+    width: 100% !important;
+}
+
+@media (min-width: 680px) {
+    .notif-history-scroll {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 0.65rem !important;
+        padding: 0.65rem 0.75rem 2rem !important;
+    }
+    #notifMainViewSettings[style*="block"],
+    #notifMainViewSettings[style*="grid"] {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 0.75rem !important;
+    }
+    #notifMainViewSettings .notif-card-group {
+        margin-bottom: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+    }
+    #notifSubTabWeekday:not([style*="none"]),
+    #notifSubTabWeekend[style*="block"] {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 0.65rem !important;
+    }
+    #notifSubTabWeekday .notif-time-box,
+    #notifSubTabWeekend .notif-time-box {
+        margin-top: 0 !important;
+    }
+}
+
+/* 📇 모던 알림 카드 아이템 */
+.notif-card-item {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    padding: 0.85rem 0.95rem !important;
+    transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    cursor: pointer !important;
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03) !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+}
+.notif-card-item:hover {
+    border-color: #3b82f6 !important;
+    transform: translateY(-2px) !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.07) !important;
+}
+.notif-card-item.is-unread {
+    background: #ffffff !important;
+    border-color: #bfdbfe !important;
+    border-left: 4px solid #2563eb !important;
+}
+.notif-card-item.is-read {
+    background: #ffffff !important;
+    opacity: 0.85 !important;
+}
+.notif-card-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    margin-bottom: 0.4rem !important;
+    gap: 0.35rem !important;
+}
+.notif-card-category-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.25rem !important;
+    font-size: 0.74rem !important;
+    font-weight: 700 !important;
+    padding: 0.2rem 0.55rem !important;
+    border-radius: 6px !important;
+    letter-spacing: -0.2px !important;
+}
+.cat-album    { background: #fce7f3 !important; color: #db2777 !important; }
+.cat-breaking { background: #fee2e2 !important; color: #dc2626 !important; }
+.cat-calendar { background: #e0e7ff !important; color: #4338ca !important; }
+.cat-weather  { background: #e0f2fe !important; color: #0369a1 !important; }
+.cat-finance  { background: #fef3c7 !important; color: #b45309 !important; }
+.cat-health   { background: #fce7f3 !important; color: #be185d !important; }
+.cat-system   { background: #f3e8ff !important; color: #7e22ce !important; }
+.cat-general  { background: #f1f5f9 !important; color: #475569 !important; }
+
+.notif-card-meta {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    margin-left: auto !important;
+}
+.notif-card-time {
+    font-size: 0.74rem !important;
+    color: #94a3b8 !important;
+    white-space: nowrap !important;
+}
+.notif-badge-new {
+    background: #ef4444 !important;
+    color: #ffffff !important;
+    font-size: 0.65rem !important;
+    font-weight: 800 !important;
+    padding: 1px 5px !important;
+    border-radius: 4px !important;
+    letter-spacing: -0.2px !important;
+}

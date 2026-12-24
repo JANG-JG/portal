@@ -16,6 +16,7 @@
 
 /* 4. 내비게이션, 사이드바 & 모달 (삼선 메뉴, 아코디언 서브메뉴, 1단/2단 탭, 공통 팝업 모달) */
 @import url('./admin-nav.css');
+@import url('./admin-nav-subtabs.css');
 
 /* 5. uPlot 실시간 시계열 리소스 차트 스타일 */
 @import url('./admin-charts.css');

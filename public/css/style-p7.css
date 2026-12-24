@@ -1,0 +1,141 @@
+/* style.css 분리 모듈 7/7 */
+
+/* 메모 카드 최근 메모 리스트 */
+.memo-recent-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+.memo-recent-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0.65rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    text-decoration: none;
+    color: #334155;
+    transition: background 0.15s ease;
+}
+.memo-recent-item:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+.memo-item-title {
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+}
+.memo-item-tag {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+    background: #e2e8f0;
+    color: #475569;
+    flex-shrink: 0;
+}
+
+/* 모바일 640px 이하 반응형 및 텍스트 2~3줄 줄바꿈 원천 차단 */
+@media (max-width: 640px) {
+    .container {
+        padding: 1rem 0.75rem 5.5rem 0.75rem !important; /* 하단 티커바 겹침 방지 보장 */
+        overflow-x: hidden;
+    }
+    .welcome-header-row {
+        gap: 0.4rem;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-bottom: 0.35rem;
+    }
+    .welcome-header-row h2 {
+        font-size: 1.25rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+    .weather-compact-badge {
+        padding: 0.25rem 0.55rem;
+        font-size: 0.78rem;
+        white-space: nowrap;
+        gap: 0.25rem;
+    }
+    .btn-pwa-install {
+        padding: 0.25rem 0.55rem;
+        font-size: 0.78rem;
+        white-space: nowrap;
+        gap: 0.25rem;
+    }
+    .quick-action-strip {
+        gap: 0.35rem;
+        margin-bottom: 0.85rem;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+    .quick-action-strip::-webkit-scrollbar {
+        display: none;
+    }
+    .quick-action-btn {
+        padding: 0.45rem 0.4rem;
+        font-size: 0.76rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .today-summary-hub {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.55rem;
+        margin-bottom: 1rem;
+    }
+    .today-widget-card {
+        padding: 0.7rem 0.65rem;
+        min-height: 88px;
+    }
+    .today-widget-title {
+        font-size: 0.74rem;
+        white-space: nowrap;
+    }
+    .today-widget-val-main {
+        font-size: 1rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .today-widget-val-sub {
+        font-size: 0.72rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .bp-stat-row {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 0.82rem;
+    }
+    .bp-stat-val {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .service-card {
+        padding: 1rem 0.85rem;
+    }
+}
+
+/* 초소형 모바일 (380px 이하) 컴팩트 최적화 */
+@media (max-width: 380px) {
+    .today-summary-hub {
+        grid-template-columns: 1fr;
+    }
+    .welcome-header-row h2 {
+        font-size: 1.15rem;
+    }
+}
+

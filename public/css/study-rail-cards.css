@@ -1,0 +1,228 @@
+/* 학습지 과목 칩 · 카테고리 카드 그리드 (study-rail.css에서 분리) */
+/* 과목 칩: 360px 2열 -> 태블릿(600px+) 4열 균등 그리드 */
+#panelGenWorksheet .subject-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+#panelGenWorksheet .subject-chip {
+    width: 100%;
+    min-height: 46px;
+    justify-content: center;
+    text-align: center;
+    padding: 8px 6px;
+    font-size: 0.88rem;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+/* 유아·태블릿 친화 카테고리 카드 그리드 */
+.theme-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin: 10px 0 12px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.theme-card-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 84px;
+    padding: 20px 8px 11px;
+    border-radius: 16px;
+    border: 2px solid #e2e8f0;
+    background: #ffffff;
+    color: #1e293b;
+    font-family: inherit;
+    cursor: pointer;
+    box-sizing: border-box;
+    min-width: 0;
+    transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.theme-card-btn:hover {
+    border-color: #fdba74;
+    background: #fffaf5;
+}
+
+.theme-card-btn:active {
+    transform: scale(0.96);
+}
+
+.theme-card-btn.is-recommended {
+    border-color: #fcd34d;
+    background: linear-gradient(180deg, #fffdf2 0%, #ffffff 100%);
+}
+
+.theme-card-btn.active {
+    border-color: #f97316;
+    background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+    color: #9a3412;
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2), 0 6px 14px rgba(249, 115, 22, 0.14);
+}
+
+.theme-card-emoji {
+    font-size: 1.7rem;
+    line-height: 1.1;
+}
+
+.theme-card-label {
+    font-size: 0.85rem;
+    font-weight: 800;
+    line-height: 1.25;
+    text-align: center;
+    word-break: keep-all;
+}
+
+.theme-card-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 900;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.theme-card-badge.is-rec {
+    background: #fef3c7;
+    color: #b45309;
+    border: 1px solid #fcd34d;
+}
+
+.theme-card-badge.is-carried {
+    background: #ffedd5;
+    color: #c2410c;
+    border: 1px solid #fdba74;
+}
+
+.theme-card-badge.is-done {
+    background: #dcfce7;
+    color: #15803d;
+    border: 1px solid #86efac;
+}
+
+.theme-card-badge.is-recent {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+}
+
+@media (min-width: 600px) {
+    #panelGenWorksheet .subject-chips {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 9px;
+    }
+
+    #panelGenWorksheet .subject-chip {
+        min-height: 50px;
+        font-size: 0.9rem;
+    }
+
+    .theme-cards-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .theme-card-btn {
+        min-height: 92px;
+        padding: 22px 10px 12px;
+    }
+
+    .theme-card-emoji {
+        font-size: 1.85rem;
+    }
+
+    .theme-card-label {
+        font-size: 0.88rem;
+    }
+
+    .theme-random-btn {
+        min-height: 44px;
+        padding: 7px 15px;
+        font-size: 0.88rem;
+    }
+}
+
+/* 태블릿 가로 2단 대시보드(900px~1199px): 우측 컬럼 폭에 맞춰 3열이 가장 쾌적 */
+@media (min-width: 900px) and (max-width: 1199px) {
+    .theme-cards-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.daily-theme-override {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.daily-theme-override-summary {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 40px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #64748b;
+    cursor: pointer;
+    list-style: none;
+}
+
+.daily-theme-override-summary::-webkit-details-marker {
+    display: none;
+}
+
+.daily-theme-override-body {
+    margin-top: 6px;
+}
+
+.subject-synergy-pill {
+    display: inline-flex; align-items: center; margin-left: 4px; padding: 2px 6px;
+    border-radius: 999px; font-size: 0.68rem; font-weight: 800;
+    background: #fef3c7; color: #b45309; border: 1px solid #fde68a; vertical-align: middle;
+}
+.subject-synergy-pill.is-underplayed { background: #dcfce7; color: #15803d; border-color: #86efac; }
+
+.pokemon-condition-pill {
+    display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 3px 9px;
+    border-radius: 999px; font-size: 0.74rem; font-weight: 800;
+}
+.pokemon-condition-pill.is-happy { background: #dcfce7; color: #15803d; }
+.pokemon-condition-pill.is-hungry { background: #fef3c7; color: #b45309; }
+.pokemon-condition-pill.is-sleepy { background: #e0e7ff; color: #3730a3; }
+
+.pokemon-shiny-badge {
+    display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 999px;
+    background: linear-gradient(90deg, #fde047 0%, #f472b6 100%); color: #1e293b;
+    font-size: 0.68rem; font-weight: 900; margin-left: 4px;
+}
+.is-shiny-pokemon {
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35), 0 8px 20px rgba(245, 158, 11, 0.18) !important;
+}
+.is-shiny-sprite { filter: hue-rotate(38deg) saturate(1.35) drop-shadow(0 0 8px rgba(250, 204, 21, 0.75)); }
+.is-sleepy-pokemon .pokemon-sprite-img { opacity: 0.85; filter: saturate(0.75); }
+
+.pokemon-skill-bar {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;
+}
+.pokemon-skill-btn {
+    flex: 1 1 auto; min-height: 36px; padding: 6px 10px; border-radius: 999px;
+    border: 1.5px solid #c7d2fe; background: #eef2ff; color: #3730a3;
+    font-size: 0.78rem; font-weight: 800; cursor: pointer; font-family: inherit;
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+.pokemon-skill-btn:active { transform: scale(0.96); }
+.pokemon-skill-btn.is-locked {
+    border-style: dashed; border-color: #cbd5e1; background: #f8fafc; color: #94a3b8; cursor: not-allowed;
+}
+
+
